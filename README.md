@@ -1,18 +1,48 @@
 # WriteWise Companion
 
-**WriteWise Companion** helps you answer a message you received. Paste the message, say what you want in your own words, and it works out what the sender is asking, drafts your reply, and lets you refine the reply by talking to it, while keeping your facts and limits intact. It has two workspaces:
+**Reply to any message with confidence, and promise only what you mean.**
 
-- **Conversation Studio** (new, the default): reply to a received message and refine the reply turn by turn. Powered by Claude through the Anthropic API.
-- **Writing Studio**: the original WriteWise writing tools (ten modes, described below). Powered by the OpenAI API, unchanged.
+WriteWise Companion helps you answer a message you received. Paste the message, say what you want in your own words, and **Conversation Studio** works out what the sender is asking, drafts your reply, and lets you refine it by talking to it, while keeping your facts and your limits intact.
 
-WriteWise Companion was built on the existing WriteWise codebase during the Claude Fable 5.2 Build Day (15 December 2026). [HACKATHON.md](HACKATHON.md) lists what was built that day and what was inherited; [PROVENANCE.md](PROVENANCE.md) records where the inherited code came from.
+Conversation Studio is powered by **Claude Fable 5.2** through the **Anthropic API**. It was built with **Claude Code** at the **Claude Fable 5.2 Build Day** in New Delhi on 15 December 2026.
 
-It is a standalone, self-hosted app: a React frontend talks to a Python FastAPI backend, and the backend calls the AI providers. There is no login and no database.
+> **Only Anthropic credentials are needed.** Conversation Studio does not use any other AI provider.
+
+**What was built at the event:** Conversation Studio (backend, frontend, tests), the Anthropic integration, and the warm light and dark themes. They were added to an existing application, WriteWise, whose writing tools remain available as an optional second workspace. [HACKATHON.md](HACKATHON.md) lists exactly what is new and what was inherited, and [PROVENANCE.md](PROVENANCE.md) records where the inherited code came from.
+
+---
+
+## What it does
+
+| | |
+|---|---|
+| **Message understanding** | Shows the sender's concerns, what they are asking for, their deadlines, and what is unclear |
+| **Contextual reply** | Drafts a reply from the received message and your own notes, ready to copy |
+| **Multi-turn refinement** | "Make it shorter", "Make it more diplomatic", "Do not mention the incidence rate": each instruction changes what you asked for and keeps the rest |
+| **Facts and constraints ledger** | A visible record of the facts you gave, your constraints, and what the sender stated. It changes only when you say so |
+| **Commitment warnings** | Flags promises, deadlines, money or completed actions in the reply that your own words do not support. A sender's deadline is never treated as your commitment |
+| **Themes** | Warm editorial design with Light (default), Dark and System themes, on desktop and mobile |
+
+Nothing is sent on your behalf and nothing is stored: you copy the reply and send it yourself.
+
+## How it works
 
 ```
-Browser → React frontend (localhost:3000) → FastAPI backend (localhost:8001) → Anthropic API (Conversation Studio)
-                                                                             → OpenAI API (Writing Studio)
+ Browser (React)                        FastAPI backend                          Anthropic API
+┌──────────────────────┐   POST /api/   ┌──────────────────────────────┐        ┌───────────────────┐
+│ Conversation Studio  │  conversation/ │ conversation_studio.py       │        │                   │
+│                      │ ────turn─────▶ │  validate, redact secrets    │ ─────▶ │  Claude Fable 5.2 │
+│ session kept in      │                │  build the session document  │        │  structured JSON  │
+│ memory, re-sent      │ ◀───────────── │ anthropic_provider.py        │ ◀───── │  output           │
+│ every turn           │  reply,        │  merge the ledger            │        │                   │
+│                      │  understanding,│  check commitments           │        │                   │
+└──────────────────────┘  ledger,       └──────────────────────────────┘        └───────────────────┘
+                          warnings
 ```
+
+- **Stateless backend, no database.** The browser holds the session and sends it with every turn. A reload clears it.
+- **Your words travel with every turn**: the original message, your intention and your recent instructions are sent verbatim, so the model never works from a summary alone.
+- **The model's answer is checked before you see it.** The server merges the ledger and scans the reply for unsupported commitments, independently of the model.
 
 ---
 
@@ -50,126 +80,32 @@ Fix grammar, rewrite content, generate emails, paraphrase text, summarize docume
 
 ---
 
-## Features
+## Verified results
 
-### 10 Writing Modes
+| | |
+|---|---|
+| Automated tests | **347 passed, 0 failed** (78 opt-in live tests for the optional Writing Studio are skipped by default). 125 of the passing cases are new and cover Conversation Studio; 222 are the inherited suite, unchanged |
+| Live validation with Claude | **8 controlled requests** to `claude-fable-5-2`, all successful, about **$0.42** in total. 6 to 12 seconds per turn |
+| What the live runs confirmed | Facts and constraints kept across turns, the sender's Friday deadline never confirmed, the Monday extension always phrased as a request, no false commitment warning |
+| Interface | Responsive on desktop and at 375 px; Light, Dark and System themes; the text colour pairs measured meet WCAG AA |
+| Demonstration | Runs on localhost against the real model, with a clearly labelled no-cost demo mode as a fallback |
 
-| Mode | What it does |
-|------|-------------|
-| **Auto** | AI detects your intent and acts on it automatically |
-| **Grammar** | Fixes grammar and spelling without changing your voice |
-| **Email** | Drafts professional emails and personalized job application emails |
-| **Tone** | Changes how the text sounds: Professional, Casual, Friendly, Diplomatic, Formal, Confident, Persuasive, or Empathetic |
-| **Rewrite** | Improves how the text is structured and expressed, with an optional goal: Clear & Concise, More Direct, More Polished, More Persuasive, Simplify, or Keep My Style |
-| **Paraphrase** | Rewrites with the same meaning in 5 styles: Standard, Fluency, Formal, Simple, Creative |
-| **Summarize** | Extracts key points as a short summary or bullet points |
-| **Expand / Shorten** | Adds depth or trims text down to what matters |
-| **Humanize** | Removes AI-like phrasing and makes text sound naturally written |
-| **Prompt** | Turns a rough, natural-language message into a clear, LLM-ready request you can paste into ChatGPT, Claude or Gemini, keeping your meaning. See [Prompt Mode](#prompt-mode) |
-
-### Smart Features
-
-- **Personalization Panel** — Enter your experience, target role, and skills. The AI uses this to personalize outputs, especially emails and rewrites. Saved in your browser (`localStorage`) only, and opened automatically in Email mode while empty
-- **Output Variations** — Generate 3 versions at once: Professional, Confident, and Friendly
-- **Why You're a Good Fit** — For job postings, 2-3 bullets that connect background you supplied to the role's requirements. Only shown when you have given your background
-- **AI Self-Check** — The AI's own scores for Clarity and Professionalism (1-10), plus Personalization when a profile was given, and one improvement suggestion. Scores the model does not return validly are left out, never filled in
-- **Grounded job emails** — The AI only states experience, skills and qualifications you supplied; a job posting's requirements are never presented as your background, and names or placeholders like `[Your Name]` are not invented
-- **Facts kept on tone changes** — Numbers, dates, deadlines, request counts and concrete requests are kept when the tone changes
-- **Quick Templates** — One-click starters for Job Application, Follow-up Email, Cold Outreach, and Referral Request
-- **Regenerate** — Re-run the same request for a fresh output
-- **Copy to Clipboard** — One-click copy with fallback support
-
-### UX Details
-
-- Dynamic placeholders and context hints per mode
-- Dynamic loading messages ("Paraphrasing...", "Summarizing...", "Humanizing..."...)
-- Button label changes contextually ("Expand" or "Shorten")
-- "Try with Example" CTA auto-fills a real job posting and switches to Email mode
-- No em dashes or double hyphens in any AI output — enforced at the system prompt level
+The test scenario is fictional. Details, the defects found during live testing and how they were fixed are in [HACKATHON.md](HACKATHON.md); the raw records are in [docs/live-validation/](docs/live-validation/).
 
 ---
 
-## Tech Stack
+## Quick start (localhost)
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 18, Create React App 5 + CRACO, Tailwind CSS, Shadcn UI, Lucide React |
-| Backend | FastAPI, Python |
-| AI (Conversation Studio) | Anthropic Messages API via the official `anthropic` Python SDK, with structured (JSON schema) output (model set by `ANTHROPIC_MODEL`, default `claude-fable-5-2`) |
-| AI (Writing Studio) | OpenAI Responses API via the official `openai` Python SDK (model set by `OPENAI_MODEL`, default `gpt-5.6-terra`) |
-| Storage | None. Requests are stateless and nothing is persisted |
-| Fonts | IBM Plex Sans, JetBrains Mono |
+You need Node.js 20, Python 3.10 or later (tested with 3.12) and an **Anthropic API key**. There is no database and no login.
 
----
-
-## Project Structure
-
-```
-writewise/
-├── api/
-│   ├── index.py           # Vercel entrypoint; re-exports the FastAPI app from backend/server.py
-│   └── requirements.txt   # Runtime Python dependencies (used by Vercel and by backend/requirements.txt)
-├── backend/
-│   ├── server.py          # FastAPI app, all writing modes, prompt construction, OpenAI call
-│   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
-│   ├── anthropic_provider.py  # Anthropic client: configuration, one structured call, safe error mapping
-│   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
-│   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup
-│   ├── secret_redaction.py # Removes obvious API keys, tokens and passwords (Prompt mode)
-│   ├── requirements.txt   # Runtime deps (via api/requirements.txt) + uvicorn and test tools
-│   ├── tests/             # Mocked API tests; tests/integration/ holds opt-in live OpenAI tests
-│   ├── .env.example       # Template for backend/.env
-│   └── .env               # ANTHROPIC_API_KEY, ANTHROPIC_MODEL, OPENAI_API_KEY, OPENAI_MODEL, CORS_ORIGINS (not committed)
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.js                        # App shell, studio switch, Writing Studio state and mode logic
-│   │   ├── App.css                       # Layout and component styles
-│   │   ├── theme.css                     # Colour tokens: warm light theme (default) and dark theme
-│   │   ├── lib/theme.js                  # Light / Dark / System preference (only the choice is stored)
-│   │   └── components/
-│   │       ├── ConversationStudio.jsx    # Conversation Studio workspace (session kept in memory)
-│   │       ├── ConversationStudio.css    # Its styles and the studio switch
-│   │       ├── QuickTemplates.jsx        # 4 quick-start template chips
-│   │       ├── PersonalizationPanel.jsx  # Collapsible experience/role/skills inputs
-│   │       ├── TabOptions.jsx            # Mode-specific sub-options (pills)
-│   │       └── OutputSection.jsx         # Output cards, scores, why-good-fit
-│   ├── public/
-│   │   └── images/bg-texture.png         # Background texture
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── .env.example       # Template for frontend/.env
-│   └── .env               # REACT_APP_BACKEND_URL (not committed)
-│
-├── docs/
-│   ├── INTEGRATION_HANDOVER.md  # How to bring Conversation Studio into the original WriteWise
-│   └── live-validation/         # Raw records of the live model test batches (synthetic data)
-├── HACKATHON.md           # What was built on the Build Day, test evidence, local demo steps
-├── PROVENANCE.md          # Where the inherited code came from
-└── README.md
-```
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 20.x (tested with 20.19.4) and npm 10.x (tested with 10.8.2)
-- Python 3.10+ (tested with 3.12)
-- An Anthropic API key for Conversation Studio
-- An OpenAI API key for Writing Studio (optional: without it, Conversation Studio still works and Writing Studio reports that it is unavailable)
-
-No database is required.
-
-### 1. Clone the repository
+### 1. Clone
 
 ```bash
 git clone https://github.com/tymepas/WriteWise_Companion.git
 cd WriteWise_Companion
 ```
 
-### 2. Backend setup
+### 2. Backend
 
 ```bash
 cd backend
@@ -179,27 +115,31 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Copy `backend/.env.example` to `backend/.env` and fill in your keys:
+Create `backend/.env`:
 
 ```env
 ANTHROPIC_API_KEY=your_anthropic_api_key_here
 ANTHROPIC_MODEL=claude-fable-5-2
-OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_MODEL=gpt-5.6-terra
+ANTHROPIC_EFFORT=low
 CORS_ORIGINS=http://localhost:3000
 ```
 
-To try Conversation Studio without an API key or any cost, start the backend with `CONVERSATION_STUDIO_MOCK=1`. It then returns canned responses for the built-in example, calls no AI service, and the UI labels the result "Demo data". Never set this in production.
-
-Start the backend (from the `backend` directory):
+Start it from the `backend` directory:
 
 ```bash
-uvicorn server:app --host 127.0.0.1 --port 8001 --reload
+uvicorn server:app --host 127.0.0.1 --port 8001
 ```
 
-Check it is running: `http://localhost:8001/api/` should return `{"message": "WriteWise API"}`.
+`http://localhost:8001/api/` should return `{"message": "WriteWise API"}`.
 
-### 3. Frontend setup
+| Variable | |
+|---|---|
+| `ANTHROPIC_API_KEY` | Required. Stays on the server and is never sent to the browser |
+| `ANTHROPIC_MODEL` | Optional, defaults to `claude-fable-5-2`. If your key cannot use the model, requests fail with a configuration error; no other model is substituted |
+| `ANTHROPIC_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more |
+| `CORS_ORIGINS` | The frontend's address, so the browser may call the backend |
+
+### 3. Frontend
 
 In a second terminal:
 
@@ -208,88 +148,44 @@ cd frontend
 npm install
 ```
 
-Copy `frontend/.env.example` to `frontend/.env`:
+Create `frontend/.env`:
 
 ```env
 REACT_APP_BACKEND_URL=http://localhost:8001
 ```
 
-Start the development server:
-
 ```bash
 npm start
 ```
 
-The app will be available at `http://localhost:3000`.
+### 4. Try it
 
-To create a production build in `frontend/build/`:
+Open `http://localhost:3000`. Choose **Load example**, then **Generate response**, and refine the reply with:
 
-```bash
-npm run build
-```
+1. `Make it shorter`
+2. `Make it more diplomatic`
+3. `Do not mention the incidence rate`
+4. `Add that we will share another update tomorrow`
 
-`REACT_APP_BACKEND_URL` is baked into the bundle at build time. When it is not set, the frontend calls the API on its own origin (`/api/...`), which is how the Vercel deployment works.
+Watch the context ledger: your facts and constraints stay in place, and each change you ask for is recorded. A turn takes about 6 to 12 seconds and costs about $0.05.
 
-### 4. Tests
+### Demo mode (no key, no cost)
 
-With the backend virtual environment active, from the repository root:
+To try the interface without an API key, start the backend with `CONVERSATION_STUDIO_MOCK=1`. It returns canned responses for the built-in example, calls no AI service, and marks every reply with a visible **Demo data** badge. It is for local use only.
+
+### Tests
+
+With the virtual environment active, from the repository root:
 
 ```bash
 pytest backend/tests
 ```
 
-This runs the mocked tests (`backend/tests/test_api_mocked.py`, `backend/tests/test_prompt_mode.py` and `backend/tests/test_conversation_studio.py`), which use fake OpenAI and Anthropic clients: no network calls and no API cost. The test setup also points the Anthropic SDK at a closed local port, so a test cannot reach the paid API by accident. The live tests in `backend/tests/integration/` call a running backend and the real OpenAI API, so they are skipped unless you enable them:
-
-```bash
-WRITEWISE_LIVE_TESTS=1 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 pytest backend/tests/integration
-```
-
-To run only the Prompt mode tests, use `pytest backend/tests/test_prompt_mode.py` (mocked) or add `-s` to the live command with `backend/tests/integration/test_prompt_mode_live.py` to print each fictional golden input and its output for review.
+The tests use fake provider clients and a closed local port, so they make no network calls and cost nothing.
 
 ---
 
-## Deploying to Vercel
-
-WriteWise Companion deploys as a single Vercel project (a new project, separate from the original WriteWise deployment): the React build is served as static files and the FastAPI app runs as a Python function on the same domain.
-
-```
-/          → frontend/build (static React app)
-/api/*     → api/index.py → FastAPI app from backend/server.py
-```
-
-1. Import the GitHub repository into Vercel and keep the **Root Directory** as the repository root. `vercel.json` sets the install command, build command, output directory and the `/api/*` rewrite, so no build settings need to be changed in the dashboard.
-2. Add these **Environment Variables** in the Vercel project settings:
-   - `ANTHROPIC_API_KEY`: your Anthropic key (mark it as sensitive)
-   - `ANTHROPIC_MODEL`: `claude-fable-5-2`
-   - `OPENAI_API_KEY`: your OpenAI key (mark it as sensitive). Optional: leave it out to run Conversation Studio only
-   - `OPENAI_MODEL`: `gpt-5.6-terra`
-   - `CORS_ORIGINS`: your deployment URL (the app itself is same-origin and does not need CORS; this only limits other websites)
-   - Do **not** set `CONVERSATION_STUDIO_MOCK`
-3. Do **not** set `REACT_APP_BACKEND_URL` on Vercel, so the frontend calls `/api` on the same domain.
-4. Deploy.
-
-The Python runtime version is pinned by `api/.python-version` (3.12), and the Python function installs only `api/requirements.txt`.
-
-**Function duration.** A Conversation Studio request waits at most 60 seconds for the model and retries once, so the function can run for a little over two minutes in the worst case (Writing Studio: about three). Check that the project's function maximum duration allows this (300 seconds with Fluid Compute, the default on new projects).
-
-### Abuse and cost protection
-
-`/api/generate` and `/api/conversation/turn` are public and every request spends provider credit. The app itself bounds the cost of a single request (input limits, a 40,000-character total for a conversation turn, and output-token caps of 6,000 and 8,000), but it does **not** rate limit: Vercel runs the API on many short-lived instances, so a counter in application memory would not be a real global limit. Use these two platform controls instead:
-
-1. **Vercel Firewall rate limit** (available on Hobby: 1 rate-limit rule per project). In the Vercel dashboard, open the project → **Firewall** → **Configure** → **+ New Rule**:
-   - Name: `Limit /api`
-   - If: **Request Path** *starts with* `/api/` (one rule covers both endpoints)
-   - Then: **Rate Limit**, **Fixed Window**, Time Window `60s`, Request Limit `10`, key **IP**, action **Default (429)**
-   - **Save Rule**, then **Review Changes** → **Publish**
-
-   You can start with the **Log** action to see real traffic first. Vercel counts rate limits per region, so a client spread across regions can exceed the limit somewhat. The frontend shows "Too many requests. Please wait a minute and try again." when this rule responds with 429.
-2. **Provider spending limits.** Use a dedicated Anthropic workspace and API key for this deployment and set a monthly spend limit on the workspace in the Claude Console. Do the same with a dedicated OpenAI project and budget. A traffic spike then cannot run up an unlimited bill.
-
-Do not share the production URL publicly until both controls are in place. For a demonstration, a preview deployment behind Vercel Authentication keeps the endpoints private.
-
----
-
-## API Reference
+## API
 
 ### `POST /api/conversation/turn`
 
@@ -359,208 +255,93 @@ Unknown fields are rejected, so a client cannot send a system prompt, a model na
 
 Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe messages: `400` invalid request, `422` refused or cut-off response, `429` rate limited, `500` missing or invalid configuration, `502`/`503`/`504` provider problems. A failure is never answered by another provider or with demo data.
 
-### `POST /api/generate`
+---
 
-Generate writing output based on the selected mode.
+## Tech stack
 
-**Request body:**
+| Layer | Technology |
+|---|---|
+| AI | Claude Fable 5.2 through the Anthropic Messages API, using the official `anthropic` Python SDK with structured (JSON schema) output |
+| Backend | FastAPI, Python, Pydantic |
+| Frontend | React 18 (Create React App with CRACO), Tailwind CSS, shadcn/ui, Lucide icons |
+| Themes | CSS variables, with Light, Dark and System options. Only the theme choice is saved in the browser |
+| Storage | None. Requests are stateless and nothing is persisted |
+| Built with | Claude Code |
 
-```json
-{
-  "mode": "email",
-  "input": "Software Engineer role at TechCorp. Need 3 years React experience.",
-  "context": "Friendly and direct tone",
-  "experience": "4 years React developer",
-  "target_role": "Frontend Engineer",
-  "skills": "React, TypeScript, Node.js",
-  "variations": false,
-  "paraphrase_mode": "standard",
-  "summary_type": "short"
-}
+## Project structure
+
+```
+writewise/
+├── api/
+│   ├── index.py           # Vercel entrypoint; re-exports the FastAPI app from backend/server.py
+│   └── requirements.txt   # Runtime Python dependencies (used by Vercel and by backend/requirements.txt)
+├── backend/
+│   ├── server.py          # FastAPI app; registers Conversation Studio and holds the existing Writing Studio endpoint
+│   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
+│   ├── anthropic_provider.py  # Anthropic client: configuration, one structured call, safe error mapping
+│   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
+│   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup
+│   ├── secret_redaction.py # Removes obvious API keys, tokens and passwords before any AI call
+│   ├── requirements.txt   # Runtime deps (via api/requirements.txt) + uvicorn and test tools
+│   ├── tests/             # Mocked tests for both studios; tests/integration/ holds opt-in live tests for Writing Studio
+│   ├── .env.example       # Template for backend/.env
+│   └── .env               # ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ANTHROPIC_EFFORT, CORS_ORIGINS (not committed)
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.js                        # App shell, studio switch, Writing Studio state and mode logic
+│   │   ├── App.css                       # Layout and component styles
+│   │   ├── theme.css                     # Colour tokens: warm light theme (default) and dark theme
+│   │   ├── lib/theme.js                  # Light / Dark / System preference (only the choice is stored)
+│   │   └── components/
+│   │       ├── ConversationStudio.jsx    # Conversation Studio workspace (session kept in memory)
+│   │       ├── ConversationStudio.css    # Its styles and the studio switch
+│   │       ├── QuickTemplates.jsx        # 4 quick-start template chips
+│   │       ├── PersonalizationPanel.jsx  # Collapsible experience/role/skills inputs
+│   │       ├── TabOptions.jsx            # Mode-specific sub-options (pills)
+│   │       └── OutputSection.jsx         # Output cards, scores, why-good-fit
+│   ├── public/
+│   │   └── images/bg-texture.png         # Background texture
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── .env.example       # Template for frontend/.env
+│   └── .env               # REACT_APP_BACKEND_URL (not committed)
+│
+├── docs/
+│   ├── INTEGRATION_HANDOVER.md  # How to bring Conversation Studio into the original WriteWise
+│   └── live-validation/         # Raw records of the live model test batches (synthetic data)
+├── HACKATHON.md           # What was built on the Build Day, test evidence, local demo steps
+├── PROVENANCE.md          # Where the inherited code came from
+└── README.md
 ```
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `mode` | string | Yes | One of: `auto`, `grammar`, `email`, `tone`, `rewrite`, `paraphrase`, `summarize`, `expand`, `shorten`, `humanize`, `prompt` |
-| `input` | string | Yes | The text to process |
-| `context` | string | No | Extra instructions (e.g. "Keep it concise for a client email") |
-| `experience` | string | No | User's work experience (for personalization) |
-| `target_role` | string | No | Job role being targeted |
-| `skills` | string | No | Comma-separated skills |
-| `variations` | boolean | No | If true, returns 3 variations instead of 1 |
-| `paraphrase_mode` | string | No | `standard`, `fluency`, `formal`, `simple`, `creative` |
-| `summary_type` | string | No | `short` or `bullets` |
-| `tone` | string | No | Tone mode only: `professional`, `casual`, `friendly`, `diplomatic`, `formal`, `confident`, `persuasive`, `empathetic`. If omitted, the tone is taken from `context` (default `professional`) |
-| `rewrite_goal` | string | No | Rewrite mode only: `clear_concise`, `more_direct`, `more_polished`, `more_persuasive`, `simplify`, `keep_style`. If omitted, the default rewrite is used |
+---
 
-**Limits:** `input` 12,000 characters, `context` 2,000, `experience` 1,000, `target_role` 300, `skills` 1,000. Longer values are rejected, never truncated.
+## Writing Studio (existing, optional)
 
-`paraphrase_mode`, `summary_type`, `tone` and `rewrite_goal` are case-insensitive. A missing or empty value uses the default; any other value not in the lists above is rejected with a 400.
+The header has a second workspace, **Writing Studio**. It is the original WriteWise application: ten writing modes such as Grammar, Email, Rewrite and Summarize. It existed before the event and is unchanged.
 
-**Response:**
-
-```json
-{
-  "output": "Subject: Frontend Engineer Application...",
-  "variations": null,
-  "mode": "email",
-  "detected_mode": null,
-  "why_good_fit": [
-    "4 years of React experience directly matches the job requirement",
-    "TypeScript proficiency aligns with their modern frontend stack"
-  ],
-  "evaluation": {
-    "clarity": 9,
-    "professionalism": 9,
-    "personalization": 8,
-    "suggestion": "Consider adding a specific project or achievement to stand out."
-  }
-}
-```
-
-- `why_good_fit` is `null` unless the input is a job posting and the user supplied their own background.
-- `evaluation` is `null` if the model did not return valid 1-10 scores. `evaluation.personalization` is `null` when no `experience`, `target_role` or `skills` were sent. `evaluation.suggestion` may be `null`.
-- `detected_mode` is `email` or `rewrite` in Auto mode, otherwise `null`.
-- `secrets_redacted` (Prompt mode only) is the number of possible secrets (API keys, tokens, passwords) removed from the text before it was sent to OpenAI, or `null` when there were none.
-- In `prompt` mode, `context`, `experience`, `target_role`, `skills` and `variations` are ignored, and `variations`, `why_good_fit` and `evaluation` are always `null`.
-
-**Errors** are returned as `{"detail": "<message safe to show the user>"}`; internal error text is only logged on the server.
-
-| Status | When |
-|--------|------|
-| 400 | Invalid request: empty or too-long text, unknown mode or option, malformed JSON |
-| 422 | The result would be too long to generate in full (try shorter text or turn off variations), or the text was refused by the AI service |
-| 429 | The OpenAI account is rate limited, or the Vercel Firewall rate limit was hit |
-| 500 | The API key or model is not configured correctly, or an unexpected error |
-| 502 / 503 / 504 | The AI service failed, could not be reached, or timed out |
-
-Each request to OpenAI is capped at 6,000 output tokens, with a 90 second timeout and one retry.
-
-### `GET /api/`
-
-Health check. Returns `{ "message": "WriteWise API" }`.
+Writing Studio uses a different AI provider (OpenAI) and needs its own key. Without that key it reports that it is unavailable, and Conversation Studio keeps working. Its configuration, API and mode reference are in the [integration handover](docs/INTEGRATION_HANDOVER.md#appendix-writing-studio-reference).
 
 ---
 
-## Environment Variables
+## Status and roadmap
 
-### Backend (`/backend/.env`)
+- **Demonstration:** localhost. The steps are in [HACKATHON.md](HACKATHON.md#local-demonstration).
+- **Deployment:** deferred. The application is not deployed; notes for a later Vercel deployment are in the [integration handover](docs/INTEGRATION_HANDOVER.md#deploying-to-vercel-deferred).
+- **Next:** Conversation Studio will be integrated into the original WriteWise product after the event. [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) describes how.
+- **Future feature, not built:** Smart Dictation, speaking instead of typing with transcript clean-up that keeps your meaning. See the roadmap in [HACKATHON.md](HACKATHON.md).
 
-| Variable | Description |
-|----------|-------------|
-| `ANTHROPIC_API_KEY` | Your Anthropic API key. Required for Conversation Studio. Used only by the backend and never sent to the browser |
-| `ANTHROPIC_MODEL` | Claude model for Conversation Studio. Optional, defaults to `claude-fable-5-2`. If the key cannot use the model, requests fail with a configuration error; no other model is substituted |
-| `ANTHROPIC_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more |
-| `CONVERSATION_STUDIO_MOCK` | Optional, local development only. `1` returns canned responses and calls no AI service |
-| `OPENAI_API_KEY` | Your OpenAI API key. Required for Writing Studio. Used only by the backend and never sent to the browser |
-| `OPENAI_MODEL` | OpenAI model to use. Optional, defaults to `gpt-5.6-terra` |
-| `CORS_ORIGINS` | Allowed frontend origins (comma-separated), e.g. `http://localhost:3000` |
+Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). The most important one: the reply is a draft, and the commitment checks are heuristics. **Always read the reply before you send it.**
 
-### Frontend (`/frontend/.env`)
+## Documentation
 
-| Variable | Description |
-|----------|-------------|
-| `REACT_APP_BACKEND_URL` | Backend API base URL, e.g. `http://localhost:8001`. Do not put any API keys in the frontend `.env`: everything in it is visible in the browser |
-
-`.env` files are git-ignored; only the `.env.example` templates are committed.
-
----
-
-## Provider Migration Note
-
-WriteWise was originally generated on the Emergent platform, where the backend called Anthropic's `claude-sonnet-4-5-20250929` through Emergent's `emergentintegrations` wrapper and logged request metadata to MongoDB. The standalone version calls OpenAI directly with the official SDK, keeps the same prompts, request/response shape and output parsing, and stores nothing. The backend asks OpenAI for JSON-mode output so the model's response always parses into the structure the frontend expects. Output wording may differ from the original model.
-
-For the full development history, including the Emergent origins, the legacy artifacts removed and the Git history sanitization, see [PROVENANCE.md](PROVENANCE.md).
-
----
-
-## Writing Mode Details
-
-### Auto Mode
-Detects the best mode automatically from your input. Supports detection of: grammar errors, email intent, tone requests, paraphrase needs, summarization, and humanization.
-
-### Email Mode
-If input is a job posting, generates a personalized job application email. If input is rough text, polishes it into a professional email. Always includes a subject line. Uses your experience, target role, and skills for personalization.
-
-### Paraphrase Styles
-- **Standard** — Natural rewrite with varied wording
-- **Fluency** — Smooth, easy-to-read version
-- **Formal** — Professional and academic register
-- **Simple** — Plain language, shorter sentences
-- **Creative** — Inventive rewriting with fresh phrasing
-
-### Summarize Formats
-- **Short Summary** — 2 to 3 sentence overview
-- **Bullet Points** — 4 to 6 key points
-
-### Prompt Mode
-
-**Write naturally. Keep your meaning.** Prompt mode transforms a rough, natural-language message into a clear, concise, LLM-ready request while preserving your original intent. You type the way you think, copy the result, paste it into ChatGPT, Claude, Gemini or another assistant, and carry on the conversation. It is not a prompt-engineering tool: the result reads like a clear message from you, not a template.
-
-Example (fictional):
-
-> **You type:** hey i have a python script which works fine when i test it with a csv around 5000 rows but when i use around 500000 rows it becomes really slow and sometimes memory usage goes very high i already tried removing some columns but it didnt make much difference please explain what could be causing this and what should i check first
->
-> **WriteWise returns:** I have a Python script that works fine with a CSV of around 5,000 rows, but with around 500,000 rows it becomes very slow and memory usage sometimes gets very high. I already tried removing some columns, but it did not make much difference. Please explain what could be causing this and what I should check first.
-
-Core rule: **clarify and organize, never reinterpret.**
-- It fixes grammar, removes filler and repetition, and orders scattered thoughts. Several distinct requests can become a short list; a simple request stays one paragraph.
-- It keeps every question, fact, number, date, constraint, decision, exclusion ("don't include pricing"), what you already tried, your uncertainty, references to files, and links.
-- Each part stays the same kind of sentence: a statement is never turned into a question or a belief (no added "right?" or "I believe"), and a question stays a question.
-- Technically significant tokens are kept exactly as typed, character for character: code, commands, environment variables, file paths, identifiers, package names, versions, config keys and shorthand ("k8s", "gh actions", `kubectl rollout restart deploy/api-gateway`, `MAX_RETRIES=5`, `config.yaml`). They are never expanded or re-cased.
-- Ordinary words and obvious brand names get normal proofreading ("antropic" → "Anthropic", "vercel" → "Vercel", "claude code" → "Claude Code", "power bi" → "Power BI"), but an abbreviation is never expanded and a term is never swapped for a more formal one.
-- When you correct yourself ("no wait, first..."), only the final version is kept.
-- It keeps instructions to the assistant separate from content the assistant should write for someone else.
-- It never answers or performs the request, never claims to have opened a link or file, and never adds a persona ("You are an expert..."), template sections, requirements, questions or advice. Long messages are reorganized, not summarized.
-
-How it differs from the other modes: Grammar only fixes errors, and Rewrite or Paraphrase polish text for a human reader. Prompt mode clarifies a request for an AI reader and is stricter about not adding or dropping anything. It has no style options, extra-context field or variations. In Prompt mode, **Try an example** fills the editor with a fictional rough message (a different one each click).
-
-How it works:
-- It uses its own instructions (`backend/prompt_mode.py`) with the same OpenAI client, model and error handling as the other modes.
-- Links are replaced by placeholders such as `⟦URL_1: docs.example.com⟧` before the text is sent and put back where the model placed them, so every URL comes back byte for byte. The model sees only each link's website, never the path or query.
-- If the model drops, repeats or invents a link placeholder, WriteWise asks once more with a correction. If that also fails, it returns an error instead of guessing where a link belongs.
-- Wrappers the model sometimes adds (code fences, "Refined prompt:" labels, surrounding quotes) are removed, and an empty result is reported as an error.
-
-Limitations:
-- Intent preservation depends on the model. The golden tests (`backend/tests/prompt_mode_cases.py`, all fictional) catch clear failures, but outputs deserve a quick read before you send them.
-- Links are validated deterministically (each one present once, none invented), but whether the sentence around a link describes it correctly depends on the model, which sees only the website.
-- A message whose links are mishandled twice in a row returns an error; trying again usually works.
-
-### Secret Redaction (Prompt mode)
-
-Before a Prompt mode request reaches OpenAI, the backend replaces obvious credentials with `[REDACTED SECRET]`:
-- OpenAI-style `sk-` keys, AWS access key IDs, GitHub, Google, Slack and Stripe keys, JWTs and `Bearer` tokens
-- Private key blocks
-- Assignments such as `OPENAI_API_KEY=...` or `password: ...` whose value contains a digit or is 16+ characters long
-
-The UI shows a warning when something was removed. Only the number and kind of secrets are logged, never the values. In this version the other modes are unchanged and do not redact. This is a basic safety net, not a complete secret scanner: unusual formats and secrets written as plain words are not detected, and the generic assignment rule skips text inside URLs so query strings are never altered.
-
----
-
-## Design
-
-- Dark theme (`#09090B` background)
-- IBM Plex Sans for body text
-- JetBrains Mono for labels, badges, and code-style UI
-- Scrollable tab row for all 10 modes
-- Minimal, distraction-free single-page layout
-- Fade-in animations on output render
-- Animated score bars on evaluation display
-
----
-
-## Roadmap
-
-- [ ] Smart Dictation: speak instead of typing, with transcript clean-up that keeps your meaning (planned after the hackathon; see [HACKATHON.md](HACKATHON.md))
-- [ ] Generation history with saved sessions
-- [ ] Word and character count on the textarea
-- [ ] Download output as `.txt`
-- [ ] LinkedIn message quick template
-- [ ] Thank-you note template
-- [ ] Export as `.docx`
-- [ ] Share output via link
-
----
+| | |
+|---|---|
+| [HACKATHON.md](HACKATHON.md) | What was built at the event and what was inherited, test and live-validation evidence, the demo steps, limitations |
+| [PROVENANCE.md](PROVENANCE.md) | Where the inherited code came from and how the repository history was prepared |
+| [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) | Integration into the original product, security requirements, and the Writing Studio reference |
+| [docs/live-validation/](docs/live-validation/) | Raw records of the live test batches (synthetic data) |
 
 ## License
 

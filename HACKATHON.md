@@ -95,7 +95,7 @@ Changes to existing files:
 | Browser-tested | Against the local demo backend (canned responses): initial workspace, example scenario, generation, five refinement turns, suggestion chips, context preservation, commitment warning, error recovery, undo, copy confirmation, reset and undo of reset, studio switching with state kept on both sides, Writing Studio without an OpenAI key, mobile layout at 375 px |
 | Model metadata lookup | `claude-fable-5-2` is available to the configured key, with structured outputs and all effort levels supported (a metadata request, not a generation) |
 | Live-provider-tested | **Yes, on one scenario.** Eight generation requests to `claude-fable-5-2` in two batches, the second through the local HTTP endpoint after the fixes (see "Live validation" below) |
-| Committed / pushed | Two commits on the `hackathon/conversation-studio` branch, on top of the sanitized baseline: the legacy cleanup, then Conversation Studio with its tests, documentation and theme |
+| Committed / pushed | On the `hackathon/conversation-studio` branch, on top of the sanitized baseline: the legacy cleanup, then Conversation Studio with its tests, documentation and theme, then a documentation-only update |
 | Deployed | No. Demonstrated on localhost |
 
 ## Live validation
@@ -196,6 +196,6 @@ Authentication, a database, saved conversations, email or messaging integrations
 - Secret redaction covers common key formats and `password=...` style assignments, not every secret.
 - Only the last 10 instructions are sent to the model; older ones survive through the ledger.
 - The session lives in the browser tab. A reload clears it.
-- The API has no rate limiting of its own. See "Abuse and cost protection" in the README before exposing a deployment.
+- The API has no rate limiting of its own. See "Before exposing it publicly" in [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) before exposing a deployment.
 - Writing Studio needs an OpenAI key. Without one it reports that it is unavailable.
 - The reply is a draft. The user must read it before sending.

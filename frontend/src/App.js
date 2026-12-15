@@ -17,7 +17,7 @@ import LoadingCard from "@/components/LoadingCard";
 import ModeNav from "@/components/ModeNav";
 import HumanizeSpotlight, { HUMANIZE_EXAMPLE } from "@/components/HumanizeSpotlight";
 import CharCount, { LIMITS, warnIfPasteTooLong } from "@/components/CharCount";
-import HowItWorks from "@/components/HowItWorks";
+import HowItWorks, { WRITING_GUIDE } from "@/components/HowItWorks";
 import QuickTip from "@/components/QuickTip";
 import PROMPT_EXAMPLES from "@/promptExamples";
 import ConversationStudio from "@/components/ConversationStudio";
@@ -155,15 +155,17 @@ function scrollIntoViewIfNeeded(el, block = "start") {
   }
 }
 
+// Writing Studio is the primary workspace (post-hackathon); at the event Conversation Studio opened first.
 const STUDIOS = [
-  { id: "conversation", label: "Conversation Studio", icon: MessagesSquare },
   { id: "writing",      label: "Writing Studio",      icon: PenLine },
+  { id: "conversation", label: "Conversation Studio", icon: MessagesSquare },
 ];
 
 export default function App() {
   // Both studios stay mounted; the inactive one is only hidden, so switching never discards
-  // a conversation in progress or the text in the writing editor.
-  const [studio, setStudio] = useState("conversation");
+  // a conversation in progress or the text in the writing editor. The choice is not stored:
+  // every visit starts in Writing Studio.
+  const [studio, setStudio] = useState("writing");
   const [conversationBusy, setConversationBusy] = useState(false);
   const handleConversationBusy = useCallback((busy) => setConversationBusy(busy), []);
   const theme = useTheme();
@@ -388,6 +390,7 @@ export default function App() {
                 type="button"
                 className="studio-switch-btn"
                 aria-pressed={studio === id}
+                aria-controls={`studio-panel-${id}`}
                 onClick={() => setStudio(id)}
                 data-testid={`studio-${id}`}
               >
@@ -396,7 +399,6 @@ export default function App() {
               </button>
             ))}
           </div>
-          {studio === "writing" && <HowItWorks hidden={panelState === "result"} />}
           <div className="header-tools">
             <span className={`ai-status${working ? " is-working" : ""}`} data-testid="ai-status">
               <span className="ai-status-dot" aria-hidden="true" />
@@ -406,11 +408,7 @@ export default function App() {
           </div>
         </header>
 
-        <div hidden={studio !== "conversation"} data-testid="studio-panel-conversation">
-          <ConversationStudio onBusyChange={handleConversationBusy} />
-        </div>
-
-        <div hidden={studio !== "writing"} data-testid="studio-panel-writing">
+        <div id="studio-panel-writing" hidden={studio !== "writing"} data-testid="studio-panel-writing">
 
         {/* state-* lets the desktop layout give a result more room */}
         <main className={`workspace state-${panelState}`} aria-labelledby="page-title">
@@ -495,7 +493,9 @@ export default function App() {
                   <div className="option-field">
                     <div className="field-label-row">
                       <label className="input-label" htmlFor="context-input">Additional context (optional)</label>
-                      <CharCount id="context-input-count" value={context} max={LIMITS.context} />
+                      <div className="editor-meta">
+                        <CharCount id="context-input-count" value={context} max={LIMITS.context} />
+                      </div>
                     </div>
                     <Input
                       id="context-input"
@@ -576,6 +576,7 @@ export default function App() {
           >
             {panelState === "empty" && (
               <div className="panel-state" key="empty">
+                <HowItWorks {...WRITING_GUIDE} />
                 <QuickTemplates onSelect={handleTemplateSelect} />
                 <HumanizeSpotlight onTry={handleTryHumanize} />
               </div>
@@ -592,6 +593,10 @@ export default function App() {
             )}
           </aside>
         </main>
+        </div>
+
+        <div id="studio-panel-conversation" hidden={studio !== "conversation"} data-testid="studio-panel-conversation">
+          <ConversationStudio onBusyChange={handleConversationBusy} />
         </div>
       </div>
 

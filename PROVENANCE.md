@@ -56,15 +56,15 @@ The application had already stopped depending on Emergent services in September 
 - Secret redaction (`backend/secret_redaction.py`).
 - The frontend design system, components and styles.
 - All existing tests.
-- The Vercel configuration.
+- The Vercel configuration, at the start of the event. `vercel.json` was later removed in commit `71b22cd` because the submission was demonstrated on localhost only; it remains in the original repository.
 - The historical notes in `README.md` ("Provider Migration Note") and `memory/PRD.md` that describe the Emergent origins.
 
 ## Reused by WriteWise Companion
 
-WriteWise Companion builds on the existing React application shell, design tokens and UI components, the FastAPI application, the secret-redaction module, the test conventions and the Vercel deployment layout. The existing writing tools remain available as the Writing Studio. New event work is added on top and is identifiable as every commit after the sanitized baseline.
+WriteWise Companion builds on the existing React application shell, design tokens and UI components, the FastAPI application, the secret-redaction module, the test conventions and the Python layout of the Vercel deployment (`api/`). The existing writing tools remain available as the Writing Studio. New event work is added on top and is identifiable as every commit after the sanitized baseline.
 
 ## Security limitations
 
 - The history scan was a local pattern-based scan (provider key formats, private keys, tokens, and secret-looking assignments). It can miss unusual, split or encoded secrets, so it does not prove the history is free of secrets.
-- The API endpoints are public and unauthenticated. Cost and abuse protection relies on input limits, output caps, a platform rate limit and provider spending limits (see `README.md`).
+- The API endpoints are unauthenticated and the application has no rate limiting of its own. It is not deployed, so no platform rate limit or provider spending limit is configured for it. Today the only bounds are the per-request input limits, output caps and timeouts. A public deployment needs a platform rate-limit rule and provider spending limits first (see "Before exposing it publicly" in `docs/INTEGRATION_HANDOVER.md`).
 - Text sent to the writing tools is processed by third-party AI providers. Do not paste confidential material.

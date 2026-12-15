@@ -7,14 +7,16 @@ People often have to answer a message that asks them for something: a confirmati
 
 WriteWise Companion is a contextual communication companion, not a general-purpose chatbot. Its flagship workspace, **Conversation Studio**, reads a received message, drafts the reply the user intends, and keeps the user's facts and constraints intact while the reply is refined in conversation.
 
-It is built on **WriteWise**, an AI writing platform for professionals and job seekers (grammar, paraphrase, summarize, humanize, email generation, tone rewriting). That application remains available, unchanged, as the **Writing Studio** workspace.
+It is built on **WriteWise**, an AI writing platform for professionals and job seekers (grammar, paraphrase, summarize, humanize, email generation, tone rewriting). That application remains available as the **Writing Studio** workspace, with its behaviour, prompts and provider unchanged and its look moved onto the shared warm theme.
 
 ## Product Structure
 
 | Workspace | Status | AI provider |
 |-----------|--------|-------------|
-| Conversation Studio (default) | Built 15 Dec 2026 | Claude Fable 5.2 via the Anthropic API |
-| Writing Studio | Existing WriteWise application, unchanged | OpenAI API |
+| Writing Studio (default since the post-hackathon work; first in the header) | Existing WriteWise application; business logic unchanged, visual theme updated | OpenAI API |
+| Conversation Studio (the default during the event; second in the header) | Built 15 Dec 2026 | Claude Fable 5.2 via the Anthropic API |
+
+Every visit opens Writing Studio; the studio choice is not stored. Switching studios keeps the text in both.
 
 Each workspace works without the other's credentials. Conversation Studio needs only `ANTHROPIC_API_KEY`.
 
@@ -59,8 +61,9 @@ Received message → user intention → message understanding → suggested repl
 ## Themes (built 15 Dec 2026)
 - Warm editorial visual identity across both workspaces; the earlier purple-on-black look is retired.
 - Light (default for first-time visitors), Dark and System options in the header.
-- Only the theme choice is saved in the browser (`writewise.theme`). No conversation or message content is persisted.
-- Text colour pairs meet WCAG AA in both themes.
+- Only the theme choice is saved in the browser (`writewise.theme`). No conversation or message content is persisted. (Writing Studio's optional personalization profile, an inherited feature, is also kept in this browser.)
+- Colour tokens are on `:root` in `frontend/src/theme.css`; motion tokens are on `:root` in `App.css`.
+- The text colour pairs that were measured meet WCAG AA in both themes. Since the post-hackathon work, `src/theme-contrast.test.js` checks the token pairs automatically. This is not a full WCAG audit.
 
 ## Writing Modes (FROZEN — do not modify prompts)
 
@@ -101,14 +104,15 @@ Received message → user intention → message understanding → suggested repl
 - **Automated tests**: 347 passed, 0 failed (222 inherited Writing Studio cases, 125 new Conversation Studio cases). 78 opt-in live OpenAI tests are skipped by default. All provider calls in the suite are mocked.
 - **Live validation**: eight controlled requests to `claude-fable-5-2`, all successful, about $0.42 in total, 6 to 12 seconds per turn. One fictional scenario; the second batch of three went through the real HTTP endpoint.
 - **Confirmed live**: facts and constraints preserved across turns, no unsupported commitment, the requested extension phrased as a request, no false commitment warning.
-- **Frontend**: production build compiles; checked by hand on desktop and at 375 px in both themes.
+- **Frontend**: production build compiles; checked by hand on desktop and at 375 px in both themes. (After the event: automated Jest and Playwright tests, see `docs/FRONTEND_TESTING.md`.)
 - Evidence: `HACKATHON.md` and `docs/live-validation/`.
 
 ## Deployment Status
 - Sep 2026: migrated off Emergent to a standalone React + FastAPI + OpenAI stack
 - Verified locally on Node 20.19.4 / npm 10.8.2 and Python 3.12
 - Secrets live only in backend/.env (git-ignored)
-- 15 Dec 2026: WriteWise Companion is demonstrated on **localhost** (frontend on port 3000, backend on port 8001). It is **not deployed**; a Vercel deployment is deferred.
+- 15 Dec 2026: WriteWise Companion is demonstrated on **localhost** (frontend on port 3000, backend on port 8001). It is **not deployed**; a Vercel deployment is deferred. `vercel.json` was removed for the localhost-only demonstration (commit `71b22cd`) and will be reconciled with the original product's configuration during integration.
+- No rate limiting or provider spending limit is configured, because nothing is deployed. Both are required before any public deployment.
 - The original WriteWise repository and its production deployment are separate and were not changed by this work.
 
 ## Development History
@@ -125,7 +129,7 @@ Received message → user intention → message understanding → suggested repl
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
 ### Smart Dictation (not built)
-Speaking instead of typing, in both workspaces.
+Speaking instead of typing, in both workspaces. Integration points and risks: `docs/SMART_DICTATION_NOTES.md`.
 - [ ] Microphone-based text input with natural speech transcription
 - [ ] Pause and punctuation handling
 - [ ] Filler-word cleanup

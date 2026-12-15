@@ -43,7 +43,7 @@ export function WIcon({ size = 32, className = "" }) {
 
 export default function WritewiseLogo({ iconSize = 26 }) {
   return (
-    <div className="ww-logo" aria-label="WriteWise Companion">
+    <div className="ww-logo">
       <WIcon size={iconSize} />
       <span className="ww-logo-text">
         <span className="ww-write">Write</span>

@@ -36,7 +36,7 @@ In the app this is now called **Writing Studio**. Its behaviour, prompts and pro
 - FastAPI application, router and validation-error handler (`backend/server.py`).
 - `backend/secret_redaction.py`, applied to Conversation Studio input as it is.
 - The frontend toolchain (React 18, CRACO, Tailwind, shadcn/Radix, Axios, Sonner) and the existing CSS design tokens, button, card and label styles.
-- `vercel.json`, `api/index.py` and the Python dependency layout.
+- `vercel.json`, `api/index.py` and the Python dependency layout. (`vercel.json` was removed later the same day, in commit `71b22cd`, because the demonstration ran on localhost only. See "Post-event notes".)
 - The test conventions (fake provider client, FastAPI `TestClient`).
 
 ## Built today
@@ -157,7 +157,7 @@ Frontend:
 cd frontend; $env:REACT_APP_BACKEND_URL="http://localhost:8001"; npm start
 ```
 
-Open `http://localhost:3000`, choose **Load example**, then **Generate response**, and refine with "Make it shorter", "Make it more diplomatic", "Do not mention the incidence rate" and "Add that we will share another update tomorrow". Each turn takes about 6 to 12 seconds and costs about $0.05.
+Open `http://localhost:3000` (on the post-hackathon branch, select **Conversation Studio** first), choose **Load example**, then **Generate response**, and refine with "Make it shorter", "Make it more diplomatic", "Do not mention the incidence rate" and "Add that we will share another update tomorrow". Each turn takes about 6 to 12 seconds and costs about $0.05.
 
 **Emergency fallback** if the network or the API is unavailable: stop the backend and start it in demo mode instead. It returns canned responses for the example, calls no AI service, costs nothing, and every reply carries a visible "Demo data" badge. Say so when presenting it.
 
@@ -199,3 +199,16 @@ Authentication, a database, saved conversations, email or messaging integrations
 - The API has no rate limiting of its own. See "Before exposing it publicly" in [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) before exposing a deployment.
 - Writing Studio needs an OpenAI key. Without one it reports that it is unavailable.
 - The reply is a draft. The user must read it before sending.
+
+## Post-event notes
+
+Everything above is the record of 15 December 2026 and is kept as it was written, apart from cross-references to these notes. Later corrections and work:
+
+- **Deployment configuration.** `vercel.json` was removed in commit `71b22cd`, the last commit on the `hackathon/conversation-studio` branch, because the submission was demonstrated on localhost only. `api/index.py` and `api/requirements.txt` remain. Statements above that list `vercel.json` describe the state during the event.
+- **Local environment.** The Python virtual environment used for the demonstration is `.venv` at the repository root, which is what the commands under "Local demonstration" assume.
+- **Writing Studio.** "Unchanged" refers to its behaviour, prompts, provider and API. Its colours were moved onto the shared theme tokens during the event (see "Visual identity" above).
+- **Post-hackathon work** continues on the separate local branch `feature/post-hackathon-improvements` and is not part of the submission:
+  - a responsive shared header, with theme and accessibility fixes and larger touch targets on phones;
+  - Writing Studio as the default and first workspace (at the event Conversation Studio opened first);
+  - larger, viewport-aware editors, one shared workspace width for both studios, and a short workflow guide in each studio;
+  - a frontend test foundation (see [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md)).

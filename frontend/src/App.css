@@ -1,16 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* ===== DESIGN TOKENS ===== */
-.app-root {
-  /* Colour tokens live in theme.css (light and dark palettes). */
-
+/* Colour tokens live in theme.css (light and dark palettes). Motion tokens are on :root too,
+   so content rendered outside .app-root (toasts, portals) can use them. */
+:root {
   /* Motion: micro (hover/focus/press), interface (tabs/panels), AI (loading/results) */
   --dur-micro: 140ms;
   --dur-ui: 260ms;
   --dur-ai: 600ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+}
 
+.app-root {
   min-height: 100vh;
   background: var(--app-gradient) fixed;
   color: var(--text);
@@ -107,16 +109,101 @@
   padding: 14px 0 64px;
 }
 
+/*
+ * Shared header for both studios: brand | studio switch | status and theme.
+ * One row from 960px; below that the studio switch gets a full-width second row.
+ * Page instructions (Writing Studio's "How it works") belong in the studio, not here.
+ */
 .site-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(max-content, 1fr) auto;
+  grid-template-areas: "brand nav tools";
   align-items: center;
-  justify-content: space-between;
-  gap: 24px;
+  gap: 12px 24px;
   padding-bottom: 12px;
   margin-bottom: 16px;
   /* Hairline that ties the header to the full shell width */
   border-bottom: 1px solid transparent;
   border-image: linear-gradient(90deg, transparent, rgba(var(--ink), 0.14) 12%, rgba(var(--ink), 0.14) 88%, transparent) 1;
+}
+
+.site-header > .ww-logo {
+  grid-area: brand;
+  min-width: 0;
+}
+
+.site-header > .studio-switch {
+  grid-area: nav;
+  justify-self: center;
+}
+
+.site-header > .header-tools {
+  grid-area: tools;
+  justify-self: end;
+}
+
+.header-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 959px) {
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand tools"
+      "nav   nav";
+    gap: 12px 16px;
+  }
+
+  .site-header > .studio-switch {
+    justify-self: stretch;
+  }
+
+  .site-header .studio-switch-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 9px 10px;
+  }
+}
+
+/* Phones: every action shows its own loading state, so the status chip gives way.
+   The theme buttons are 44 x 44 touch targets that keep a compact 32px visual pill. */
+@media (max-width: 600px) {
+  .site-header .ai-status {
+    display: none;
+  }
+
+  .site-header .theme-switch {
+    padding: 0;
+  }
+
+  .site-header .theme-switch-btn {
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    background-clip: content-box;
+  }
+}
+
+/* The "Companion" tag gives way so the larger theme targets fit beside the logo. */
+@media (max-width: 400px) {
+  .site-header .ww-companion {
+    display: none;
+  }
+}
+
+/* The studio icons are decorative; on the narrowest phones the labels keep the room. */
+@media (max-width: 420px) {
+  .site-header .studio-switch-btn {
+    padding: 9px 6px;
+  }
+
+  .site-header .studio-switch-btn svg {
+    display: none;
+  }
 }
 
 .ww-logo {
@@ -234,7 +321,7 @@
    * Personalize and Generate stay on screen on typical laptop and desktop heights.
    */
   .workspace .main-textarea {
-    min-height: clamp(240px, calc(100vh - 600px), 440px) !important;
+    min-height: clamp(240px, calc(100vh - 600px), 460px) !important;
   }
 
   /* A shorter editor in the result state keeps the two columns balanced. */
@@ -252,93 +339,6 @@
 /* ===== HERO ===== */
 .hero {
   padding: 2px 0 0;
-}
-
-/* ===== HOW IT WORKS (compact, in the header on large screens) ===== */
-.how-it-works {
-  display: none;
-}
-
-@media (min-width: 1360px) {
-  .how-it-works {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-width: 0;
-    transition: opacity var(--dur-ui) ease, transform var(--dur-ui) var(--ease-out), visibility 0s linear 0s;
-    animation: fade-up var(--dur-ai) var(--ease-out) 120ms both;
-  }
-
-  /* Hidden while a result is shown; the header keeps its height, so nothing moves. */
-  .how-it-works.is-hidden {
-    opacity: 0;
-    transform: translateY(-3px);
-    visibility: hidden;
-    transition: opacity var(--dur-ui) ease, transform var(--dur-ui) var(--ease-out), visibility 0s linear var(--dur-ui);
-  }
-}
-
-.how-title {
-  margin: 0;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
-  font-weight: 400;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-subtle);
-  white-space: nowrap;
-}
-
-.how-steps {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.how-step {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  white-space: nowrap;
-}
-
-/* Short connector between steps */
-.how-step:not(:last-child)::after {
-  content: "";
-  align-self: center;
-  width: 18px;
-  height: 1px;
-  margin-left: 6px;
-  background: linear-gradient(90deg, rgba(var(--violet), 0.7), rgba(var(--blue), 0.4));
-}
-
-.how-number {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  color: var(--accent-text);
-}
-
-.how-step-title {
-  font-size: 0.84rem;
-  font-weight: 500;
-  color: var(--text-2);
-}
-
-/* Descriptions only where the header has room for them */
-.how-step-text {
-  display: none;
-  font-size: 0.8rem;
-  color: var(--text-subtle);
-}
-
-@media (min-width: 1600px) {
-  .how-step-text {
-    display: inline;
-  }
 }
 
 .heading-1 {
@@ -572,12 +572,15 @@
   color: var(--text-subtle);
 }
 
+/* min-height keeps room for a small control (such as future dictation) in .editor-meta
+   beside the character count, so adding one will not move the field. */
 .field-label-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
+  min-height: 28px;
+  margin-bottom: 6px;
 }
 
 .char-count {
@@ -1019,7 +1022,7 @@
 }
 
 .variations-toggle button[role="switch"] > span {
-  background: #FFFCF8;
+  background: var(--switch-thumb);
 }
 
 .variations-toggle button[role="switch"]:focus-visible {
@@ -1871,13 +1874,6 @@
   }
 }
 
-@media (max-width: 380px) {
-  .ai-status {
-    font-size: 0.68rem;
-    padding: 4px 9px;
-  }
-}
-
 /* ===== QUICK TIP (beside Generate, 1600px+ only) ===== */
 .quick-tip {
   display: none;
@@ -1983,7 +1979,7 @@
 
   /* The card adds its own padding, so the editor gives up a little height here. */
   .workspace .main-textarea {
-    min-height: clamp(240px, calc(100vh - 720px), 360px) !important;
+    min-height: clamp(240px, calc(100vh - 660px), 440px) !important;
   }
 
   .editor-card {

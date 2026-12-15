@@ -22,7 +22,7 @@ The file tree at this repository's starting point is byte-identical to the origi
 | `backend/conversation_mock.py` | Canned responses for local demo mode | `anthropic_provider.ProviderError` |
 | `backend/tests/test_conversation_studio.py` | 62 test functions, 125 cases, fake Anthropic client | `backend/tests/conftest.py` edits below |
 | `frontend/src/components/ConversationStudio.jsx` | The workspace | see "Frontend dependencies" |
-| `frontend/src/components/ConversationStudio.css` | Its styles and the studio switch | design tokens on `.app-root` in `App.css` |
+| `frontend/src/components/ConversationStudio.css` | Its styles and the studio switch | colour tokens on `:root` in `theme.css`, motion tokens on `:root` in `App.css` (see "Visual theme") |
 | `docs/live-validation/*.json` | Raw records of the two live test batches | none |
 | `frontend/src/theme.css`, `frontend/src/lib/theme.js`, `frontend/src/components/ThemeSwitch.jsx` | Warm light and dark themes with a Light / Dark / System selector | Optional, and separate from Conversation Studio: see "Visual theme" below |
 
@@ -70,7 +70,7 @@ Conversation Studio does not import or call OpenAI. Writing Studio does not impo
 - packages: `react`, `axios`, `sonner`, `lucide-react` (icons `AlertTriangle`, `ArrowRight`, `Check`, `Copy`, `CornerDownLeft`, `FlaskConical`, `Loader2`, `MessageSquareReply`, `Pencil`, `RotateCcw`, `ShieldCheck`, `Sparkles`, `Undo2`);
 - components: `@/components/ui/button`, `@/components/CharCount` (`CharCount`, `warnIfPasteTooLong`);
 - classes from `App.css`: `heading-1`, `heading-accent`, `subheading`, `editor-card`, `field-label-row`, `input-label`, `controls-row`, `generate-btn` (with `generate-sheen`, `generate-icon`, `generate-arrow`, `is-loading`), `copy-btn`, `spin`, and the header's `site-header` and `ai-status`;
-- CSS variables defined on `.app-root`: `--surface`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-muted`, `--text-subtle`, `--placeholder`, `--violet`, `--indigo`, `--blue`, `--focus`, `--warn`, `--danger`, `--dur-micro`, `--dur-ui`;
+- CSS variables on `:root` (colours in `theme.css`; `--dur-*` and `--ease-*` in `App.css`, moved there from `.app-root` after the event): `--surface`, `--border`, `--border-strong`, `--text`, `--text-2`, `--text-muted`, `--text-subtle`, `--placeholder`, `--violet`, `--indigo`, `--blue`, `--focus`, `--warn`, `--danger`, `--dur-micro`, `--dur-ui`;
 - `REACT_APP_BACKEND_URL`, read the same way as in `App.js`;
 - the shared `<Toaster>` that `App.js` already renders.
 
@@ -82,7 +82,7 @@ If the original app renames or restyles any class above, Conversation Studio's l
 
 The warm theme is a separate change from Conversation Studio and touches the original app's look, so decide on it separately.
 
-- All colours are CSS variables in `theme.css`, defined on `:root` (light) and `:root[data-theme="dark"]`. `App.css` no longer defines colour tokens on `.app-root`; its hardcoded colours were replaced with the variables. The variable names `--violet`, `--indigo`, `--blue` and `--cyan` were kept so existing rules did not need rewriting, but they now hold terracotta and olive.
+- All colours are CSS variables in `theme.css`, defined on `:root` (light) and `:root[data-theme="dark"]`. `App.css` defines no colour tokens; its hardcoded colours were replaced with the variables (the last one, the switch thumb, became `--switch-thumb` after the event). Motion tokens (`--dur-*`, `--ease-*`) are on `:root` in `App.css`. The variable names `--violet`, `--indigo`, `--blue` and `--cyan` were kept so existing rules did not need rewriting, but they now hold terracotta and olive.
 - `index.css` holds matching values for the shadcn/Tailwind tokens (`:root` and `.dark`), which style toasts, dialogs and menus.
 - `lib/theme.js` sets `data-theme` and the `dark` class on `<html>`. A short inline script in `public/index.html` does the same before first paint.
 - **To take Conversation Studio without the new look:** keep the original `App.css` and `index.css`, skip the three theme files, and give `ConversationStudio.css` the token names it now expects (`--primary`, `--on-primary`, `--accent-text`, `--surface-sunken`, `--warn-bg`, `--warn-border`, `--danger-bg`, `--danger-border`, `--info`, `--info-bg`, `--info-border`, `--success`) by defining them on `.app-root` with the original colours.
@@ -93,14 +93,14 @@ The warm theme is a separate change from Conversation Studio and touches the ori
 - The new tests never reach a paid API: fake client, fake key, and a base URL on a closed local port.
 - Live validation: 8 requests to `claude-fable-5-2`, $0.42 in total, in two batches. The second went over HTTP to the real endpoint. Summary in [HACKATHON.md](../HACKATHON.md), raw records in [live-validation/](live-validation/).
 - There are no live tests for Conversation Studio in the test suite. The two batches were run from one-off scripts that are not in the repository.
-- The frontend has no automated tests (as before). It was checked by hand in a browser, desktop and 375 px.
+- At the event the frontend had no automated tests and was checked by hand in a browser, desktop and 375 px. After the event, the `feature/post-hackathon-improvements` branch added Jest component tests and Playwright browser tests with mocked API responses; see [FRONTEND_TESTING.md](FRONTEND_TESTING.md).
 
 ## Possible integration conflicts
 
 1. **History** (see the top of this document).
-2. **`App.js`**: the Writing Studio JSX is now wrapped in a `hidden` div and `HowItWorks` is conditional. Any later change to the original `App.js` render tree will conflict here. Re-apply the roughly 40 added lines by hand.
+2. **`App.js`**: the Writing Studio JSX is now wrapped in a `hidden` div. At the event `HowItWorks` was shown in the header only in Writing Studio. After the event it moved out of the shared header, because it overlapped the header controls at wide desktop widths. It is now a reusable workflow guide (`HowItWorks.jsx` with `HowItWorks.css`): Writing Studio shows it at the top of the Quick start panel, Conversation Studio below its compose form, and both disappear once a result exists. The shared header is a CSS grid defined in `App.css` (`.site-header`). Any later change to the original `App.js` render tree or header will conflict here. Re-apply the changes by hand. Both studios fill the shared `.shell` (up to 1840px with responsive gutters). Conversation Studio's own 1480px cap from the event was removed after it, so the two studios have the same width and margins; long text keeps its own reading width.
 3. **Product name**: this repository says "WriteWise Companion" in the logo, the page title and the README. Decide the name before copying `WritewiseLogo.jsx`, `index.html` or the hero text in `ConversationStudio.jsx`.
-4. **Default workspace**: here Conversation Studio opens first (`useState("conversation")` in `App.js`). The original product may prefer Writing Studio as the default.
+4. **Default workspace**: at the event Conversation Studio opened first. After the event, Writing Studio became the default and the first header option (`useState("writing")` and the `STUDIOS` order in `App.js`), which matches the original product. The choice is not stored.
 5. **Dependencies**: `anthropic` 2.x and `openai` 3.x both use `httpx2`. The versions installed and tested together here were `anthropic` 2.21.0, `openai` 3.69.1, `httpx2` 2.18.1, `pydantic` 2.14.4, `fastapi` 0.110.1.
 6. **Rate-limit rule**: the original production relies on one Vercel Firewall rule for `/api/generate`. The Hobby plan allows one rate-limit rule per project, so it must be widened to the `/api/` prefix to cover the new endpoint.
 7. **Function duration**: a turn can take a little over two minutes in the worst case (60 s timeout, one retry). Vercel's documented Hobby limit is 300 s with Fluid Compute, which is on by default for projects created after 23 April 2025. An older project may have it off: check Project Settings before relying on it.
@@ -365,7 +365,7 @@ Health check. Returns `{ "message": "WriteWise API" }`.
 
 WriteWise was originally generated on the Emergent platform, where the backend called Anthropic's `claude-sonnet-4-5-20250929` through Emergent's `emergentintegrations` wrapper and logged request metadata to MongoDB. The standalone version calls OpenAI directly with the official SDK, keeps the same prompts, request/response shape and output parsing, and stores nothing. The backend asks OpenAI for JSON-mode output so the model's response always parses into the structure the frontend expects. Output wording may differ from the original model.
 
-For the full development history, including the Emergent origins, the legacy artifacts removed and the Git history sanitization, see [PROVENANCE.md](PROVENANCE.md).
+For the full development history, including the Emergent origins, the legacy artifacts removed and the Git history sanitization, see [PROVENANCE.md](../PROVENANCE.md).
 
 ### Earlier roadmap ideas
 
@@ -387,6 +387,8 @@ WriteWise Companion deploys as a single Vercel project (a new project, separate 
 /          → frontend/build (static React app)
 /api/*     → api/index.py → FastAPI app from backend/server.py
 ```
+
+> **Note:** `vercel.json` was removed from this repository at the end of the event (commit `71b22cd`) because the demonstration ran on localhost only. Step 1 assumes a `vercel.json` like the original repository's: it must be restored or reconciled with the original product's configuration before any deployment.
 
 1. Import the GitHub repository into Vercel and keep the **Root Directory** as the repository root. `vercel.json` sets the install command, build command, output directory and the `/api/*` rewrite, so no build settings need to be changed in the dashboard.
 2. Add these **Environment Variables** in the Vercel project settings:

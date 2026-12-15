@@ -1,4 +1,5 @@
-/* Conversation Studio. Uses the design tokens defined on .app-root in App.css. */
+/* Conversation Studio and the studio switch. Colour tokens come from theme.css, motion tokens
+   from App.css (both on :root). The header layout itself is in App.css (.site-header). */
 
 /* ===== STUDIO SWITCH (header) ===== */
 .studio-switch {
@@ -46,24 +47,6 @@
   vertical-align: middle;
 }
 
-@media (max-width: 760px) {
-  .site-header {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .studio-switch {
-    order: 3;
-    width: 100%;
-  }
-
-  .studio-switch-btn {
-    flex: 1 1 0;
-    justify-content: center;
-    padding: 9px 10px;
-  }
-}
-
 /* ===== LAYOUT ===== */
 .cs-root {
   display: flex;
@@ -93,6 +76,10 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.cs-compose > .workflow-guide {
+  margin-top: 10px;
 }
 
 .cs-inputs {
@@ -129,12 +116,9 @@
   }
 }
 
-@media (min-width: 1600px) {
-  .cs-root {
-    max-width: 1480px;
-    margin-inline: auto;
-  }
-}
+/* No width cap of its own: like Writing Studio, the workspace fills the shared .shell
+   (App.css: up to 1840px with responsive gutters), so both studios share one width and margin.
+   Long text keeps a reading width inside its card (.cs-reply-text). */
 
 /* ===== FIELDS ===== */
 .cs-field {
@@ -167,9 +151,17 @@
   cursor: progress;
 }
 
+/* Stacked (phones, tablets): moderate height so Generate stays close. Side by side: about
+   25% taller, following the viewport height, so laptops still show the Generate button. */
 .cs-textarea-tall {
   flex: 1;
   min-height: clamp(150px, 30vh, 300px);
+}
+
+@media (min-width: 900px) {
+  .cs-textarea-tall {
+    min-height: clamp(190px, 38vh, 420px);
+  }
 }
 
 .cs-hint {
@@ -685,13 +677,5 @@
   .cs-root.has-session .heading-1 {
     font-size: 1.45rem;
     margin: 0;
-  }
-}
-
-/* The logo now carries the product name; the status chip gives way on narrow phones,
-   where every action already shows its own loading state. */
-@media (max-width: 480px) {
-  .site-header .ai-status {
-    display: none;
   }
 }

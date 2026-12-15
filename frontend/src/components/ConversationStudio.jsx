@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CharCount, { warnIfPasteTooLong } from "@/components/CharCount";
+import HowItWorks, { CONVERSATION_GUIDE } from "@/components/HowItWorks";
 import "@/components/ConversationStudio.css";
 
 // Empty in production so requests go to the same origin (/api on Vercel).
@@ -412,7 +413,9 @@ export default function ConversationStudio({ onBusyChange }) {
             <div className="editor-card cs-field">
               <div className="field-label-row">
                 <label className="input-label" htmlFor="cs-intent">What you want to say</label>
-                <CharCount id="cs-intent-count" value={intent} max={LIMITS.intent} />
+                <div className="editor-meta">
+                  <CharCount id="cs-intent-count" value={intent} max={LIMITS.intent} />
+                </div>
               </div>
               <textarea
                 id="cs-intent"
@@ -494,6 +497,8 @@ export default function ConversationStudio({ onBusyChange }) {
               confidential. Always read the reply before you send it.
             </span>
           </p>
+
+          <HowItWorks {...CONVERSATION_GUIDE} />
         </form>
       )}
 

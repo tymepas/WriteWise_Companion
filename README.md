@@ -76,8 +76,6 @@ These checks are heuristics. They reduce the risk; they do not remove it. **Alwa
 - The received message is treated as untrusted content: it is passed to the model as data inside a JSON document, and the model is told not to follow instructions inside it. This lowers the risk of prompt injection but cannot rule it out.
 - API keys stay on the server. The client cannot choose the model, the prompt or any provider setting.
 
-Fix grammar, rewrite content, generate emails, paraphrase text, summarize documents, and more — all in one place.
-
 ---
 
 ## Verified results
@@ -96,7 +94,7 @@ The test scenario is fictional. Details, the defects found during live testing a
 
 ## Quick start (localhost)
 
-You need Node.js 20, Python 3.10 or later (tested with 3.12) and an **Anthropic API key**. There is no database and no login.
+You need Node.js 20 or later (the event build used Node 20; post-event checks used Node 24), Python 3.10 or later (tested with 3.12) and an **Anthropic API key**. There is no database and no login.
 
 ### 1. Clone
 
@@ -107,12 +105,13 @@ cd WriteWise_Companion
 
 ### 2. Backend
 
+The virtual environment lives at the repository root (`.venv`), which is where the commands in this README and in [HACKATHON.md](HACKATHON.md) expect it.
+
 ```bash
-cd backend
 python -m venv .venv
 # Windows:      .venv\Scripts\activate
 # macOS/Linux:  source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 ```
 
 Create `backend/.env`:
@@ -124,10 +123,10 @@ ANTHROPIC_EFFORT=low
 CORS_ORIGINS=http://localhost:3000
 ```
 
-Start it from the `backend` directory:
+Start it from the repository root:
 
 ```bash
-uvicorn server:app --host 127.0.0.1 --port 8001
+uvicorn --app-dir backend server:app --host 127.0.0.1 --port 8001
 ```
 
 `http://localhost:8001/api/` should return `{"message": "WriteWise API"}`.
@@ -148,11 +147,13 @@ cd frontend
 npm install
 ```
 
-Create `frontend/.env`:
+Point the frontend at the backend, either in `frontend/.env`:
 
 ```env
 REACT_APP_BACKEND_URL=http://localhost:8001
 ```
+
+or for one session only (PowerShell: `$env:REACT_APP_BACKEND_URL="http://localhost:8001"`). Without it the frontend calls `/api` on its own origin, which only works when both are served from one domain. Then:
 
 ```bash
 npm start
@@ -160,7 +161,7 @@ npm start
 
 ### 4. Try it
 
-Open `http://localhost:3000`. Choose **Load example**, then **Generate response**, and refine the reply with:
+Open `http://localhost:3000` and select **Conversation Studio** in the header (Writing Studio opens first). Choose **Load example**, then **Generate response**, and refine the reply with:
 
 1. `Make it shorter`
 2. `Make it more diplomatic`
@@ -175,13 +176,22 @@ To try the interface without an API key, start the backend with `CONVERSATION_ST
 
 ### Tests
 
-With the virtual environment active, from the repository root:
+Backend, with the virtual environment active, from the repository root:
 
 ```bash
 pytest backend/tests
 ```
 
 The tests use fake provider clients and a closed local port, so they make no network calls and cost nothing.
+
+Frontend, from `frontend/` (added after the event; see [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md)):
+
+```bash
+npm run test:unit      # unit and component tests (Jest, React Testing Library); `npm test` watches
+npm run test:e2e       # builds, then runs the browser tests (Playwright) with every /api call mocked
+```
+
+Neither needs a backend or an API key, and neither can reach an AI provider.
 
 ---
 
@@ -264,7 +274,7 @@ Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe mes
 | AI | Claude Fable 5.2 through the Anthropic Messages API, using the official `anthropic` Python SDK with structured (JSON schema) output |
 | Backend | FastAPI, Python, Pydantic |
 | Frontend | React 18 (Create React App with CRACO), Tailwind CSS, shadcn/ui, Lucide icons |
-| Themes | CSS variables, with Light, Dark and System options. Only the theme choice is saved in the browser |
+| Themes | CSS variables on `:root` (colours in `theme.css`, motion in `App.css`), with Light, Dark and System options. Only the theme choice is saved in the browser |
 | Storage | None. Requests are stateless and nothing is persisted |
 | Built with | Claude Code |
 
@@ -272,9 +282,10 @@ Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe mes
 
 ```
 writewise/
+├── .venv/                 # Local Python virtual environment (not committed)
 ├── api/
-│   ├── index.py           # Vercel entrypoint; re-exports the FastAPI app from backend/server.py
-│   └── requirements.txt   # Runtime Python dependencies (used by Vercel and by backend/requirements.txt)
+│   ├── index.py           # Serverless entrypoint kept for a later deployment; re-exports the FastAPI app
+│   └── requirements.txt   # Runtime Python dependencies (also installed by backend/requirements.txt)
 ├── backend/
 │   ├── server.py          # FastAPI app; registers Conversation Studio and holds the existing Writing Studio endpoint
 │   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
@@ -289,27 +300,38 @@ writewise/
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── App.js                        # App shell, studio switch, Writing Studio state and mode logic
-│   │   ├── App.css                       # Layout and component styles
-│   │   ├── theme.css                     # Colour tokens: warm light theme (default) and dark theme
+│   │   ├── App.js                        # App shell, shared header, studio switch, Writing Studio state and mode logic
+│   │   ├── App.css                       # Layout and component styles, shared header layout, motion tokens (:root)
+│   │   ├── theme.css                     # Colour tokens on :root: warm light theme (default) and dark theme
+│   │   ├── index.css                     # Tailwind base and the matching shadcn/ui tokens
 │   │   ├── lib/theme.js                  # Light / Dark / System preference (only the choice is stored)
+│   │   ├── setupTests.js, *.test.js      # Unit and component tests (Jest via craco test)
 │   │   └── components/
 │   │       ├── ConversationStudio.jsx    # Conversation Studio workspace (session kept in memory)
 │   │       ├── ConversationStudio.css    # Its styles and the studio switch
+│   │       ├── ThemeSwitch.jsx           # Light / Dark / System selector in the header
+│   │       ├── HowItWorks.jsx/.css       # Workflow guide shown in each studio until something is generated
+│   │       ├── ModeNav.jsx               # Writing mode tabs
 │   │       ├── QuickTemplates.jsx        # 4 quick-start template chips
 │   │       ├── PersonalizationPanel.jsx  # Collapsible experience/role/skills inputs
 │   │       ├── TabOptions.jsx            # Mode-specific sub-options (pills)
-│   │       └── OutputSection.jsx         # Output cards, scores, why-good-fit
+│   │       ├── OutputSection.jsx         # Output cards, scores, why-good-fit
+│   │       └── ui/                       # shadcn/ui primitives
+│   ├── e2e/                              # Browser tests (Playwright) with mocked /api responses
+│   ├── playwright.config.js
 │   ├── public/
 │   │   └── images/bg-texture.png         # Background texture
 │   ├── package.json
 │   ├── package-lock.json
 │   ├── .env.example       # Template for frontend/.env
-│   └── .env               # REACT_APP_BACKEND_URL (not committed)
+│   └── .env               # Optional: REACT_APP_BACKEND_URL (not committed)
 │
 ├── docs/
 │   ├── INTEGRATION_HANDOVER.md  # How to bring Conversation Studio into the original WriteWise
+│   ├── FRONTEND_TESTING.md      # Frontend test layers and how to run them
+│   ├── SMART_DICTATION_NOTES.md # Integration notes for the planned Smart Dictation (not built)
 │   └── live-validation/         # Raw records of the live model test batches (synthetic data)
+├── memory/PRD.md          # Product requirements
 ├── HACKATHON.md           # What was built on the Build Day, test evidence, local demo steps
 ├── PROVENANCE.md          # Where the inherited code came from
 └── README.md
@@ -319,7 +341,9 @@ writewise/
 
 ## Writing Studio (existing, optional)
 
-The header has a second workspace, **Writing Studio**. It is the original WriteWise application: ten writing modes such as Grammar, Email, Rewrite and Summarize. It existed before the event and is unchanged.
+The header also has **Writing Studio**, the original WriteWise application: ten writing modes such as Grammar, Email, Rewrite and Summarize. It existed before the event. Its behaviour, prompts and API are unchanged; its colours follow the shared warm theme.
+
+After the event, Writing Studio became the workspace that opens by default and the first option in the header; Conversation Studio is the second. At the event, Conversation Studio opened first. The studio choice is not stored, and switching keeps the text in both. Both studios share one workspace width and margins (up to 1840px). Each studio shows a short workflow guide until something has been generated.
 
 Writing Studio uses a different AI provider (OpenAI) and needs its own key. Without that key it reports that it is unavailable, and Conversation Studio keeps working. Its configuration, API and mode reference are in the [integration handover](docs/INTEGRATION_HANDOVER.md#appendix-writing-studio-reference).
 
@@ -328,7 +352,7 @@ Writing Studio uses a different AI provider (OpenAI) and needs its own key. With
 ## Status and roadmap
 
 - **Demonstration:** localhost. The steps are in [HACKATHON.md](HACKATHON.md#local-demonstration).
-- **Deployment:** deferred. The application is not deployed; notes for a later Vercel deployment are in the [integration handover](docs/INTEGRATION_HANDOVER.md#deploying-to-vercel-deferred).
+- **Deployment:** deferred. The application is not deployed. `vercel.json` was removed at the end of the event (commit `71b22cd`) because the demonstration ran on localhost only; a deployment configuration will be reconciled with the original product's during integration. Notes for a later Vercel deployment are in the [integration handover](docs/INTEGRATION_HANDOVER.md#deploying-to-vercel-deferred).
 - **Next:** Conversation Studio will be integrated into the original WriteWise product after the event. [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) describes how.
 - **Future feature, not built:** Smart Dictation, speaking instead of typing with transcript clean-up that keeps your meaning. See the roadmap in [HACKATHON.md](HACKATHON.md).
 

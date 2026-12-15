@@ -42,6 +42,7 @@
   --ink: 41, 36, 31;
   --shadow-color: rgba(90, 64, 40, 0.22);
   --focus: #8F442C;
+  --switch-thumb: #FFFCF8;
 
   /* Meaning, kept apart from the terracotta accent */
   --warn: #8A5A00;
@@ -92,6 +93,7 @@
   --ink: 245, 239, 230;
   --shadow-color: rgba(0, 0, 0, 0.55);
   --focus: #E4AC88;
+  --switch-thumb: #FFFCF8;
 
   --warn: #E8B84A;
   --warn-bg: rgba(232, 184, 74, 0.1);
@@ -158,10 +160,4 @@ html {
 .theme-switch-btn[aria-checked="true"] {
   background: var(--bg-2);
   color: var(--accent-text);
-}
-
-.header-tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
 }

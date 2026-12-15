@@ -335,6 +335,8 @@ Health check. Returns `{ "message": "WriteWise API" }`.
 
 WriteWise was originally generated on the Emergent platform, where the backend called Anthropic's `claude-sonnet-4-5-20250929` through Emergent's `emergentintegrations` wrapper and logged request metadata to MongoDB. The standalone version calls OpenAI directly with the official SDK, keeps the same prompts, request/response shape and output parsing, and stores nothing. The backend asks OpenAI for JSON-mode output so the model's response always parses into the structure the frontend expects. Output wording may differ from the original model.
 
+For the full development history, including the Emergent origins, the legacy artifacts removed and the Git history sanitization, see [PROVENANCE.md](PROVENANCE.md).
+
 ---
 
 ## Writing Mode Details

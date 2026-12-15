@@ -53,16 +53,11 @@ venv/
 .venv/
 
 # Development tools
-chainlit.md
-.chainlit
 .ipynb_checkpoints/
 .ac
 
 # Deployment
 .vercel
-
-# Data and databases
-agenthub/agents/youtube/db
 
 # Archive files and large assets
 **/*.zip
@@ -78,8 +73,7 @@ agenthub/agents/youtube/db
 
 memory/test_credentials.md
 
-# Mobile development
-android-sdk/
+# Environment files and credentials (never commit these)
 .env
 .env.*
 *.env

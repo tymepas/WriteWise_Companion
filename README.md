@@ -1,12 +1,50 @@
-# WriteWise
+# WriteWise Companion
 
-**WriteWise** is an AI-powered writing platform built for job seekers and professionals. It combines general writing tools (like QuillBot) with job-focused intelligence, powered by the OpenAI API.
+**WriteWise Companion** helps you answer a message you received. Paste the message, say what you want in your own words, and it works out what the sender is asking, drafts your reply, and lets you refine the reply by talking to it, while keeping your facts and limits intact. It has two workspaces:
 
-WriteWise is a standalone, self-hosted app: a React frontend talks to a Python FastAPI backend, and the backend calls OpenAI. There is no login and no database.
+- **Conversation Studio** (new, the default): reply to a received message and refine the reply turn by turn. Powered by Claude through the Anthropic API.
+- **Writing Studio**: the original WriteWise writing tools (ten modes, described below). Powered by the OpenAI API, unchanged.
+
+WriteWise Companion was built on the existing WriteWise codebase during the Claude Fable 5.2 Build Day (15 December 2026). [HACKATHON.md](HACKATHON.md) lists what was built that day and what was inherited; [PROVENANCE.md](PROVENANCE.md) records where the inherited code came from.
+
+It is a standalone, self-hosted app: a React frontend talks to a Python FastAPI backend, and the backend calls the AI providers. There is no login and no database.
 
 ```
-Browser → React frontend (localhost:3000) → FastAPI backend (localhost:8001) → OpenAI API
+Browser → React frontend (localhost:3000) → FastAPI backend (localhost:8001) → Anthropic API (Conversation Studio)
+                                                                             → OpenAI API (Writing Studio)
 ```
+
+---
+
+## Conversation Studio
+
+1. Paste the **message you received** and write **what you want to say** (rough notes are fine). "Load example" fills in a fictional scenario.
+2. **Generate response.** You get:
+   - **Message understanding**: the sender's concerns, what they ask for, deadlines, and what is unclear.
+   - **Suggested response**: the reply, with a Copy button.
+   - **Check before sending**: warnings, kept apart from the reply.
+   - **Context ledger**: the facts you gave, your constraints, and what the sender stated.
+3. **Refine by talking**: "Make it shorter", "Do not mention the incidence rate", "Add that we will share another update tomorrow". Each change keeps your facts and constraints unless you change them. The last change can be undone.
+4. **Copy** the reply and send it yourself. Nothing is sent for you.
+
+### How context is kept
+
+- The backend is stateless. The browser holds the session in memory and sends it with every turn: the original message, your original intention, the ledger, the current draft and the last 10 instructions. Nothing is stored, and a reload clears it.
+- The model always sees your own words, not only a summary of them.
+- The **ledger is merged on the server**. A fact or constraint you had can only change when the model declares the change in response to your instruction, and the change is shown under "Changed in the last turn". An item the model leaves out without declaring it is put back. A sender's figure is never relabelled as something you said.
+
+### Commitment protection
+
+The model is instructed not to invent guarantees, deadlines, follow-ups, money, approvals or completed actions, and to phrase what you ask for as a request. A sender's deadline is not treated as your commitment. On top of that, the server scans every reply for promise-like sentences ("we will...", "I can confirm...", "has been approved", refunds and discounts, new numbers, placeholders) and flags those your own words do not support.
+
+These checks are heuristics. They reduce the risk; they do not remove it. **Always read the reply before you send it.**
+
+### Privacy and security
+
+- Conversations are not stored and not logged. Logs hold error types and character counts, never message text.
+- Text that looks like an API key, password or token is replaced before it is sent to the AI service (the same redaction used by Prompt mode).
+- The received message is treated as untrusted content: it is passed to the model as data inside a JSON document, and the model is told not to follow instructions inside it. This lowers the risk of prompt injection but cannot rule it out.
+- API keys stay on the server. The client cannot choose the model, the prompt or any provider setting.
 
 Fix grammar, rewrite content, generate emails, paraphrase text, summarize documents, and more — all in one place.
 
@@ -57,7 +95,8 @@ Fix grammar, rewrite content, generate emails, paraphrase text, summarize docume
 |-------|-----------|
 | Frontend | React 18, Create React App 5 + CRACO, Tailwind CSS, Shadcn UI, Lucide React |
 | Backend | FastAPI, Python |
-| AI | OpenAI Responses API via the official `openai` Python SDK (model set by `OPENAI_MODEL`, default `gpt-5.6-terra`) |
+| AI (Conversation Studio) | Anthropic Messages API via the official `anthropic` Python SDK, with structured (JSON schema) output (model set by `ANTHROPIC_MODEL`, default `claude-fable-5-2`) |
+| AI (Writing Studio) | OpenAI Responses API via the official `openai` Python SDK (model set by `OPENAI_MODEL`, default `gpt-5.6-terra`) |
 | Storage | None. Requests are stateless and nothing is persisted |
 | Fonts | IBM Plex Sans, JetBrains Mono |
 
@@ -72,18 +111,25 @@ writewise/
 │   └── requirements.txt   # Runtime Python dependencies (used by Vercel and by backend/requirements.txt)
 ├── backend/
 │   ├── server.py          # FastAPI app, all writing modes, prompt construction, OpenAI call
+│   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
+│   ├── anthropic_provider.py  # Anthropic client: configuration, one structured call, safe error mapping
+│   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
 │   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup
 │   ├── secret_redaction.py # Removes obvious API keys, tokens and passwords (Prompt mode)
 │   ├── requirements.txt   # Runtime deps (via api/requirements.txt) + uvicorn and test tools
 │   ├── tests/             # Mocked API tests; tests/integration/ holds opt-in live OpenAI tests
 │   ├── .env.example       # Template for backend/.env
-│   └── .env               # OPENAI_API_KEY, OPENAI_MODEL, CORS_ORIGINS (not committed)
+│   └── .env               # ANTHROPIC_API_KEY, ANTHROPIC_MODEL, OPENAI_API_KEY, OPENAI_MODEL, CORS_ORIGINS (not committed)
 │
 ├── frontend/
 │   ├── src/
-│   │   ├── App.js                        # Main app, state, mode logic
-│   │   ├── App.css                       # All styles (dark theme)
+│   │   ├── App.js                        # App shell, studio switch, Writing Studio state and mode logic
+│   │   ├── App.css                       # Layout and component styles
+│   │   ├── theme.css                     # Colour tokens: warm light theme (default) and dark theme
+│   │   ├── lib/theme.js                  # Light / Dark / System preference (only the choice is stored)
 │   │   └── components/
+│   │       ├── ConversationStudio.jsx    # Conversation Studio workspace (session kept in memory)
+│   │       ├── ConversationStudio.css    # Its styles and the studio switch
 │   │       ├── QuickTemplates.jsx        # 4 quick-start template chips
 │   │       ├── PersonalizationPanel.jsx  # Collapsible experience/role/skills inputs
 │   │       ├── TabOptions.jsx            # Mode-specific sub-options (pills)
@@ -95,6 +141,11 @@ writewise/
 │   ├── .env.example       # Template for frontend/.env
 │   └── .env               # REACT_APP_BACKEND_URL (not committed)
 │
+├── docs/
+│   ├── INTEGRATION_HANDOVER.md  # How to bring Conversation Studio into the original WriteWise
+│   └── live-validation/         # Raw records of the live model test batches (synthetic data)
+├── HACKATHON.md           # What was built on the Build Day, test evidence, local demo steps
+├── PROVENANCE.md          # Where the inherited code came from
 └── README.md
 ```
 
@@ -106,15 +157,16 @@ writewise/
 
 - Node.js 20.x (tested with 20.19.4) and npm 10.x (tested with 10.8.2)
 - Python 3.10+ (tested with 3.12)
-- An OpenAI API key
+- An Anthropic API key for Conversation Studio
+- An OpenAI API key for Writing Studio (optional: without it, Conversation Studio still works and Writing Studio reports that it is unavailable)
 
 No database is required.
 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/tymepas/WriteWise_Project.git
-cd WriteWise_Project
+git clone https://github.com/tymepas/WriteWise_Companion.git
+cd WriteWise_Companion
 ```
 
 ### 2. Backend setup
@@ -127,13 +179,17 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Copy `backend/.env.example` to `backend/.env` and fill in your key:
+Copy `backend/.env.example` to `backend/.env` and fill in your keys:
 
 ```env
+ANTHROPIC_API_KEY=your_anthropic_api_key_here
+ANTHROPIC_MODEL=claude-fable-5-2
 OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_MODEL=gpt-5.6-terra
 CORS_ORIGINS=http://localhost:3000
 ```
+
+To try Conversation Studio without an API key or any cost, start the backend with `CONVERSATION_STUDIO_MOCK=1`. It then returns canned responses for the built-in example, calls no AI service, and the UI labels the result "Demo data". Never set this in production.
 
 Start the backend (from the `backend` directory):
 
@@ -182,7 +238,7 @@ With the backend virtual environment active, from the repository root:
 pytest backend/tests
 ```
 
-This runs the mocked tests (`backend/tests/test_api_mocked.py` and `backend/tests/test_prompt_mode.py`), which use a fake OpenAI client: no network calls and no API cost. The live tests in `backend/tests/integration/` call a running backend and the real OpenAI API, so they are skipped unless you enable them:
+This runs the mocked tests (`backend/tests/test_api_mocked.py`, `backend/tests/test_prompt_mode.py` and `backend/tests/test_conversation_studio.py`), which use fake OpenAI and Anthropic clients: no network calls and no API cost. The test setup also points the Anthropic SDK at a closed local port, so a test cannot reach the paid API by accident. The live tests in `backend/tests/integration/` call a running backend and the real OpenAI API, so they are skipped unless you enable them:
 
 ```bash
 WRITEWISE_LIVE_TESTS=1 REACT_APP_BACKEND_URL=http://127.0.0.1:8001 pytest backend/tests/integration
@@ -194,7 +250,7 @@ To run only the Prompt mode tests, use `pytest backend/tests/test_prompt_mode.py
 
 ## Deploying to Vercel
 
-WriteWise deploys as a single Vercel project: the React build is served as static files and the FastAPI app runs as a Python function on the same domain.
+WriteWise Companion deploys as a single Vercel project (a new project, separate from the original WriteWise deployment): the React build is served as static files and the FastAPI app runs as a Python function on the same domain.
 
 ```
 /          → frontend/build (static React app)
@@ -203,30 +259,105 @@ WriteWise deploys as a single Vercel project: the React build is served as stati
 
 1. Import the GitHub repository into Vercel and keep the **Root Directory** as the repository root. `vercel.json` sets the install command, build command, output directory and the `/api/*` rewrite, so no build settings need to be changed in the dashboard.
 2. Add these **Environment Variables** in the Vercel project settings:
-   - `OPENAI_API_KEY`: your OpenAI key (mark it as sensitive)
+   - `ANTHROPIC_API_KEY`: your Anthropic key (mark it as sensitive)
+   - `ANTHROPIC_MODEL`: `claude-fable-5-2`
+   - `OPENAI_API_KEY`: your OpenAI key (mark it as sensitive). Optional: leave it out to run Conversation Studio only
    - `OPENAI_MODEL`: `gpt-5.6-terra`
-   - `CORS_ORIGINS`: your deployment URL, e.g. `https://writewise.vercel.app` (the app itself is same-origin and does not need CORS; this only limits other websites)
+   - `CORS_ORIGINS`: your deployment URL (the app itself is same-origin and does not need CORS; this only limits other websites)
+   - Do **not** set `CONVERSATION_STUDIO_MOCK`
 3. Do **not** set `REACT_APP_BACKEND_URL` on Vercel, so the frontend calls `/api` on the same domain.
 4. Deploy.
 
 The Python runtime version is pinned by `api/.python-version` (3.12), and the Python function installs only `api/requirements.txt`.
 
+**Function duration.** A Conversation Studio request waits at most 60 seconds for the model and retries once, so the function can run for a little over two minutes in the worst case (Writing Studio: about three). Check that the project's function maximum duration allows this (300 seconds with Fluid Compute, the default on new projects).
+
 ### Abuse and cost protection
 
-`/api/generate` is public and every request spends OpenAI credit. The app itself bounds the cost of a single request (the input limits above and the 6,000 output-token cap), but it does **not** rate limit: Vercel runs the API on many short-lived instances, so a counter in application memory would not be a real global limit. Use these two platform controls instead:
+`/api/generate` and `/api/conversation/turn` are public and every request spends provider credit. The app itself bounds the cost of a single request (input limits, a 40,000-character total for a conversation turn, and output-token caps of 6,000 and 8,000), but it does **not** rate limit: Vercel runs the API on many short-lived instances, so a counter in application memory would not be a real global limit. Use these two platform controls instead:
 
 1. **Vercel Firewall rate limit** (available on Hobby: 1 rate-limit rule per project). In the Vercel dashboard, open the project → **Firewall** → **Configure** → **+ New Rule**:
-   - Name: `Limit /api/generate`
-   - If: **Request Path** *equals* `/api/generate`
+   - Name: `Limit /api`
+   - If: **Request Path** *starts with* `/api/` (one rule covers both endpoints)
    - Then: **Rate Limit**, **Fixed Window**, Time Window `60s`, Request Limit `10`, key **IP**, action **Default (429)**
    - **Save Rule**, then **Review Changes** → **Publish**
 
    You can start with the **Log** action to see real traffic first. Vercel counts rate limits per region, so a client spread across regions can exceed the limit somewhat. The frontend shows "Too many requests. Please wait a minute and try again." when this rule responds with 429.
-2. **OpenAI spending limit.** Use a dedicated OpenAI project for WriteWise and set a monthly budget and usage alerts on it in the OpenAI dashboard, so a traffic spike cannot run up an unlimited bill.
+2. **Provider spending limits.** Use a dedicated Anthropic workspace and API key for this deployment and set a monthly spend limit on the workspace in the Claude Console. Do the same with a dedicated OpenAI project and budget. A traffic spike then cannot run up an unlimited bill.
+
+Do not share the production URL publicly until both controls are in place. For a demonstration, a preview deployment behind Vercel Authentication keeps the endpoints private.
 
 ---
 
 ## API Reference
+
+### `POST /api/conversation/turn`
+
+Conversation Studio. The same endpoint serves the first draft and every refinement.
+
+**First turn**
+
+```json
+{
+  "received_message": "Please confirm whether you can complete the remaining 150 interviews by Friday.",
+  "intent": "We completed 70 interviews today. I don't want to commit to Friday. Request an extension until Monday."
+}
+```
+
+**Refinement** (the client sends back the ledger it was given, the current draft and the earlier instructions)
+
+```json
+{
+  "received_message": "...",
+  "intent": "...",
+  "facts": [{ "text": "We completed 70 interviews today", "source": "user" }],
+  "constraints": ["Do not commit to Friday"],
+  "current_draft": "Thank you for raising this...",
+  "history": [{ "instruction": "Make it shorter", "reply": "..." }],
+  "instruction": "Make it more diplomatic"
+}
+```
+
+| Field | Limit |
+|-------|-------|
+| `received_message` | 8,000 characters, required |
+| `intent` | 2,000 characters, required |
+| `instruction` | 1,000 characters; requires `current_draft` |
+| `current_draft` | 8,000 characters |
+| `facts`, `constraints` | 30 items each, 400 characters per item; a fact's `source` is `user` or `sender` |
+| `history` | 10 turns; drafts are forwarded to the model for the 3 most recent |
+| Whole request | 40,000 characters |
+
+Unknown fields are rejected, so a client cannot send a system prompt, a model name or other provider settings.
+
+**Response**
+
+```json
+{
+  "turn_type": "initial",
+  "understanding": {
+    "summary": "...",
+    "sender_concerns": ["..."],
+    "requested_actions": ["..."],
+    "deadlines": ["..."],
+    "uncertainties": ["..."]
+  },
+  "reply": "The reply text, ready to copy",
+  "commentary": "What was written or changed",
+  "clarifying_question": null,
+  "facts": [{ "text": "...", "source": "user" }],
+  "constraints": ["..."],
+  "ledger_changes": [{ "action": "added", "kind": "constraint", "before": "", "after": "..." }],
+  "warnings": [{ "message": "...", "source": "check" }],
+  "suggestions": ["Make it shorter"],
+  "secrets_redacted": null,
+  "mock": false
+}
+```
+
+`understanding` is returned on the first turn only. A warning's `source` is `check` (found by the server's own checks) or `model` (raised by the AI). `mock` is `true` only in local demo mode.
+
+Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe messages: `400` invalid request, `422` refused or cut-off response, `429` rate limited, `500` missing or invalid configuration, `502`/`503`/`504` provider problems. A failure is never answered by another provider or with demo data.
 
 ### `POST /api/generate`
 
@@ -317,7 +448,11 @@ Health check. Returns `{ "message": "WriteWise API" }`.
 
 | Variable | Description |
 |----------|-------------|
-| `OPENAI_API_KEY` | Your OpenAI API key. Required. Used only by the backend and never sent to the browser |
+| `ANTHROPIC_API_KEY` | Your Anthropic API key. Required for Conversation Studio. Used only by the backend and never sent to the browser |
+| `ANTHROPIC_MODEL` | Claude model for Conversation Studio. Optional, defaults to `claude-fable-5-2`. If the key cannot use the model, requests fail with a configuration error; no other model is substituted |
+| `ANTHROPIC_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more |
+| `CONVERSATION_STUDIO_MOCK` | Optional, local development only. `1` returns canned responses and calls no AI service |
+| `OPENAI_API_KEY` | Your OpenAI API key. Required for Writing Studio. Used only by the backend and never sent to the browser |
 | `OPENAI_MODEL` | OpenAI model to use. Optional, defaults to `gpt-5.6-terra` |
 | `CORS_ORIGINS` | Allowed frontend origins (comma-separated), e.g. `http://localhost:3000` |
 
@@ -416,6 +551,7 @@ The UI shows a warning when something was removed. Only the number and kind of s
 
 ## Roadmap
 
+- [ ] Smart Dictation: speak instead of typing, with transcript clean-up that keeps your meaning (planned after the hackathon; see [HACKATHON.md](HACKATHON.md))
 - [ ] Generation history with saved sessions
 - [ ] Word and character count on the textarea
 - [ ] Download output as `.txt`

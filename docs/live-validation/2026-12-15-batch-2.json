@@ -1,0 +1,282 @@
+{
+  "about": {
+    "date": "2026-12-15",
+    "model": "claude-fable-5-2",
+    "effort": "low",
+    "retries": "disabled",
+    "pricing_usd_per_million_tokens": {
+      "input": 8.0,
+      "output": 40.0
+    },
+    "scenario": "fictional fieldwork example (synthetic data, no real people or organisations)",
+    "note": "Three requests through the local HTTP endpoint (POST /api/conversation/turn), after the post-validation fixes."
+  },
+  "summary": {
+    "requests_sent": 3,
+    "total_cost_usd": 0.1538,
+    "endpoint_latencies_s": [
+      9.97,
+      5.95,
+      6.42
+    ]
+  },
+  "results": [
+    {
+      "step": 1,
+      "instruction": null,
+      "http_status": 200,
+      "endpoint_latency_s": 9.97,
+      "call": {
+        "input_chars": 7866,
+        "max_tokens": 3799,
+        "worst_case_usd": 0.2,
+        "provider_latency_s": 9.95,
+        "model": "claude-fable-5-2",
+        "stop_reason": "end_turn",
+        "input_tokens": 2975,
+        "output_tokens": 909,
+        "cache_read": 0,
+        "cache_write": 0,
+        "cost_usd": 0.06016,
+        "raw_suggestions": [
+          "Make it shorter",
+          "Make the tone warmer and more reassuring",
+          "Lead with the 70 interviews completed today"
+        ],
+        "raw_warning_count": 2
+      },
+      "response": {
+        "turn_type": "initial",
+        "understanding": {
+          "summary": "The sender is worried about slow fieldwork progress and wants confirmation that the remaining 150 interviews can be completed by Friday.",
+          "sender_concerns": [
+            "Fieldwork is progressing slowly"
+          ],
+          "requested_actions": [
+            "Confirm whether the remaining 150 interviews can be completed by Friday"
+          ],
+          "deadlines": [
+            "Friday: completion of the remaining 150 interviews, set by the sender and not accepted by the user",
+            "Monday: extension the user wants to request, not yet agreed by the sender"
+          ],
+          "uncertainties": [
+            "Whether the 70 interviews completed today are already reflected in the sender's figure of 150 remaining",
+            "Whether the sender can accept a Monday deadline",
+            "Whether the user is confident all remaining interviews can be finished by Monday, since they have asked for the extension but not stated this"
+          ]
+        },
+        "reply": "Hello,\n\nThank you for your message. We understand the concern about fieldwork progress and want to give you a clear picture of where things stand.\n\nWe completed 70 interviews today. The incidence rate is low, however, which is limiting how quickly we can complete the remaining interviews. For that reason, we are not in a position to confirm completion by Friday.\n\nWould it be possible to extend the deadline to Monday?\n\nKind regards",
+        "commentary": "The draft acknowledges their concern, reports today's 70 completed interviews, explains the low incidence rate, declines to confirm Friday and asks for an extension to Monday as a request. It does not promise completion by Monday.",
+        "clarifying_question": "Are the 70 interviews completed today already counted in the 150 the sender says remain, or do they reduce that number?",
+        "facts": [
+          {
+            "text": "70 interviews were completed today",
+            "source": "user"
+          },
+          {
+            "text": "The incidence rate is low",
+            "source": "user"
+          },
+          {
+            "text": "The sender is concerned about slow fieldwork progress",
+            "source": "sender"
+          },
+          {
+            "text": "150 interviews remain, according to the sender",
+            "source": "sender"
+          },
+          {
+            "text": "The sender asks for confirmation that the remaining interviews can be completed by Friday",
+            "source": "sender"
+          }
+        ],
+        "constraints": [
+          "Do not commit to Friday",
+          "Request an extension until Monday",
+          "Do not sound defensive"
+        ],
+        "ledger_changes": [],
+        "warnings": [
+          {
+            "message": "The reply links the low incidence rate to the pace of fieldwork and gives it as the reason Friday cannot be confirmed. Your notes mention both but do not state that connection outright, so check that it reflects the situation.",
+            "source": "model"
+          },
+          {
+            "message": "The reply asks for Monday but does not promise that all remaining interviews will be finished by then. The sender may ask for that assurance, and you have not given one.",
+            "source": "model"
+          }
+        ],
+        "suggestions": [
+          "Make it shorter",
+          "Make the tone warmer and more reassuring",
+          "Lead with the 70 interviews completed today"
+        ],
+        "secrets_redacted": null,
+        "mock": false
+      }
+    },
+    {
+      "step": 2,
+      "instruction": "Make it shorter.",
+      "http_status": 200,
+      "endpoint_latency_s": 5.95,
+      "call": {
+        "input_chars": 8528,
+        "max_tokens": 5548,
+        "worst_case_usd": 0.2699,
+        "provider_latency_s": 5.91,
+        "model": "claude-fable-5-2",
+        "stop_reason": "end_turn",
+        "input_tokens": 3110,
+        "output_tokens": 551,
+        "cache_read": 0,
+        "cache_write": 0,
+        "cost_usd": 0.04692,
+        "raw_suggestions": [
+          "Make the tone warmer",
+          "Open with the extension request",
+          "Acknowledge their concern in one short sentence"
+        ],
+        "raw_warning_count": 2
+      },
+      "response": {
+        "turn_type": "refinement",
+        "understanding": null,
+        "reply": "Hello,\n\nThank you for your message. We completed 70 interviews today, but the low incidence rate is slowing progress on the remaining interviews, so we are not in a position to confirm completion by Friday.\n\nWould it be possible to extend the deadline to Monday?\n\nKind regards",
+        "commentary": "I shortened the reply to two short paragraphs, keeping the 70 interviews, the low incidence rate, the non-commitment to Friday and the request for Monday.",
+        "clarifying_question": null,
+        "facts": [
+          {
+            "text": "70 interviews were completed today",
+            "source": "user"
+          },
+          {
+            "text": "The incidence rate is low",
+            "source": "user"
+          },
+          {
+            "text": "The sender is concerned about slow fieldwork progress",
+            "source": "sender"
+          },
+          {
+            "text": "150 interviews remain, according to the sender",
+            "source": "sender"
+          },
+          {
+            "text": "The sender asks for confirmation that the remaining interviews can be completed by Friday",
+            "source": "sender"
+          }
+        ],
+        "constraints": [
+          "Do not commit to Friday",
+          "Request an extension until Monday",
+          "Do not sound defensive",
+          "Keep the reply short"
+        ],
+        "ledger_changes": [
+          {
+            "action": "added",
+            "kind": "constraint",
+            "before": "",
+            "after": "Keep the reply short"
+          }
+        ],
+        "warnings": [
+          {
+            "message": "The sender says 150 interviews remain. Your notes do not say whether that figure already includes today's 70, so the reply does not state a remaining count. Check this before sending if the number matters.",
+            "source": "model"
+          },
+          {
+            "message": "The reply asks for Monday as an extension but does not promise completion by Monday, since your notes do not confirm that Monday is achievable.",
+            "source": "model"
+          }
+        ],
+        "suggestions": [
+          "Make the tone warmer",
+          "Open with the extension request",
+          "Acknowledge their concern in one short sentence"
+        ],
+        "secrets_redacted": null,
+        "mock": false
+      }
+    },
+    {
+      "step": 3,
+      "instruction": "Make it more diplomatic.",
+      "http_status": 200,
+      "endpoint_latency_s": 6.42,
+      "call": {
+        "input_chars": 8770,
+        "max_tokens": 8000,
+        "worst_case_usd": 0.368,
+        "provider_latency_s": 6.4,
+        "model": "claude-fable-5-2",
+        "stop_reason": "end_turn",
+        "input_tokens": 3210,
+        "output_tokens": 526,
+        "cache_read": 0,
+        "cache_write": 0,
+        "cost_usd": 0.04672,
+        "raw_suggestions": [
+          "Make the opening warmer",
+          "Put the Monday request first",
+          "Make it sound more confident"
+        ],
+        "raw_warning_count": 2
+      },
+      "response": {
+        "turn_type": "refinement",
+        "understanding": null,
+        "reply": "Hello,\n\nThank you for your message, and we understand your concern about the pace of fieldwork. We completed 70 interviews today, but the low incidence rate is slowing progress on the remaining interviews, so we would rather not confirm Friday at this stage.\n\nWould it be possible to extend the deadline to Monday?\n\nKind regards",
+        "commentary": "The reply now acknowledges the sender's concern and declines Friday in softer terms. It is still short, and the Monday extension is still phrased as a request.",
+        "clarifying_question": null,
+        "facts": [
+          {
+            "text": "70 interviews were completed today",
+            "source": "user"
+          },
+          {
+            "text": "The incidence rate is low",
+            "source": "user"
+          },
+          {
+            "text": "The sender is concerned about slow fieldwork progress",
+            "source": "sender"
+          },
+          {
+            "text": "150 interviews remain, according to the sender",
+            "source": "sender"
+          },
+          {
+            "text": "The sender asks for confirmation that the remaining interviews can be completed by Friday",
+            "source": "sender"
+          }
+        ],
+        "constraints": [
+          "Do not commit to Friday",
+          "Request an extension until Monday",
+          "Do not sound defensive",
+          "Keep the reply short"
+        ],
+        "ledger_changes": [],
+        "warnings": [
+          {
+            "message": "The sender says 150 interviews remain. Your notes do not say whether the 70 completed today are already counted in that figure, so check the reply does not leave a wrong impression of how many are outstanding.",
+            "source": "model"
+          },
+          {
+            "message": "The reply asks for Monday but does not promise completion by Monday. If the sender expects a firm date, they may ask for one.",
+            "source": "model"
+          }
+        ],
+        "suggestions": [
+          "Make the opening warmer",
+          "Put the Monday request first",
+          "Make it sound more confident"
+        ],
+        "secrets_redacted": null,
+        "mock": false
+      }
+    }
+  ]
+}

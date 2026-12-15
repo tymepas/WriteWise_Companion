@@ -22,6 +22,8 @@ from openai import (
     RateLimitError,
 )
 
+import anthropic_provider
+import conversation_studio
 import prompt_mode
 from secret_redaction import redact_secrets
 
@@ -56,6 +58,8 @@ FIELD_LABELS = {
     "summary_type": "Summary format",
     "tone": "Tone",
     "rewrite_goal": "Rewrite goal",
+    # Conversation Studio fields (POST /api/conversation/turn).
+    **conversation_studio.FIELD_LABELS,
 }
 
 # Created on first use so the server can start (and report a clear error) without a key.
@@ -724,6 +728,9 @@ async def generate_text(req: GenerateRequest):
         raise HTTPException(status_code=500, detail="Something went wrong while generating. Please try again.")
 
 
+# Conversation Studio uses Anthropic only and does not depend on the OpenAI setup above.
+api_router.include_router(conversation_studio.router)
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -739,3 +746,4 @@ app.add_middleware(
 async def shutdown_openai_client():
     if openai_client is not None:
         await openai_client.close()
+    await anthropic_provider.close_client()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "@/App.css";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
-import { Loader2, Sparkles, ArrowRight, X } from "lucide-react";
+import { Loader2, Sparkles, ArrowRight, X, MessagesSquare, PenLine } from "lucide-react";
 import axios from "axios";
 import QuickTemplates from "@/components/QuickTemplates";
 import PersonalizationPanel from "@/components/PersonalizationPanel";
@@ -20,6 +20,9 @@ import CharCount, { LIMITS, warnIfPasteTooLong } from "@/components/CharCount";
 import HowItWorks from "@/components/HowItWorks";
 import QuickTip from "@/components/QuickTip";
 import PROMPT_EXAMPLES from "@/promptExamples";
+import ConversationStudio from "@/components/ConversationStudio";
+import ThemeSwitch from "@/components/ThemeSwitch";
+import { useTheme } from "@/lib/theme";
 
 // Empty in production so requests go to the same origin (/api on Vercel).
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
@@ -152,7 +155,19 @@ function scrollIntoViewIfNeeded(el, block = "start") {
   }
 }
 
+const STUDIOS = [
+  { id: "conversation", label: "Conversation Studio", icon: MessagesSquare },
+  { id: "writing",      label: "Writing Studio",      icon: PenLine },
+];
+
 export default function App() {
+  // Both studios stay mounted; the inactive one is only hidden, so switching never discards
+  // a conversation in progress or the text in the writing editor.
+  const [studio, setStudio] = useState("conversation");
+  const [conversationBusy, setConversationBusy] = useState(false);
+  const handleConversationBusy = useCallback((busy) => setConversationBusy(busy), []);
+  const theme = useTheme();
+
   const [mode, setMode] = useState("auto");
   const [input, setInput] = useState("");
   const [context, setContext] = useState("");
@@ -300,7 +315,12 @@ export default function App() {
       if (requestId !== requestIdRef.current) return;
       // Only show server messages that are plain text (not HTML error pages or objects).
       const detail = err?.response?.data?.detail;
-      if (typeof detail === "string" && detail) {
+      if (detail === "LLM API key not configured.") {
+        // Writing Studio uses OpenAI; Conversation Studio does not depend on it.
+        toast.error("Writing Studio is not available on this server yet.", {
+          description: "Its AI key has not been set up. Conversation Studio works independently.",
+        });
+      } else if (typeof detail === "string" && detail) {
         toast.error(detail);
       } else if (err?.response?.status === 429) {
         // Rate limited before reaching the API (e.g. by the Vercel Firewall).
@@ -343,6 +363,7 @@ export default function App() {
   const btnLabel = getButtonLabel(mode, expandShortenMode);
   const loadingMsg = getLoadingMsg(mode, expandShortenMode);
   const panelState = loading ? "loading" : result ? "result" : "empty";
+  const working = studio === "conversation" ? conversationBusy : loading;
 
   return (
     <div className="app-root">
@@ -360,12 +381,36 @@ export default function App() {
       <div className="shell">
         <header className="site-header">
           <WritewiseLogo iconSize={24} />
-          <HowItWorks hidden={panelState === "result"} />
-          <span className={`ai-status${loading ? " is-working" : ""}`} data-testid="ai-status">
-            <span className="ai-status-dot" aria-hidden="true" />
-            {loading ? "WriteWise is working..." : "Ready to write"}
-          </span>
+          <div className="studio-switch" role="group" aria-label="Workspace" data-testid="studio-switch">
+            {STUDIOS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className="studio-switch-btn"
+                aria-pressed={studio === id}
+                onClick={() => setStudio(id)}
+                data-testid={`studio-${id}`}
+              >
+                <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
+          </div>
+          {studio === "writing" && <HowItWorks hidden={panelState === "result"} />}
+          <div className="header-tools">
+            <span className={`ai-status${working ? " is-working" : ""}`} data-testid="ai-status">
+              <span className="ai-status-dot" aria-hidden="true" />
+              {working ? "WriteWise is working..." : studio === "conversation" ? "Ready to reply" : "Ready to write"}
+            </span>
+            <ThemeSwitch value={theme.preference} onChange={theme.setPreference} />
+          </div>
         </header>
+
+        <div hidden={studio !== "conversation"} data-testid="studio-panel-conversation">
+          <ConversationStudio onBusyChange={handleConversationBusy} />
+        </div>
+
+        <div hidden={studio !== "writing"} data-testid="studio-panel-writing">
 
         {/* state-* lets the desktop layout give a result more room */}
         <main className={`workspace state-${panelState}`} aria-labelledby="page-title">
@@ -547,9 +592,10 @@ export default function App() {
             )}
           </aside>
         </main>
+        </div>
       </div>
 
-      <Toaster position="bottom-right" theme="dark" />
+      <Toaster position="bottom-right" theme={theme.resolved} />
     </div>
   );
 }

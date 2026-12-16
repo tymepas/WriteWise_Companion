@@ -10,6 +10,10 @@ What the model returns is never trusted on its own:
     through a change the model declares (which the UI then shows), never silently;
   - the reply is scanned for commitments the user's own words do not support.
 These checks are heuristics that prompt a human review. They do not catch everything.
+
+The model is reached through OpenAI (openai_structured, strict JSON schema), with its own model
+setting, OPENAI_CONVERSATION_MODEL. Until Phase 3 (December 2026) the same prompt and schemas were
+sent to Anthropic; the hackathon build and its live validation used Claude.
 """
 import json
 import logging
@@ -20,12 +24,45 @@ from typing import List, Literal, Optional, Tuple
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-import anthropic_provider
-from anthropic_provider import ProviderError, UNEXPECTED_RESPONSE
+import openai_structured
+from openai_structured import MISCONFIGURED, ProviderError, UNEXPECTED_RESPONSE
 from secret_redaction import redact_secrets
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# ---------- Provider settings ----------
+
+MODEL_SETTING = "OPENAI_CONVERSATION_MODEL"
+EFFORT_SETTING = "OPENAI_CONVERSATION_REASONING_EFFORT"
+# Reply drafting is a short task. "low" keeps it responsive (the hackathon build also used low effort).
+DEFAULT_EFFORT = "low"
+# Covers reasoning tokens as well as the JSON answer.
+MAX_OUTPUT_TOKENS = 8000
+# One retry at most: 2 x 60 s plus backoff stays well inside Vercel's 300 s function limit.
+TIMEOUT_SECONDS = 60
+MAX_RETRIES = 1
+NO_MODEL = "Conversation Studio is not configured yet: no conversation model is set on the server."
+
+
+def configured_model() -> str:
+    """OPENAI_CONVERSATION_MODEL, which must be set. It never falls back to OPENAI_MODEL (Writing
+    Studio), so a change to one feature's model cannot silently change another's."""
+    model = (os.environ.get(MODEL_SETTING) or "").strip()
+    if not model:
+        raise ProviderError(503, NO_MODEL)
+    if not openai_structured.valid_model_id(model):
+        logger.error("Conversation Studio configuration error: %s is not a valid OpenAI model id.", MODEL_SETTING)
+        raise ProviderError(500, MISCONFIGURED)
+    return model
+
+
+def configured_effort() -> str:
+    effort = (os.environ.get(EFFORT_SETTING) or DEFAULT_EFFORT).strip().lower()
+    if effort not in openai_structured.REASONING_EFFORTS:
+        logger.error("Conversation Studio configuration error: %s is not a known effort level.", EFFORT_SETTING)
+        raise ProviderError(500, MISCONFIGURED)
+    return effort
 
 # ---------- Limits ----------
 
@@ -737,10 +774,17 @@ async def run_turn(req: ConversationTurnRequest) -> ConversationTurnResponse:
         import conversation_mock
         data = conversation_mock.respond(req)
     else:
-        data = await anthropic_provider.generate_json(
-            system=SYSTEM_PROMPT,
+        data = await openai_structured.generate_json(
+            feature="conversation_" + ("refinement" if req.is_refinement else "initial"),
+            model=configured_model(),
+            reasoning_effort=configured_effort(),
+            instructions=SYSTEM_PROMPT,
             user_content=build_user_content(req),
             schema=REFINEMENT_SCHEMA if req.is_refinement else INITIAL_SCHEMA,
+            schema_name="conversation_refinement" if req.is_refinement else "conversation_initial",
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+            timeout=TIMEOUT_SECONDS,
+            max_retries=MAX_RETRIES,
         )
 
     try:

@@ -10,10 +10,11 @@ Speak instead of typing, review the text, then put it into the field. Built afte
 | Mock-tested | Yes: backend (fake SDK clients), Jest component tests (fake microphone), Playwright |
 | Browser-tested | Yes: Microsoft Edge (Chromium) with Chromium's built-in fake microphone; real `getUserMedia` and `MediaRecorder`, mocked API |
 | Physical microphone tested | **Yes, Stage A (16 Dec 2026): two recordings by the user**, one browser and microphone (not recorded which) |
-| Live provider tested | **Stage A only (complete):** 2 `gpt-transcribe` transcriptions and 1 `claude-fable-5-2` cleanup, all successful, about $0.051 in total. English only. Results: [dictation-evaluation/stage-a-results-2026-12-16.json](dictation-evaluation/stage-a-results-2026-12-16.json) |
+| Live provider tested | **Stages A and B (16 Dec 2026):** 10 `gpt-transcribe` transcriptions and 4 cleanups with Anthropic's `claude-fable-5-2`, about $0.185 in total. Results: [stage A](dictation-evaluation/stage-a-results-2026-12-16.json), [stage B](dictation-evaluation/stage-b-results-2026-12-16.json) |
+| Cleanup provider | **OpenAI since Phase 3** (`OPENAI_DICTATION_CLEANUP_MODEL`, candidate `gpt-6-luna`): implemented, mock-tested, and live-tested on 10 transcripts in Phase 3.6 (8 recorded, 2 synthetic): no meaning changes, better readability than Claude, but no review notes in any case. Stage A and B cleanup evidence is from Claude. See [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md) |
 | Recorded-result replay | The live Stage A transcript and cleanup, replayed without any AI service: `frontend/e2e/stage-a-live.json`, used by tests and the preview (`?mock-dictation=stageA2-replay`) |
 | Reviewed | Phase 2.1 technical review (16 Dec 2026); fixes listed under "Phase 2.1 review" below |
-| Hindi and Hinglish quality | **Not evaluated.** Only synthetic text fixtures exist |
+| Hindi and Hinglish quality | **Limited evidence** (Stage B, one speaker): facts and negations kept; Hinglish came back in Devanagari script; language hints not tested live |
 | Deployed | **No.** Live (paid) dictation is local-only by design until production controls exist |
 
 It is **not** live word-by-word transcription. The user records a clip (up to 90 seconds), stops, and then chooses to transcribe it.
@@ -61,7 +62,7 @@ backend/
   transcript_cleanup.py     cleanup prompt, schema, validation, deterministic risk checks, labelled mock
 ```
 
-`server.py` only registers the router, adds one validation label and closes the transcription client on shutdown. The existing generation and conversation code, and every existing prompt, are unchanged. `anthropic_provider.generate_json` gained optional `model`, `effort`, `max_tokens` and `max_retries` arguments; Conversation Studio passes none of them, so its calls are identical (a test checks this).
+`server.py` only registers the router, adds one validation label and closes the transcription client on shutdown. The existing generation and conversation code, and every existing prompt, are unchanged. Cleanup calls `openai_structured.generate_json` (Phase 3; before that, Anthropic through `anthropic_provider.generate_json`) with its own model, effort, token cap, timeout and retry count; Conversation Studio passes its own values, so neither feature's settings affect the other (a test checks this).
 
 A different speech engine (on-device, streaming, another provider) can replace `transcription_provider.py` and the `transcribe()` call in `transcription.js` without changing the UI.
 
@@ -144,11 +145,11 @@ Every error message ends with "Your original transcript is unchanged." `risk_fla
 | `DICTATION_CLEANUP_ENABLED` | off | Enables the optional AI cleanup |
 | `DICTATION_ALLOW_REMOTE` | off | Lets requests that are not local use **live** dictation. Leave off until authentication, rate limits and spending limits exist |
 | `OPENAI_TRANSCRIPTION_MODEL` | **none: required** | Use `gpt-transcribe`. Separate from `OPENAI_MODEL`. Deprecated models (`whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, `gpt-4o-transcribe-diarize`) are rejected. Unset: live dictation is unavailable |
-| `DICTATION_CLEANUP_MODEL` | **none: required** | For example `claude-fable-5-2` ($8 / $40 per million tokens). Never inherited from `ANTHROPIC_MODEL`, so changing Conversation Studio's model cannot change cleanup. Unset: cleanup is unavailable |
+| `OPENAI_DICTATION_CLEANUP_MODEL` | **none: required** | Recommended `gpt-6-luna` ($0.10 / $0.50 per million tokens; about $0.00013 per cleanup in Phase 3.6). Never inherited from `OPENAI_MODEL` or `OPENAI_CONVERSATION_MODEL`, so changing another feature's model cannot change cleanup. Must be a valid OpenAI id (a `claude-...` value is rejected). Unset: cleanup is unavailable, transcription unaffected. Replaces `DICTATION_CLEANUP_MODEL` (Phase 2, Anthropic), which is now ignored |
 | `DICTATION_MAX_TRANSCRIPTIONS` | no cap | Optional. Live transcription requests this server process may send. Counted just before sending (failures count); in memory, reset on restart |
 | `DICTATION_MAX_CLEANUPS` | no cap | Optional. The same for cleanup requests |
 
-Flags accept `1/0`, `true/false`, `yes/no`, `on/off`; caps accept a whole number. Anything else is a configuration error (dictation reports unavailable). Credentials: the existing `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`. A missing key or model only makes dictation (or cleanup) unavailable; both studios keep working. Mock mode needs neither keys nor models.
+Flags accept `1/0`, `true/false`, `yes/no`, `on/off`; caps accept a whole number. Anything else is a configuration error (dictation reports unavailable). Credentials: the existing `OPENAI_API_KEY` for both transcription and cleanup (since Phase 3). A missing model only makes that operation unavailable; a missing key makes both unavailable; both studios report their own configuration errors. Mock mode needs neither keys nor models.
 
 Provider settings that are fixed in code: transcription timeout 60 s and **0 retries**; cleanup effort `low`, `max_tokens` 6,000 (includes thinking), timeout 60 s and **0 retries** (Conversation Studio's own client keeps its 1 retry). No fallback model for either. The backend logs the model name (not a secret) when the transcription client is created and on each cleanup request, so the operator can see what is billed.
 
@@ -237,8 +238,9 @@ Shown before the first recording on each page load (wording revised in Phase 2.1
 
 - The microphone turns on only when the user starts recording and is released when they stop or cancel.
 - **Transcribe** sends the recording to OpenAI's speech-to-text service. This is cloud transcription, not on this device.
-- Optional cleanup sends the transcript text, not the audio, to Anthropic.
-- WriteWise does not intentionally save recordings or transcripts; they are held in the tab's memory while in use. OpenAI and Anthropic handle what they receive under their own data-use and retention policies.
+- Optional cleanup sends the transcript text, not the audio, to OpenAI (Anthropic until Phase 3).
+- The user reviews, and can edit, the text before anything is inserted.
+- WriteWise does not intentionally save recordings or transcripts; they are held in the tab's memory while in use. OpenAI handles what it receives under its own data-use and retention policies and the settings of the account WriteWise uses.
 - Text redaction cannot protect audio. Avoid recording passwords, keys or other sensitive information.
 
 In demo mode the notice adds: "recordings go only to this demo server, which discards them. No speech or AI service is called."
@@ -338,7 +340,7 @@ A targeted review of the Phase 2 code against its report found and fixed:
 - Server-side duration check (needs audio inspection).
 - Dictation for the received-message field.
 - Further live evaluation: language hints (Hindi, Hinglish), more speakers and browsers. Re-run the cleanup scenarios on the OpenAI model chosen for the migration.
-- **OpenAI-only runtime (approved direction, not implemented):** cleanup moves from Anthropic to OpenAI, and the privacy notice will name one provider. See [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md).
+- **Cleanup review notes (after Phase 3.6):** `gpt-6-luna` kept meaning and improved readability but returned no review notes and missed misrecognitions ("incident" for "incidence", "I know it" for "No, wait"). Improving this (prompt or model) needs its own capped evaluation. Results: [openai-migration-evaluation/phase-3-6-results-2026-12-16.json](openai-migration-evaluation/phase-3-6-results-2026-12-16.json).
 
 ## Production prerequisites
 
@@ -346,4 +348,4 @@ Before `DICTATION_ALLOW_REMOTE=1` or any public deployment: authentication, per-
 
 ## Integrating into the original WriteWise application
 
-Copy, do not merge. Backend: `dictation.py`, `transcription_provider.py`, `transcript_cleanup.py`, the router registration and shutdown line in `server.py`, the `transcript` label, and the optional arguments in `anthropic_provider.generate_json` (only needed for cleanup). Frontend: `src/lib/dictation/`, `src/components/dictation/`, the `DictationProvider` wrapper in `App.js`, and one `DictationControl` per field. No new npm or Python dependencies. Keep `DICTATION_ENABLED` off in production until the prerequisites above are met.
+Copy, do not merge. Backend: `dictation.py`, `transcription_provider.py`, `transcript_cleanup.py`, the router registration and shutdown line in `server.py`, the `transcript` label, and `openai_structured.py` (only needed for cleanup; shared with Conversation Studio). Frontend: `src/lib/dictation/`, `src/components/dictation/`, the `DictationProvider` wrapper in `App.js`, and one `DictationControl` per field. No new npm or Python dependencies. Keep `DICTATION_ENABLED` off in production until the prerequisites above are met.

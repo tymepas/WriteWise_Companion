@@ -901,6 +901,11 @@
 }
 
 /* ===== GENERATE ===== */
+/* Permanent provider notice under the Writing Studio controls; styles come from .cs-privacy. */
+.ws-privacy {
+  margin-top: 14px;
+}
+
 .controls-row {
   display: flex;
   align-items: center;

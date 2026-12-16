@@ -449,8 +449,11 @@ test("the privacy notice avoids absolute storage claims and explains provider ha
   expect(notice).toHaveTextContent("does not intentionally save your recordings or transcripts");
   expect(notice).toHaveTextContent("own data-use and retention policies");
   expect(notice).toHaveTextContent("Text redaction cannot protect audio");
-  expect(notice).toHaveTextContent("not the audio, to Anthropic");
-  expect(notice).not.toHaveTextContent(/nothing is (saved|stored)|does not store/i);
+  // One provider since Phase 3: both the audio and the optional cleanup text go to OpenAI.
+  expect(notice).toHaveTextContent("not the audio, to OpenAI");
+  expect(notice).toHaveTextContent("review, and can edit, the text before anything is inserted");
+  expect(notice).not.toHaveTextContent(/anthropic|claude/i);
+  expect(notice).not.toHaveTextContent(/nothing is (saved|stored)|does not store|zero retention|encrypted/i);
   expect(screen.queryByTestId("dictation-privacy-demo")).toBeNull();
 });
 
@@ -847,6 +850,41 @@ test("replay: the real Claude cleanup of the Stage A transcript is reviewable an
   expect(screen.getByTestId("dictation-transcript")).toHaveValue(STAGE_A_TEST_2);
   fireEvent.click(screen.getByLabelText(/Cleaned version/));
   expect(screen.queryByTestId("dictation-insert-reason")).toBeNull();
+  expect(screen.getByTestId("dictation-insert")).toBeEnabled();
+  fireEvent.click(screen.getByTestId("dictation-insert"));
+  await waitFor(() => expect(screen.getByTestId("cs-intent-input")).toHaveValue(resolved));
+  expect(postsTo("/api/conversation/turn")).toEqual([]);
+});
+
+test("OpenAI cleanup with no review notes (Phase 3.6, CL-01): the local conflict check still blocks insertion", async () => {
+  // The cleanup returned live by gpt-6-luna for the Stage A transcript on 16 Dec 2026: light edits, both
+  // Friday statements kept, and no review notes or corrections at all.
+  const luna = {
+    cleaned_transcript: "We will finish this by Friday. I know it. We cannot commit to Friday. So, because request an " +
+      "extension until Monday, please do not guarantee completion by Monday. Please keep the response professional and diplomatic.",
+    review_notes: [], possible_corrections: [], risk_flags: [], secrets_redacted: null, mock: false,
+  };
+  await reviewInIntent(STAGE_A_TEST_2);
+  axios.post.mockImplementationOnce((url, body, config) => {
+    posts.push({ url, body, config });
+    return Promise.resolve({ data: luna });
+  });
+  fireEvent.click(screen.getByTestId("dictation-cleanup"));
+  await screen.findByTestId("dictation-compare");
+  expect(screen.getByLabelText("Original transcript")).toBeChecked();
+  fireEvent.click(screen.getByLabelText(/Cleaned version/));
+  expect(screen.getByTestId("dictation-transcript")).toHaveValue(luna.cleaned_transcript);
+  // No AI note says so, but the app's own check finds the conflict and blocks insertion.
+  expect(screen.getByTestId("dictation-conflict")).toHaveTextContent("Friday");
+  expect(screen.getByTestId("dictation-insert")).toBeDisabled();
+  // The original stays available.
+  fireEvent.click(screen.getByLabelText("Original transcript"));
+  expect(screen.getByTestId("dictation-transcript")).toHaveValue(STAGE_A_TEST_2);
+  fireEvent.click(screen.getByLabelText(/Cleaned version/));
+  // Resolving it in the text allows insertion; nothing is generated.
+  const resolved = "We cannot commit to Friday. Please request an extension until Monday, but do not guarantee completion by Monday.";
+  setTranscript(resolved);
+  expect(screen.queryByTestId("dictation-conflicts")).toBeNull();
   expect(screen.getByTestId("dictation-insert")).toBeEnabled();
   fireEvent.click(screen.getByTestId("dictation-insert"));
   await waitFor(() => expect(screen.getByTestId("cs-intent-input")).toHaveValue(resolved));

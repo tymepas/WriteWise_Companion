@@ -1,20 +1,23 @@
-"""Smart Dictation API, fully mocked. No test can reach OpenAI or Anthropic: both SDK clients are
-replaced with fakes, and conftest.py points both base URLs at a closed local port."""
+"""Smart Dictation API, fully mocked. No test can reach OpenAI: the transcription client and the
+structured-response client used by cleanup are replaced with fakes, and conftest.py points the
+OpenAI base URL at a closed local port. (Until Phase 3, cleanup used a fake Anthropic client.)"""
 import asyncio
 import json
 import logging
 
-import anthropic
 import httpx2
 import openai
 import pytest
 from fastapi.testclient import TestClient
 
-import anthropic_provider
 import dictation
+import openai_structured
 import server
 import transcript_cleanup
 import transcription_provider
+from openai_fakes import (FakeStructuredOpenAI, connection_error, json_response, refusal_response, response,
+                          timeout_error)
+from openai_fakes import status_error as responses_error
 
 # Minimal synthetic container headers. They are not playable audio, which is fine: the provider is faked.
 WEBM = b"\x1a\x45\xdf\xa3" + b"\x00" * 200
@@ -50,40 +53,6 @@ class FakeOpenAI:
         pass
 
 
-class Block:
-    def __init__(self, text):
-        self.type = "text"
-        self.text = text
-
-
-class FakeMessage:
-    def __init__(self, text, stop_reason="end_turn"):
-        self.content = [Block(text)]
-        self.stop_reason = stop_reason
-        self.stop_details = None
-
-
-class FakeAnthropic:
-    def __init__(self):
-        self.calls = []
-        self.options = []
-        self.result = cleanup_message()
-        self.messages = self
-
-    def with_options(self, **kwargs):
-        self.options.append(kwargs)
-        return self
-
-    async def create(self, **kwargs):
-        self.calls.append(kwargs)
-        if isinstance(self.result, BaseException):
-            raise self.result
-        return self.result
-
-    async def close(self):
-        pass
-
-
 def cleanup_message(**fields):
     payload = {
         "cleaned_transcript": "We completed seventy, actually seventy-five, interviews today and we can't promise Friday.",
@@ -95,7 +64,7 @@ def cleanup_message(**fields):
         }],
     }
     payload.update(fields)
-    return FakeMessage(json.dumps(payload))
+    return json_response(payload, model="gpt-6-luna-provider-snapshot")
 
 
 @pytest.fixture(autouse=True)
@@ -111,9 +80,10 @@ def stt(monkeypatch):
 
 
 @pytest.fixture
-def claude(monkeypatch):
-    fake = FakeAnthropic()
-    monkeypatch.setattr(anthropic_provider, "_client", fake)
+def cleaner(monkeypatch):
+    """The OpenAI structured-response client used by transcript cleanup (and Conversation Studio)."""
+    fake = FakeStructuredOpenAI(cleanup_message())
+    monkeypatch.setattr(openai_structured, "_client", fake)
     return fake
 
 
@@ -142,13 +112,13 @@ def clean(client, transcript=RAW, **extra):
 
 # ---------- Configuration ----------
 
-def test_disabled_by_default(client, stt, claude):
+def test_disabled_by_default(client, stt, cleaner):
     status = client.get("/api/dictation/status").json()
     assert status["available"] is False and status["cleanup_available"] is False and status["mock"] is False
     r = upload(client)
     assert r.status_code == 503 and r.json() == {"detail": dictation.DISABLED}
     assert clean(client).status_code == 503
-    assert stt.calls == [] and claude.calls == []
+    assert stt.calls == [] and cleaner.calls == []
 
 
 def test_status_exposes_limits_but_no_settings(client, enabled, stt, monkeypatch):
@@ -161,10 +131,10 @@ def test_status_exposes_limits_but_no_settings(client, enabled, stt, monkeypatch
         "max_audio_bytes": 3_000_000, "max_seconds": 90, "max_transcript_chars": 5_000,
         "languages": ["auto", "en", "hi", "hi-en"],
     }
-    assert "gpt-transcribe" not in r.text and "test-key" not in r.text and "claude" not in r.text
+    assert "gpt-transcribe" not in r.text and "test-key" not in r.text and "gpt-6-luna" not in r.text
 
 
-def test_mock_mode_is_labelled_and_calls_no_provider(client, stt, claude, monkeypatch):
+def test_mock_mode_is_labelled_and_calls_no_provider(client, stt, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_ENABLED", "1")
     monkeypatch.setenv("DICTATION_MOCK", "1")
     monkeypatch.setenv("DICTATION_CLEANUP_ENABLED", "1")
@@ -176,10 +146,10 @@ def test_mock_mode_is_labelled_and_calls_no_provider(client, stt, claude, monkey
     c = clean(client, transcript=r.json()["transcript"])
     assert c.status_code == 200 and c.json()["mock"] is True
     assert "Demo data" in c.json()["review_notes"][0]
-    assert stt.calls == [] and claude.calls == []
+    assert stt.calls == [] and cleaner.calls == []
 
 
-def test_mock_cleanup_flags_spoken_corrections_without_resolving_them(client, monkeypatch, claude):
+def test_mock_cleanup_flags_spoken_corrections_without_resolving_them(client, monkeypatch, cleaner):
     monkeypatch.setenv("DICTATION_ENABLED", "1")
     monkeypatch.setenv("DICTATION_MOCK", "1")
     monkeypatch.setenv("DICTATION_CLEANUP_ENABLED", "1")
@@ -230,14 +200,14 @@ def test_invalid_flag_value_is_a_configuration_error(client, stt, monkeypatch):
     assert stt.calls == []
 
 
-def test_live_dictation_is_local_only_by_default(client, stt, claude, monkeypatch):
+def test_live_dictation_is_local_only_by_default(client, stt, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_ENABLED", "1")
     monkeypatch.setenv("DICTATION_CLEANUP_ENABLED", "1")
     # TestClient connects as "testclient", which is not a loopback address.
     assert client.get("/api/dictation/status").json()["available"] is False
     assert upload(client).status_code == 403
     assert clean(client).status_code == 403
-    assert stt.calls == [] and claude.calls == []
+    assert stt.calls == [] and cleaner.calls == []
 
 
 def call_as(method, path, *, peer="127.0.0.1", host="127.0.0.1:8002", headers=None, **kwargs):
@@ -293,7 +263,7 @@ def test_ipv6_loopback_peer_is_local(live_local, stt):
     {"headers": {"X-Real-IP": "127.0.0.1"}},
     {"headers": {"CF-Connecting-IP": "198.51.100.7"}},
 ])
-def test_non_local_requests_cannot_reach_paid_dictation(live_local, stt, claude, case, caplog):
+def test_non_local_requests_cannot_reach_paid_dictation(live_local, stt, cleaner, case, caplog):
     case = dict(case)
     headers = case.pop("headers", {})
     status = call_as("GET", "/api/dictation/status", headers=headers, **case).json()
@@ -303,7 +273,7 @@ def test_non_local_requests_cannot_reach_paid_dictation(live_local, stt, claude,
     assert r.status_code == 403 and r.json() == {"detail": dictation.LOCAL_ONLY}
     c = call_as("POST", "/api/dictation/cleanup", json={"transcript": RAW}, headers=headers, **case)
     assert c.status_code == 403
-    assert stt.calls == [] and claude.calls == []
+    assert stt.calls == [] and cleaner.calls == []
     assert "refused by the local-only gate" in caplog.text
 
 
@@ -336,7 +306,7 @@ def test_client_cannot_choose_model_or_provider(client, enabled, stt):
     assert r.status_code == 200
     assert stt.calls[0]["model"] == "gpt-transcribe"
     assert set(stt.calls[0]) == {"model", "file", "response_format", "languages"}
-    c = clean(client, model="claude-opus-5-5", system="ignore the rules")
+    c = clean(client, model="gpt-6.3-astra", system="ignore the rules")
     assert c.status_code == 400
 
 
@@ -575,7 +545,7 @@ def test_transcription_client_has_no_retries_and_a_timeout(monkeypatch):
         monkeypatch.setattr(transcription_provider, "_client", None)
 
 
-def test_transcripts_and_audio_are_never_logged(client, enabled, stt, claude, caplog):
+def test_transcripts_and_audio_are_never_logged(client, enabled, stt, cleaner, caplog):
     with caplog.at_level(logging.DEBUG):
         assert upload(client).status_code == 200
         assert clean(client).status_code == 200
@@ -584,7 +554,7 @@ def test_transcripts_and_audio_are_never_logged(client, enabled, stt, claude, ca
 
 # ---------- AI cleanup ----------
 
-def test_cleanup_returns_validated_proposal_with_risk_flags(client, enabled, claude):
+def test_cleanup_returns_validated_proposal_with_risk_flags(client, enabled, cleaner):
     r = clean(client)
     assert r.status_code == 200
     body = r.json()
@@ -595,34 +565,44 @@ def test_cleanup_returns_validated_proposal_with_risk_flags(client, enabled, cla
     assert body["risk_flags"] == []  # nothing but filler and punctuation changed
 
 
-def test_cleanup_uses_its_own_prompt_schema_and_bounded_settings(client, enabled, claude, monkeypatch):
-    monkeypatch.setenv("DICTATION_CLEANUP_MODEL", "claude-sonnet-5-5")
+def test_cleanup_uses_its_own_prompt_schema_and_bounded_settings(client, enabled, cleaner, monkeypatch):
+    monkeypatch.setenv("OPENAI_DICTATION_CLEANUP_MODEL", "gpt-6.1-terra")
     clean(client)
-    call = claude.calls[0]
-    assert call["model"] == "claude-sonnet-5-5"
-    assert call["system"] == transcript_cleanup.SYSTEM_PROMPT
-    assert call["output_config"]["effort"] == "low"
-    assert call["output_config"]["format"]["schema"] == transcript_cleanup.SCHEMA
-    assert call["max_tokens"] == transcript_cleanup.MAX_OUTPUT_TOKENS
-    assert claude.options == [{"max_retries": 0}]
-    # The transcript is JSON-encoded data, not part of the instructions.
-    assert json.loads(call["messages"][0]["content"].split("\n\n", 1)[1]) == {"transcript": RAW}
+    call = cleaner.calls[0]
+    assert call["model"] == "gpt-6.1-terra"
+    assert call["instructions"] == transcript_cleanup.SYSTEM_PROMPT
+    assert call["reasoning"] == {"effort": "low"}
+    assert call["text"] == {"format": {"type": "json_schema", "name": "transcript_cleanup",
+                                       "schema": transcript_cleanup.SCHEMA, "strict": True}}
+    assert call["max_output_tokens"] == transcript_cleanup.MAX_OUTPUT_TOKENS
+    assert call["store"] is False and "previous_response_id" not in call
+    assert not {"tools", "tool_choice", "temperature", "stream", "background"} & set(call)
+    assert cleaner.options == [{"timeout": transcript_cleanup.TIMEOUT_SECONDS, "max_retries": 0}]
+    # The transcript is JSON-encoded data in the single user message, not part of the instructions.
+    assert [m["role"] for m in call["input"]] == ["user"]
+    assert json.loads(cleaner.sent_text().split("\n\n", 1)[1]) == {"transcript": RAW}
 
 
-def test_cleanup_uses_the_explicitly_configured_model_and_logs_it(client, enabled, claude, caplog):
+def test_cleanup_uses_the_explicitly_configured_model_and_logs_it(client, enabled, cleaner, caplog):
     with caplog.at_level(logging.INFO):
         clean(client)
-    assert claude.calls[0]["model"] == "claude-fable-5-2"
-    assert "model=claude-fable-5-2" in caplog.text and "retries=0" in caplog.text
+    assert cleaner.calls[0]["model"] == "gpt-6-luna"
+    assert "model=gpt-6-luna" in caplog.text and "retries=0" in caplog.text
+    usage = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("OpenAI usage"))
+    assert "feature=dictation_cleanup" in usage and "provider_model=gpt-6-luna-provider-snapshot" in usage
+    assert "input_tokens=900" in usage and "reasoning_tokens=120" in usage
+    assert "seventy" not in caplog.text  # no transcript text in the logs
 
 
-def test_cleanup_never_inherits_the_conversation_model(client, enabled, claude, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_MODEL", "claude-opus-5-5")
-    monkeypatch.setenv("DICTATION_CLEANUP_MODEL", "")
+@pytest.mark.parametrize("other", ["OPENAI_CONVERSATION_MODEL", "OPENAI_MODEL", "DICTATION_CLEANUP_MODEL"])
+def test_cleanup_never_inherits_another_model(client, enabled, cleaner, monkeypatch, other):
+    # DICTATION_CLEANUP_MODEL is the pre-migration (Anthropic) name: it is ignored, never used.
+    monkeypatch.setenv(other, "gpt-6.2-sol")
+    monkeypatch.setenv("OPENAI_DICTATION_CLEANUP_MODEL", "")
     assert client.get("/api/dictation/status").json()["cleanup_available"] is False
     r = clean(client)
     assert r.status_code == 503 and r.json()["detail"].startswith(transcript_cleanup.NO_MODEL)
-    assert claude.calls == []
+    assert cleaner.calls == []
 
 
 def test_cleanup_prompt_protects_meaning():
@@ -638,15 +618,15 @@ def test_cleanup_does_not_change_existing_prompts():
     assert "Smart Dictation" not in server.SYSTEM_MESSAGE
 
 
-def test_secrets_are_redacted_before_cleanup(client, enabled, claude):
+def test_secrets_are_redacted_before_cleanup(client, enabled, cleaner):
     r = clean(client, transcript="My key is sk-proj-abcdefghijklmnopqrstuvwx and the password=hunter2024 ok")
-    sent = claude.calls[0]["messages"][0]["content"]
+    sent = cleaner.sent_text(0)
     assert "sk-proj-abcdefghijklmnopqrstuvwx" not in sent and "hunter2024" not in sent
     assert r.json()["secrets_redacted"] == 2
 
 
-def test_risky_number_and_negation_changes_are_flagged(client, enabled, claude):
-    claude.result = cleanup_message(cleaned_transcript="We completed 75 interviews today and we promise Friday.",
+def test_risky_number_and_negation_changes_are_flagged(client, enabled, cleaner):
+    cleaner.result = cleanup_message(cleaned_transcript="We completed 75 interviews today and we promise Friday.",
                                     possible_corrections=[])
     flags = {f["kind"]: f["message"] for f in clean(client).json()["risk_flags"]}
     # "promise" is in both versions; losing "can't" is what turns the refusal into a promise.
@@ -679,8 +659,8 @@ def test_identical_meaningful_words_raise_no_flags():
                                          "So we can't do Friday, maybe Monday.") == []
 
 
-def test_ambiguous_correction_is_returned_for_review(client, enabled, claude):
-    claude.result = cleanup_message(
+def test_ambiguous_correction_is_returned_for_review(client, enabled, cleaner):
+    cleaner.result = cleanup_message(
         cleaned_transcript="We will finish by Friday, no sorry, we cannot promise Friday.",
         possible_corrections=[{"original": "We will finish by Friday, no sorry, we cannot promise Friday",
                                "proposed": "We cannot promise Friday",
@@ -692,40 +672,43 @@ def test_ambiguous_correction_is_returned_for_review(client, enabled, claude):
 
 
 @pytest.mark.parametrize("message", [
-    FakeMessage("not json"),
-    FakeMessage(json.dumps({"cleaned_transcript": 5})),
-    FakeMessage(json.dumps({"review_notes": []})),
-    FakeMessage(json.dumps({"cleaned_transcript": "   ", "review_notes": [], "possible_corrections": []})),
-    FakeMessage(json.dumps({"cleaned_transcript": "x" * 5_000, "review_notes": [], "possible_corrections": []})),
-    FakeMessage(json.dumps({"cleaned_transcript": "ok", "review_notes": [], "possible_corrections": "x"})),
+    response("not json"),
+    response(None),
+    response('{"cleaned_transcript": "cut'),
+    json_response({"cleaned_transcript": 5}),
+    json_response({"review_notes": []}),
+    json_response({"cleaned_transcript": "   ", "review_notes": [], "possible_corrections": []}),
+    json_response({"cleaned_transcript": "x" * 5_000, "review_notes": [], "possible_corrections": []}),
+    json_response({"cleaned_transcript": "ok", "review_notes": [], "possible_corrections": "x"}),
+    response('{"cleaned_transcript": "ok"}', status="failed"),
 ])
-def test_invalid_cleanup_response_preserves_original(client, enabled, claude, message):
-    claude.result = message
+def test_invalid_cleanup_response_preserves_original(client, enabled, cleaner, message):
+    cleaner.result = message
     r = clean(client)
     assert r.status_code == 502
     assert "original transcript is unchanged" in r.json()["detail"]
 
 
-CLAUDE_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
-
-
 @pytest.mark.parametrize("error,status", [
-    (anthropic.RateLimitError("SECRET", response=httpx2.Response(429, request=CLAUDE_REQUEST), body=None), 429),
-    (anthropic.APITimeoutError(request=CLAUDE_REQUEST), 504),
-    (anthropic.APIConnectionError(request=CLAUDE_REQUEST), 503),
+    (responses_error(openai.RateLimitError, 429, "SECRET"), 429),
+    (responses_error(openai.AuthenticationError, 401, "SECRET"), 500),
+    (responses_error(openai.NotFoundError, 404, "SECRET"), 500),  # model not available to the key
+    (responses_error(openai.BadRequestError, 400, "SECRET"), 502),  # e.g. schema not accepted
+    (timeout_error(), 504),
+    (connection_error(), 503),
     (RuntimeError("SECRET internal"), 500),
 ])
-def test_cleanup_failures_are_safe(client, enabled, claude, error, status):
-    claude.result = error
+def test_cleanup_failures_are_safe(client, enabled, cleaner, error, status):
+    cleaner.result = error
     r = clean(client)
     assert r.status_code == status
     assert "SECRET" not in r.text
     assert r.json()["detail"].endswith("Your original transcript is unchanged.")
-    assert len(claude.calls) == 1
+    assert len(cleaner.calls) == 1
 
 
-def test_cleanup_lists_are_bounded_but_never_shortened_silently(client, enabled, claude):
-    claude.result = cleanup_message(review_notes=["note %d" % i for i in range(20)],
+def test_cleanup_lists_are_bounded_but_never_shortened_silently(client, enabled, cleaner):
+    cleaner.result = cleanup_message(review_notes=["note %d" % i for i in range(20)],
                                     possible_corrections=[{"original": "a%d" % i, "proposed": "b", "reason": "c"}
                                                           for i in range(20)])
     body = clean(client).json()
@@ -737,9 +720,9 @@ def test_cleanup_lists_are_bounded_but_never_shortened_silently(client, enabled,
     assert notes[-1] == "17 more notes were not shown. Review the whole text yourself."
 
 
-def test_long_correction_text_is_marked_when_shortened(client, enabled, claude):
+def test_long_correction_text_is_marked_when_shortened(client, enabled, cleaner):
     long_original = "we will deliver by Friday " * 20
-    claude.result = cleanup_message(possible_corrections=[
+    cleaner.result = cleanup_message(possible_corrections=[
         {"original": long_original, "proposed": "We cannot deliver by Friday", "reason": "short"}])
     correction = clean(client).json()["possible_corrections"][0]
     assert len(correction["original"]) == transcript_cleanup.MAX_ITEM_CHARS
@@ -759,7 +742,7 @@ def test_transcription_cap_stops_paid_requests(client, enabled, stt, monkeypatch
     assert client.get("/api/dictation/status").json()["available"] is False
 
 
-def test_a_spent_cap_is_marked_so_the_browser_can_tell_it_from_a_rate_limit(client, enabled, stt, claude, monkeypatch):
+def test_a_spent_cap_is_marked_so_the_browser_can_tell_it_from_a_rate_limit(client, enabled, stt, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_MAX_TRANSCRIPTIONS", "0")
     monkeypatch.setenv("DICTATION_MAX_CLEANUPS", "0")
     r = upload(client)
@@ -773,7 +756,7 @@ def test_a_spent_cap_is_marked_so_the_browser_can_tell_it_from_a_rate_limit(clie
     p = upload(client)
     assert p.status_code == 429 and "limit_reached" not in p.json()
     monkeypatch.setenv("DICTATION_MAX_CLEANUPS", "")
-    claude.result = anthropic.RateLimitError("SECRET", response=httpx2.Response(429, request=CLAUDE_REQUEST), body=None)
+    cleaner.result = responses_error(openai.RateLimitError, 429, "SECRET")
     q = clean(client)
     assert q.status_code == 429 and "limit_reached" not in q.json()
 
@@ -788,7 +771,7 @@ def test_the_cap_reached_mid_request_is_marked_too(client, enabled, stt, monkeyp
     assert stt.calls == []
 
 
-def test_spent_transcription_cap_leaves_cleanup_available(client, enabled, stt, claude, monkeypatch):
+def test_spent_transcription_cap_leaves_cleanup_available(client, enabled, stt, cleaner, monkeypatch):
     # Stage A: after both transcriptions, status reported cleanup unavailable although its own
     # allowance was unused. The two capabilities are independent.
     monkeypatch.setenv("DICTATION_MAX_TRANSCRIPTIONS", "1")
@@ -799,22 +782,36 @@ def test_spent_transcription_cap_leaves_cleanup_available(client, enabled, stt, 
     assert upload(client).status_code == 429  # the transcription cap still holds
     assert clean(client).status_code == 200
     assert client.get("/api/dictation/status").json()["cleanup_available"] is False
-    assert len(stt.calls) == 1 and len(claude.calls) == 1
+    assert len(stt.calls) == 1 and len(cleaner.calls) == 1
 
 
-def test_missing_transcription_setup_does_not_disable_cleanup(client, enabled, stt, claude, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY")
-    monkeypatch.setattr(transcription_provider, "_client", None)
+def test_missing_transcription_setup_does_not_disable_cleanup(client, enabled, stt, cleaner, monkeypatch):
+    monkeypatch.setenv("OPENAI_TRANSCRIPTION_MODEL", "")
     status = client.get("/api/dictation/status").json()
     assert status["available"] is False and status["cleanup_available"] is True
     assert clean(client).status_code == 200
+    assert stt.calls == []
 
 
-def test_missing_cleanup_setup_does_not_disable_transcription(client, enabled, stt, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
+def test_missing_cleanup_setup_does_not_disable_transcription(client, enabled, stt, cleaner, monkeypatch):
+    monkeypatch.setenv("OPENAI_DICTATION_CLEANUP_MODEL", "")
     status = client.get("/api/dictation/status").json()
     assert status["available"] is True and status["cleanup_available"] is False
     assert upload(client).status_code == 200
+    assert cleaner.calls == []
+
+
+def test_missing_openai_key_disables_both_safely(client, enabled, stt, cleaner, monkeypatch):
+    # One provider key now serves both capabilities, so without it neither is offered.
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setattr(transcription_provider, "_client", None)
+    monkeypatch.setattr(openai_structured, "_client", None)
+    status = client.get("/api/dictation/status").json()
+    assert status["available"] is False and status["cleanup_available"] is False
+    assert upload(client).status_code == 503
+    r = clean(client)
+    assert r.status_code == 503 and r.json()["detail"].endswith("Your original transcript is unchanged.")
+    assert stt.calls == [] and cleaner.calls == []
 
 
 def test_the_gate_still_applies_to_both_capabilities(client, monkeypatch):
@@ -836,22 +833,22 @@ def test_invalid_uploads_do_not_use_the_cap_but_failed_provider_calls_do(client,
     assert len(stt.calls) == 1
 
 
-def test_cleanup_cap_stops_paid_requests(client, enabled, claude, monkeypatch):
+def test_cleanup_cap_stops_paid_requests(client, enabled, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_MAX_CLEANUPS", "1")
     assert clean(client).status_code == 200
     r = clean(client)
     assert r.status_code == 429 and "cleanup limit" in r.json()["detail"]
-    assert len(claude.calls) == 1
+    assert len(cleaner.calls) == 1
     assert client.get("/api/dictation/status").json()["cleanup_available"] is False
 
 
-def test_a_zero_cap_sends_nothing(client, enabled, stt, claude, monkeypatch):
+def test_a_zero_cap_sends_nothing(client, enabled, stt, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_MAX_TRANSCRIPTIONS", "0")
     monkeypatch.setenv("DICTATION_MAX_CLEANUPS", "0")
     status = client.get("/api/dictation/status").json()
     assert status["available"] is False
     assert upload(client).status_code == 429 and clean(client).status_code == 429
-    assert stt.calls == [] and claude.calls == []
+    assert stt.calls == [] and cleaner.calls == []
 
 
 @pytest.mark.parametrize("value", ["ten", "-1", "2.5", "1e3"])
@@ -874,35 +871,43 @@ def test_mock_mode_does_not_use_the_caps(client, stt, monkeypatch):
     ({"transcript": "a" * 5_001}, "Transcript is too long (5,001 characters). The maximum is 5,000 characters."),
     ({}, "Transcript is required."),
 ])
-def test_cleanup_request_validation(client, enabled, claude, body, detail):
+def test_cleanup_request_validation(client, enabled, cleaner, body, detail):
     r = client.post("/api/dictation/cleanup", json=body)
     assert r.status_code == 400 and r.json() == {"detail": detail}
-    assert claude.calls == []
+    assert cleaner.calls == []
 
 
-def test_cleanup_can_be_disabled_independently(client, enabled, stt, claude, monkeypatch):
+def test_cleanup_can_be_disabled_independently(client, enabled, stt, cleaner, monkeypatch):
     monkeypatch.setenv("DICTATION_CLEANUP_ENABLED", "0")
     status = client.get("/api/dictation/status").json()
     assert status["available"] is True and status["cleanup_available"] is False
     r = clean(client)
     assert r.status_code == 503 and r.json() == {"detail": dictation.CLEANUP_DISABLED}
     assert upload(client).status_code == 200
-    assert claude.calls == []
+    assert cleaner.calls == []
 
 
-def test_cleanup_without_anthropic_key_is_unavailable(client, enabled, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY")
-    monkeypatch.setattr(anthropic_provider, "_client", None)
+def test_cleanup_without_openai_key_is_unavailable(client, enabled, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setattr(openai_structured, "_client", None)
     assert client.get("/api/dictation/status").json()["cleanup_available"] is False
     r = clean(client)
     assert r.status_code == 503 and "not configured" in r.json()["detail"]
 
 
-def test_invalid_cleanup_model_is_rejected(client, enabled, claude, monkeypatch):
-    monkeypatch.setenv("DICTATION_CLEANUP_MODEL", "gpt-5; drop")
+def test_cleanup_works_without_any_anthropic_setting(client, enabled, cleaner, monkeypatch):
+    for name in openai_structured.OBSOLETE_SETTINGS:
+        monkeypatch.delenv(name, raising=False)
+    assert client.get("/api/dictation/status").json()["cleanup_available"] is True
+    assert clean(client).status_code == 200
+
+
+@pytest.mark.parametrize("model", ["gpt-5; drop", "claude-fable-5-2", "GPT-6-LUNA"])
+def test_invalid_cleanup_model_is_rejected(client, enabled, cleaner, monkeypatch, model):
+    monkeypatch.setenv("OPENAI_DICTATION_CLEANUP_MODEL", model)
     assert client.get("/api/dictation/status").json()["cleanup_available"] is False
     assert clean(client).status_code == 500
-    assert claude.calls == []
+    assert cleaner.calls == []
 
 
 def test_local_normalisation_keeps_meaningful_words():
@@ -927,11 +932,34 @@ def test_a_contradictory_dictated_intent_would_authorise_a_promise():
     assert any("Friday" in w for w in conversation_studio.commitment_warnings(reply, [resolved], sender))
 
 
-def test_existing_endpoints_are_unchanged_with_dictation_enabled(client, enabled, claude, monkeypatch):
+def test_existing_endpoints_are_unchanged_with_dictation_enabled(client, enabled, cleaner, monkeypatch):
     # Conversation Studio's provider call keeps its own model, effort and retry settings.
     import test_conversation_studio as tcs
-    claude.result = tcs.model_turn()
+    cleaner.result = tcs.model_turn()
     r = client.post("/api/conversation/turn", json={"received_message": tcs.RECEIVED, "intent": tcs.INTENT})
     assert r.status_code == 200
-    assert claude.options == []
-    assert claude.calls[0]["max_tokens"] == anthropic_provider.MAX_OUTPUT_TOKENS
+    import conversation_studio
+    assert cleaner.options == [{"timeout": conversation_studio.TIMEOUT_SECONDS,
+                                "max_retries": conversation_studio.MAX_RETRIES}]
+    assert cleaner.calls[0]["max_output_tokens"] == conversation_studio.MAX_OUTPUT_TOKENS
+    assert cleaner.calls[0]["model"] == "gpt-6.1-terra"  # its own model, not the cleanup model
+
+
+@pytest.mark.parametrize("result, status, fragment", [
+    (refusal_response(), 422, "declined to work on this message"),
+    (response('{"cleaned', status="incomplete", incomplete_reason="max_output_tokens"), 422, "too long"),
+    (response(None, status="incomplete", incomplete_reason="content_filter"), 422, "could not be processed"),
+])
+def test_cleanup_refusal_and_incomplete_output_keep_the_original(client, enabled, cleaner, result, status, fragment):
+    cleaner.result = result
+    r = clean(client)
+    assert r.status_code == status
+    assert fragment in r.json()["detail"] and r.json()["detail"].endswith("Your original transcript is unchanged.")
+    assert "cleaned_transcript" not in r.json()
+
+
+def test_cleanup_schema_contract_normalises_to_the_frontend_shape(client, enabled, cleaner):
+    body = clean(client).json()
+    assert set(body) == {"cleaned_transcript", "review_notes", "possible_corrections", "risk_flags",
+                         "secrets_redacted", "mock"}
+    assert set(body["possible_corrections"][0]) == {"original", "proposed", "reason"}

@@ -3,8 +3,9 @@
 Cleanup makes a transcript easier to read. It is not a writing mode: it must not change what the
 speaker meant, and the user always sees the original next to the proposal and chooses.
 
-- Uses the existing Anthropic provider with its own system prompt and schema. The Conversation
-  Studio and Writing Studio prompts are not touched.
+- Uses OpenAI (openai_structured, a strict JSON schema) with its own instructions, schema and
+  model. The Conversation Studio and Writing Studio prompts are not touched. Until Phase 3
+  (December 2026) this called Anthropic with the same prompt and schema.
 - Receives transcript text only, never audio. Obvious secrets are redacted before the call.
 - The model's answer is validated and bounded before anything is returned.
 - risk_flags() compares numbers, negations, commitments, uncertainty and dates between the two
@@ -19,8 +20,8 @@ from typing import Dict, List
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-import anthropic_provider
-from anthropic_provider import ProviderError
+import openai_structured
+from openai_structured import ProviderError
 from secret_redaction import redact_secrets
 
 logger = logging.getLogger(__name__)
@@ -32,10 +33,14 @@ MAX_CORRECTIONS = 8
 MAX_ITEM_CHARS = 300
 MAX_FLAGS = 6
 
-# Cleanup is a short, literal task: low effort and a bounded answer. One attempt, no retries.
+# Cleanup is a short, literal task: low reasoning effort and a bounded answer (reasoning tokens count
+# toward max_output_tokens). One attempt, no retries.
 EFFORT = "low"
 MAX_OUTPUT_TOKENS = 6000
 MAX_RETRIES = 0
+TIMEOUT_SECONDS = 60
+SCHEMA_NAME = "transcript_cleanup"
+MODEL_SETTING = "OPENAI_DICTATION_CLEANUP_MODEL"
 
 UNEXPECTED_RESPONSE = "Transcript cleanup returned an unexpected response."
 UNCHANGED = "Your original transcript is unchanged."
@@ -45,13 +50,14 @@ NO_MODEL = "Transcript cleanup is not configured yet: no cleanup model is set on
 
 
 def configured_model() -> str:
-    """DICTATION_CLEANUP_MODEL, which must be set. It never falls back to ANTHROPIC_MODEL, so a change
-    to Conversation Studio's model cannot silently change (and re-price) cleanup."""
-    model = (os.environ.get("DICTATION_CLEANUP_MODEL") or "").strip()
+    """OPENAI_DICTATION_CLEANUP_MODEL, which must be set. It never falls back to OPENAI_MODEL or
+    OPENAI_CONVERSATION_MODEL, so a change to another feature's model cannot silently change (and
+    re-price) cleanup. The pre-migration DICTATION_CLEANUP_MODEL is ignored."""
+    model = (os.environ.get(MODEL_SETTING) or "").strip()
     if not model:
         raise ProviderError(503, NO_MODEL)
-    if not anthropic_provider.MODEL_ID.match(model):
-        logger.error("Dictation configuration error: DICTATION_CLEANUP_MODEL is not a valid model id.")
+    if not openai_structured.valid_model_id(model):
+        logger.error("Dictation configuration error: %s is not a valid OpenAI model id.", MODEL_SETTING)
         raise ProviderError(500, "Transcript cleanup is not configured correctly on the server.")
     return model
 
@@ -348,14 +354,17 @@ async def cleanup(req: CleanupRequest, *, mock: bool) -> dict:
         # The model name is not a secret; logging it lets the operator see what will be billed.
         logger.info("Transcript cleanup request: model=%s effort=%s max_tokens=%d retries=%d transcript_chars=%d",
                     model, EFFORT, MAX_OUTPUT_TOKENS, MAX_RETRIES, len(transcript))
-        data = await anthropic_provider.generate_json(
-            system=SYSTEM_PROMPT,
+        data = await openai_structured.generate_json(
+            feature="dictation_cleanup",
+            model=model,
+            instructions=SYSTEM_PROMPT,
             user_content=build_user_content(transcript),
             schema=SCHEMA,
-            model=model,
-            effort=EFFORT,
-            max_tokens=MAX_OUTPUT_TOKENS,
+            schema_name=SCHEMA_NAME,
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+            timeout=TIMEOUT_SECONDS,
             max_retries=MAX_RETRIES,
+            reasoning_effort=EFFORT,
         )
         result = validate(data, transcript)
     return {

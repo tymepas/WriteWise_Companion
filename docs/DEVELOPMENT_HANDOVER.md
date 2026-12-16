@@ -1,0 +1,218 @@
+# WriteWise AI: development handover (for a new Claude Code session)
+
+Written at the end of Phase 3.7 (16 Dec 2026) so a new session can start Phase 4 without a repository-wide
+onboarding audit. Everything here was checked against the code at the time of writing. Where it disagrees with
+the code you find, trust the code and say so.
+
+## A. Product overview
+
+WriteWise AI is a writing and communication companion. It differs from a general chatbot in that it is built
+around *what the user means and has agreed to*: it separates what a sender said from what the user knows,
+keeps the user's facts and limits in a visible ledger, refuses to invent commitments, and always leaves the
+final send to a human.
+
+Three intelligence layers:
+
+| Layer | Feature | What it does |
+|---|---|---|
+| Writing Intelligence | **Writing Studio** (the original WriteWise app, opens by default) | Modes: auto, grammar, email, tone, rewrite, paraphrase, summarize, expand, shorten, humanize, prompt (Prompt Structurer); optional profile personalization, multiple versions, and a self-check score (`evaluation`) |
+| Conversation Intelligence | **Conversation Studio** (built at the Claude Build Day, 15 Dec 2026) | Understands a received message (concerns, requested actions, deadlines, uncertainties), drafts a reply from the user's intention, refines it turn by turn, keeps a facts and constraints ledger, flags unsupported commitments |
+| Voice Intelligence | **Smart Dictation** (Phase 2) | Record, transcribe, review and insert into four fields; optional AI cleanup with original/cleaned comparison; spoken-correction and conflicting-commitment checks |
+
+## B. Repositories and branches
+
+| Item | Value |
+|---|---|
+| Original product repository | https://github.com/tymepas/WriteWise_Project (main at `0a1f35e` at the time of writing). **Do not modify** |
+| Original production app | https://write-wise-project.vercel.app/ (Vercel). **Do not modify** |
+| Companion repository (this one) | https://github.com/tymepas/WriteWise_Companion |
+| Protected hackathon branch | `hackathon/conversation-studio` at `71b22cd` (the Build Day submission; also the repository's default branch). Never push to it |
+| Active development branch | `feature/post-hackathon-improvements` |
+
+Published checkpoints on the development branch:
+
+| Commit | Content |
+|---|---|
+| `86e6cec` | Phase 1: workspace UX and frontend regression tests |
+| `358eec2` | Phase 2: Smart Dictation (previous checkpoint before this handover) |
+| *latest* | Phase 3 / 3.6 / 3.7: OpenAI runtime consolidation, live evaluation, this handover. Resolve it from Git rather than from this file: `git log -1 --format="%H %s" origin/feature/post-hackathon-improvements` (subject `feat(provider): consolidate WriteWise AI runtime on OpenAI`), or `git log --oneline --grep="consolidate WriteWise AI runtime"` |
+
+**Integration strategy: selective, never a merge.** This repository's history was sanitized when it was
+created (see `PROVENANCE.md`): its commits do not share ancestry with `WriteWise_Project`, so a merge or
+rebase would produce an unrelated-history merge, duplicate the original's files and drag hackathon-only
+files (branding, `README.md` rewrite, docs) into production. Integrate by copying reviewed files or applying
+reviewed patches onto the original's `main`, following `docs/INTEGRATION_HANDOVER.md`.
+
+## C. Current architecture (verified against code)
+
+- **Frontend:** React 18, Create React App 5 with CRACO, Tailwind CSS, shadcn/ui, Lucide icons. Entry `frontend/src/App.js` (shell, header, studio switch, Writing Studio); `components/ConversationStudio.jsx`; `components/dictation/` (`DictationProvider`, `DictationControl`, `DictationDialog`, `TranscriptReview`); `lib/dictation/` (`recorder`, `state`, `insertion`, `transcription`, `cleanup`, `contradictions`). The backend URL is `REACT_APP_BACKEND_URL`, empty for same-origin `/api`.
+- **Backend:** FastAPI, Pydantic v2, stateless, no database. Entry `backend/server.py` (`app`, router prefix `/api`); Vercel entry `api/index.py` re-exports it. Runtime dependencies: `api/requirements.txt` (fastapi, pydantic, python-dotenv, `openai>=3.19.2,<4`; tested with 3.69.1). No Anthropic dependency.
+
+Endpoints:
+
+| Endpoint | Module | Notes |
+|---|---|---|
+| `GET /api/` | `server.py` | health |
+| `POST /api/generate` | `server.py` | Writing Studio; OpenAI Responses API, JSON mode, own client (90 s, 1 retry), `OPENAI_MODEL` |
+| `POST /api/conversation/turn` | `conversation_studio.py` | first draft and every refinement; client sends the whole session each turn (`received_message`, `intent`, `facts`, `constraints`, `current_draft`, `history`, `instruction`); unknown fields rejected |
+| `GET /api/dictation/status` | `dictation.py` | booleans and limits only: `available` (transcription), `cleanup_available`, `mock` |
+| `POST /api/dictation/transcribe` | `dictation.py` + `transcription_provider.py` | raw audio body, 3 MB cap, OpenAI audio transcriptions, 0 retries, `OPENAI_TRANSCRIPTION_MODEL` |
+| `POST /api/dictation/cleanup` | `dictation.py` + `transcript_cleanup.py` | `{"transcript"}` (max 5,000 chars) to proposed cleanup plus `risk_flags` |
+
+**OpenAI structured responses** (`backend/openai_structured.py`, used by Conversation Studio and cleanup):
+`client.responses.create` with the feature's system prompt as `instructions`, one user message holding a
+JSON document, `text.format` = strict `json_schema`, explicit `max_output_tokens` (8,000 / 6,000, reasoning
+included), `reasoning.effort` (`low`), `store: false`, no tools, no `previous_response_id`. Accepts only
+`status: completed`, no refusal part, JSON object text; then Pydantic and business validation in the feature.
+Errors become `ProviderError` with safe messages. Usage (tokens, cached, reasoning, latency) is logged without
+content. No fallback to another model or provider.
+
+**Configuration** (`backend/.env`, never committed; template `backend/.env.example`):
+
+| Variable | Use |
+|---|---|
+| `OPENAI_API_KEY` | the single key for every feature |
+| `OPENAI_MODEL` | Writing Studio (default `gpt-5.6-terra`) |
+| `OPENAI_CONVERSATION_MODEL` | Conversation Studio, required, no default; current choice `gpt-6.1-terra` |
+| `OPENAI_CONVERSATION_REASONING_EFFORT` | optional, default `low` |
+| `OPENAI_TRANSCRIPTION_MODEL` | required for dictation; `gpt-transcribe` |
+| `OPENAI_DICTATION_CLEANUP_MODEL` | required for cleanup; current choice `gpt-6-luna` |
+| `DICTATION_ENABLED`, `DICTATION_CLEANUP_ENABLED`, `DICTATION_MOCK`, `DICTATION_ALLOW_REMOTE`, `DICTATION_MAX_TRANSCRIPTIONS`, `DICTATION_MAX_CLEANUPS` | dictation switches and per-process caps (all off or empty by default) |
+| `CONVERSATION_STUDIO_MOCK` | `1` = canned replies, local only |
+| `CORS_ORIGINS` | allowed origins |
+
+Old `ANTHROPIC_*` and `DICTATION_CLEANUP_MODEL` are ignored; startup logs their names only.
+
+**Context ledger** (`conversation_studio.merge_ledger`): the server merges the model's facts and constraints
+with the ones the client sent; an item may only change or disappear through a declared `ledger_changes`
+entry, otherwise the server keeps it and warns. Facts carry `source: user | sender`.
+
+**Commitment safeguards** (`conversation_studio.commitment_warnings`, English pattern checks): flags
+deadlines, guarantees, money, approvals, follow-ups and "already done" claims in the reply that the user's own
+words (intent, instructions, user facts, constraints) do not support; a sender's deadline never counts as the
+user's. Plus prompt-injection detection on the received message and `safe_suggestions` filtering.
+Warnings carry `source: "check"` (deterministic) or `"model"` (AI note).
+
+**Dictation processing:** browser `MediaRecorder` (90 s, 3 MB), one session app-wide, mandatory editable
+review, cursor-aware insertion, never truncates, never submits or generates. Deterministic checks in the
+browser: `findSpokenCorrections` (`lib/dictation/cleanup.js`) and `findCommitmentConflicts`
+(`lib/dictation/contradictions.js`); in Conversation Studio fields an unresolved conflict blocks insertion until
+the text resolves it. Server: content sniffing, size limit, local-only gate (`dictation.local_request_problem`),
+independent transcription and cleanup availability, per-process caps with a 429 `limit_reached` marker,
+secret redaction before cleanup, `risk_flags` comparing numbers, negations, commitments, uncertainty and dates.
+
+**Mock versus live:** `CONVERSATION_STUDIO_MOCK=1` and `DICTATION_MOCK=1` return labelled synthetic data and
+call no provider. The frontend preview (`npm run preview:mock`, port 4180) serves the build with synthetic
+`/api`. Automated tests use fake clients and point `OPENAI_BASE_URL` at a closed local port.
+
+## D. Completed phases
+
+| Phase | Outcome |
+|---|---|
+| Build Day (15 Dec 2026) | Conversation Studio, Anthropic integration (`claude-fable-5-2`), themes. 8 live requests, about $0.42. Branch `hackathon/conversation-studio` |
+| Phase 1 (`86e6cec`) | Responsive header, Writing Studio default, workflow guides, frontend Jest and Playwright tests |
+| Phase 2 (`358eec2`) | Smart Dictation in four fields; Stage A and B live validation: 10 `gpt-transcribe` transcriptions and 4 `claude-fable-5-2` cleanups, about $0.185 |
+| Phase 3 | OpenAI-only runtime: `openai_structured.py`, Conversation Studio and cleanup migrated, Anthropic SDK removed, privacy wording updated |
+| Phase 3.6 | Capped live evaluation: 10 `gpt-6.1-terra` turns and 10 `gpt-6-luna` cleanups, 0 failures, 0 retries, about $0.0174; Writing Studio permanent OpenAI notice |
+| Phase 3.7 | Evidence reconciliation, product-quality findings, one safeguard regression test, this handover, checkpoint |
+
+## E. Verification evidence
+
+| Check | Result (Phase 3.7) |
+|---|---|
+| Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped |
+| Frontend Jest | 236 passed |
+| Playwright (Edge, mocked `/api`, production build) | 83 passed |
+| Production build | compiles |
+
+Live evidence (labelled by provider, never relabel): `docs/live-validation/` (Claude, Build Day),
+`docs/dictation-evaluation/stage-a-results-2026-12-16.json` and `stage-b-results-2026-12-16.json` (OpenAI
+transcription, Claude cleanup), `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json` (OpenAI).
+Claude versus OpenAI comparisons are equivalent-scenario observations, not benchmarks.
+
+Known limitations: see section G and `docs/PROVIDER_MIGRATION_OPENAI.md` ("Unresolved product-quality
+findings"). Not production-ready: no authentication, abuse protection, rate limits or spending controls.
+
+Commands (repository root, Windows PowerShell; `.venv` at the root):
+
+```powershell
+# backend tests (mocked; live tests are opt-in and skipped)
+.\.venv\Scripts\python.exe -m pytest -q backend
+# frontend unit/component tests
+cd frontend; npm run test:unit
+# browser tests (builds first)
+cd frontend; npm run test:e2e
+# production build
+cd frontend; npm run build
+
+# free mock preview, no backend or key: http://127.0.0.1:4180
+cd frontend; npm run build; npm run preview:mock
+# backend in mock mode (no provider calls)
+$env:CONVERSATION_STUDIO_MOCK="1"; $env:DICTATION_ENABLED="1"; $env:DICTATION_MOCK="1"; $env:DICTATION_CLEANUP_ENABLED="1"
+.\.venv\Scripts\python.exe -m uvicorn --app-dir backend server:app --host 127.0.0.1 --port 8001
+
+# live local development (paid when used; needs backend/.env with OPENAI_API_KEY and model settings)
+.\.venv\Scripts\python.exe -m uvicorn --app-dir backend server:app --host 127.0.0.1 --port 8001
+cd frontend; $env:REACT_APP_BACKEND_URL="http://localhost:8001"; npm start
+```
+
+Paid use needs the owner's approval first (see I).
+
+## F. Approved product decisions
+
+- OpenAI is the only application runtime provider. Claude Code and OpenCode are development tools only.
+- The existing Vercel project of the original app will be reused; there will be no separate Companion production deployment.
+- The existing production `OPENAI_API_KEY` will be reused, subject to model permissions and configuration (`OPENAI_CONVERSATION_MODEL` etc. must be added there when integrating).
+- Writing Studio opens by default; warm editorial design; Light (default), Dark and System themes.
+- A human reviews before anything is sent; the app never sends on the user's behalf.
+- No automatic commitments; commitment checks stay deterministic and server-side.
+- No silent model fallback or substitution; a missing model disables only its feature.
+- Paid application testing requires explicit approval, with request caps and a cost ceiling.
+- Git commits, pushes, merges and deployments require explicit approval.
+
+## G. Phase 4 priorities (not started)
+
+Observed live examples are in `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json` (ids below).
+
+| # | Priority | Observed | Relevant code | Relevant tests |
+|---|---|---|---|---|
+| 1 | Conversation response quality | Replies 15 to 27 words, no greeting or sign-off where the received message had one (CS-01 to CS-10). Not every reply needs them: follow the received message's format and user preference | `conversation_studio.SYSTEM_PROMPT` | `backend/tests/test_conversation_studio.py` |
+| 2 | Persistent instruction preservation (high priority) | "More diplomatic" lengthened a shortened reply by about 31% twice (CS-03, CS-08) | `SYSTEM_PROMPT` (refinement rules), `build_user_content` (history) | refinement tests in `test_conversation_studio.py` |
+| 3 | Context ledger reliability | "Keep it short" recorded in one chain (CS-02) but not the other (CS-07) | `merge_ledger`, `SYSTEM_PROMPT` ledger section | ledger tests in `test_conversation_studio.py` |
+| 4 | Uncertainty and ambiguity identification | `understanding.uncertainties` empty in every turn; Claude flagged whether the 70 completed are inside the 150 remaining | `SYSTEM_PROMPT`, `Understanding` model | `test_conversation_studio.py` |
+| 5 | Meaningful AI review notes | 0 model warnings in 10 turns (Claude: 2 to 4 per turn) | `SYSTEM_PROMPT` "warnings" rules, `MAX_MODEL_WARNINGS` | `test_conversation_studio.py` |
+| 6 | Commitment protection | Probes passed (CS-09 asked a clarifying question; CS-10 recorded the user's Monday commitment). Checks are English-only patterns | `commitment_warnings` | `test_conversation_studio.py`, `frontend/e2e/api-flows.spec.js` |
+| 7 | Transcript cleanup quality | 0 review notes in 10 cleanups; missed "incident"/"incidence" (CL-02, CL-04), "I know it" (CL-01), GST scope (CL-05) | `transcript_cleanup.SYSTEM_PROMPT`, model choice | `backend/tests/test_dictation.py`, `frontend/src/components/dictation/Dictation.test.js` |
+| 8 | Suggested-correction review | Clear corrections now applied automatically (CL-02, CL-03); listed and flagged, original selectable | `TranscriptReview.jsx`, `transcript_cleanup.validate`, `risk_flags` | `Dictation.test.js`, `frontend/e2e/dictation.spec.js` |
+
+Any prompt or model change needs a before/after evaluation on the same inputs, approved and capped (the
+Phase 3.6 harness design is described in `docs/PROVIDER_MIGRATION_OPENAI.md`; the harness itself lived
+outside the repository). Do not trade the deterministic safeguards for model behaviour.
+
+## H. Roadmap
+
+- **Phase 4:** communication intelligence and quality (section G).
+- **Phase 5:** AI evaluation framework and controlled model comparisons.
+- **Phase 6:** selective integration into the original WriteWise (`docs/INTEGRATION_HANDOVER.md`).
+- **Phase 7:** production security, privacy, abuse prevention, rate limits, spending protection.
+- **Phase 8:** Vercel Preview verification.
+- **Phase 9:** approved production release.
+- **Later:** word and character count improvements, download generated text, optional writing history, personalized vocabulary, streaming dictation, physical mobile experience, prompt caching evaluation, browser extension research.
+
+## I. Engineering guardrails (non-negotiable)
+
+- Verify the implementation before recommending changes; preserve tested functionality.
+- No paid application request without explicit approval, caps and a cost ceiling; automated tests must stay mocked.
+- No commit, push, pull request, merge or deployment without explicit approval; never force push or rewrite history.
+- Never modify `WriteWise_Project`, its production deployment or Vercel settings directly.
+- Never read, print or commit credentials; `backend/.env` stays ignored and untracked.
+- No production-readiness claims from local or small live checks.
+- Preserve historical attribution (Build Day, Claude Fable 5.2, Claude Code) and keep evidence labelled by provider.
+
+## J. Resume instructions for a new session
+
+1. `git fetch origin`, then confirm the branch `feature/post-hackathon-improvements`, a clean tree, and `HEAD` equal to `origin/feature/post-hackathon-improvements` (latest subject `feat(provider): consolidate WriteWise AI runtime on OpenAI`; its parent is `358eec2`).
+2. Confirm `origin/hackathon/conversation-studio` is still `71b22cd`.
+3. Read this file, then only what the task needs: `docs/PROVIDER_MIGRATION_OPENAI.md` (findings), and the files listed for the chosen Phase 4 item.
+4. Re-run tests only when you change code, or once if the environment is new: `pytest -q backend`, `npm run test:unit`, and `npm run test:e2e` for UI changes.
+5. Propose the Phase 4 plan and its evaluation design to the owner before any paid request.

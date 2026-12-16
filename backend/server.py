@@ -22,15 +22,17 @@ from openai import (
     RateLimitError,
 )
 
-import anthropic_provider
 import conversation_studio
 import dictation
+import openai_structured
 import prompt_mode
 import transcription_provider
 from secret_redaction import redact_secrets
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+# Pre-migration Anthropic settings are ignored; name them (never their values) so they get removed.
+openai_structured.warn_obsolete_settings()
 
 OPENAI_MODEL = os.environ.get("OPENAI_MODEL") or "gpt-5.6-terra"
 
@@ -732,7 +734,8 @@ async def generate_text(req: GenerateRequest):
         raise HTTPException(status_code=500, detail="Something went wrong while generating. Please try again.")
 
 
-# Conversation Studio uses Anthropic only and does not depend on the OpenAI setup above.
+# Conversation Studio uses its own OpenAI client and model (openai_structured, OPENAI_CONVERSATION_MODEL),
+# separate from Writing Studio's client and OPENAI_MODEL above.
 api_router.include_router(conversation_studio.router)
 # Smart Dictation is off unless DICTATION_ENABLED is set; see backend/dictation.py.
 api_router.include_router(dictation.router)
@@ -752,5 +755,5 @@ app.add_middleware(
 async def shutdown_openai_client():
     if openai_client is not None:
         await openai_client.close()
-    await anthropic_provider.close_client()
+    await openai_structured.close_client()
     await transcription_provider.close_client()

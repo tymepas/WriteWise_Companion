@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
-import { Loader2, Sparkles, ArrowRight, X, MessagesSquare, PenLine } from "lucide-react";
+import { Loader2, Sparkles, ArrowRight, X, MessagesSquare, PenLine, ShieldCheck } from "lucide-react";
 import axios from "axios";
 import QuickTemplates from "@/components/QuickTemplates";
 import PersonalizationPanel from "@/components/PersonalizationPanel";
@@ -320,7 +320,7 @@ export default function App() {
       // Only show server messages that are plain text (not HTML error pages or objects).
       const detail = err?.response?.data?.detail;
       if (detail === "LLM API key not configured.") {
-        // Writing Studio uses OpenAI; Conversation Studio does not depend on it.
+        // Writing Studio's own OpenAI setup (OPENAI_MODEL); Conversation Studio is configured separately.
         toast.error("Writing Studio is not available on this server yet.", {
           description: "Its AI key has not been set up. Conversation Studio works independently.",
         });
@@ -588,6 +588,14 @@ export default function App() {
 
                 <QuickTip mode={mode} />
               </div>
+
+              <p className="cs-privacy ws-privacy" data-testid="ws-privacy">
+                <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  Your text is processed by OpenAI to generate results. Avoid sharing confidential or sensitive
+                  information.
+                </span>
+              </p>
             </section>
           </div>
 

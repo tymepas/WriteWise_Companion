@@ -42,7 +42,10 @@ const DICTATION_SCENARIOS = new Set([
   "correction", "ambiguous", "hindi", "hinglish", "long", "refinement", "empty", "failure", "timeout", "slow",
   "risky", "cleanup-fail", "stageA2", "stageA2-replay",
 ]);
-const REPLAY_LABEL = "[Replay of a recorded live result, Stage A, 16 Dec 2026. No AI service is called.]";
+// Provider-labelled, because the app itself now uses OpenAI for cleanup (Phase 3): the replayed cleanup
+// is historical Anthropic output and must not read as an OpenAI result.
+const REPLAY_LABEL = "[Replay of a recorded live result, Stage A, 16 Dec 2026: transcript by OpenAI gpt-transcribe. No AI service is called.]";
+const CLEANUP_REPLAY_LABEL = "[Replay of a historical Anthropic result, Stage A, 16 Dec 2026: cleanup by claude-fable-5-2, before the OpenAI migration. No AI service is called.]";
 const isReplay = (scenario) => scenario === "stageA2" || scenario === "stageA2-replay";
 const MAX_AUDIO_BYTES = 3000000;
 
@@ -94,9 +97,9 @@ function mockCleanup(req, res, body) {
       return json(res, 502, { detail: "Transcript cleanup returned an unexpected response. Your original transcript is unchanged." });
     }
     if (isReplay(scenario)) {
-      // The recorded claude-fable-5-2 response, unchanged apart from the same replay label line.
+      // The recorded claude-fable-5-2 response, unchanged apart from the provider-labelled replay line.
       const recorded = mocks.stageALive.cleanup.response;
-      return json(res, 200, { ...recorded, cleaned_transcript: `${REPLAY_LABEL}\n${recorded.cleaned_transcript}` });
+      return json(res, 200, { ...recorded, cleaned_transcript: `${CLEANUP_REPLAY_LABEL}\n${recorded.cleaned_transcript}` });
     }
     const base = { ambiguous: mocks.cleanupAmbiguous, risky: mocks.cleanupRisky }[scenario] || mocks.cleanupResult;
     const prefix = typeof body.transcript === "string" && body.transcript.startsWith("[Preview mock]") ? "[Preview mock] " : "";

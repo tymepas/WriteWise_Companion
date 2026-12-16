@@ -14,18 +14,18 @@ It is built on **WriteWise**, an AI writing platform for professionals and job s
 | Workspace | Status | AI provider |
 |-----------|--------|-------------|
 | Writing Studio (default since the post-hackathon work; first in the header) | Existing WriteWise application; business logic unchanged, visual theme updated | OpenAI API |
-| Conversation Studio (the default during the event; second in the header) | Built 15 Dec 2026 | Claude Fable 5.2 via the Anthropic API |
+| Conversation Studio (the default during the event; second in the header) | Built 15 Dec 2026 | OpenAI Responses API since Phase 3 (built and live-validated on Claude Fable 5.2 via the Anthropic API) |
 
 Every visit opens Writing Studio; the studio choice is not stored. Switching studios keeps the text in both.
 
-Each workspace works without the other's credentials. Conversation Studio needs only `ANTHROPIC_API_KEY`.
+Since Phase 3 every feature uses one server-side `OPENAI_API_KEY`; each has its own model setting, and a missing model disables only that feature.
 
 ## Architecture
 - **Frontend**: React 18, CRA 5 + CRACO, Tailwind CSS, Shadcn UI, Lucide React
 - **Backend**: FastAPI, Python (stateless)
-- **AI, Conversation Studio**: Anthropic Messages API via the official `anthropic` SDK, structured (JSON schema) output (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` default `claude-fable-5-2`, `ANTHROPIC_EFFORT` default `low`)
-- **AI, Writing Studio**: OpenAI Responses API via the official `openai` SDK (`OPENAI_API_KEY`, `OPENAI_MODEL`, default `gpt-5.6-terra`)
-- **Provider direction (decided 16 Dec 2026, not implemented)**: production will use OpenAI as its only runtime provider (Writing, Conversation, transcription, cleanup). Claude and OpenCode are development tools only. Assessment: `docs/PROVIDER_MIGRATION_OPENAI.md`
+- **AI, Conversation Studio**: OpenAI Responses API with strict Structured Outputs, `store: false` (`OPENAI_CONVERSATION_MODEL`, required, candidate `gpt-6.1-terra`; `OPENAI_CONVERSATION_REASONING_EFFORT` default `low`). Until Phase 3: Anthropic Messages API, `claude-fable-5-2`
+- **AI, Writing Studio**: OpenAI Responses API via the official `openai` SDK (`OPENAI_API_KEY`, `OPENAI_MODEL`, default `gpt-5.6-terra`), unchanged
+- **Provider (Phase 3, 16 Dec 2026)**: OpenAI is the only runtime provider (Writing, Conversation, transcription, cleanup); the `anthropic` SDK was removed. Implemented, mock-tested and checked in a 20-request live batch (Phase 3.6). Claude Code and OpenCode are development tools only. Report: `docs/PROVIDER_MIGRATION_OPENAI.md`
 - **Database**: None (the Emergent version logged per-request metadata to MongoDB; removed Sep 2026)
 - **Session state**: Conversation Studio keeps the session in browser memory and re-sends it every turn; nothing is stored
 - **Hosting**: Standalone and self-hosted; no Emergent dependencies (migrated Sep 2026)
@@ -120,7 +120,7 @@ Received message → user intention → message understanding → suggested repl
 - Apr to Jun 2026: WriteWise generated and iterated on the Emergent platform.
 - Sep to Oct 2026: migrated to a standalone application by Garvit Mathur; Prompt mode added.
 - 15 Dec 2026: Conversation Studio, the Anthropic integration and the themes built at the Claude Fable 5.2 Build Day by Garvit Mathur, working with Claude Code.
-- After the event (feature/post-hackathon-improvements): Phase 1 frontend tests and UI work; Phase 2 Smart Dictation (16 Dec 2026): implemented locally, mock-tested, and live-validated in two small capped stages (14 provider requests, about $0.185). Not deployed.
+- After the event (feature/post-hackathon-improvements): Phase 1 frontend tests and UI work; Phase 2 Smart Dictation (16 Dec 2026): implemented locally, mock-tested, and live-validated in two small capped stages (14 provider requests, about $0.185). Not deployed. Phase 3 (16 Dec 2026): Conversation Studio and transcript cleanup moved to OpenAI, Anthropic SDK removed. Phase 3.6 (16 Dec 2026): 20-request live check on OpenAI, no failures, about $0.017.
 - Full record: `PROVENANCE.md` (inherited code and repository history) and `HACKATHON.md` (what was built at the event).
 
 ## Roadmap
@@ -128,7 +128,10 @@ Received message → user intention → message understanding → suggested repl
 ### Next: integration
 - [ ] Integrate Conversation Studio into the original WriteWise product, by content rather than by merging branches (see `docs/INTEGRATION_HANDOVER.md`)
 - [x] Decide the provider setup: OpenAI only, for every feature (16 Dec 2026)
-- [ ] Migrate Conversation Studio and transcript cleanup from Anthropic to OpenAI (plan in `docs/PROVIDER_MIGRATION_OPENAI.md`; model IDs to be chosen from OpenAI's documentation and confirmed against the key; capped live re-evaluation needed)
+- [x] Migrate Conversation Studio and transcript cleanup from Anthropic to OpenAI (Phase 3, 16 Dec 2026: implemented and mock-tested; candidates `gpt-6.1-terra` and `gpt-6-luna`; report in `docs/PROVIDER_MIGRATION_OPENAI.md`)
+- [x] Phase 3.6: capped live evaluation of the migration (16 Dec 2026: 20 requests, 0 failures, about $0.017; conversation 8 pass / 2 conditional, cleanup 8 pass / 2 conditional; no blockers; cleanup gives no review notes). Results: `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json`
+- [x] Phase 3.7: evidence reconciled, product-quality findings documented, empty-review-notes safeguard test, development handover (`docs/DEVELOPMENT_HANDOVER.md`)
+- [ ] Phase 4: Conversation reply quality, persistent instruction preservation (high priority), ledger reliability, uncertainty identification, AI review notes, commitment protection, cleanup review notes and correction review; each change with its own approved evaluation (see `docs/DEVELOPMENT_HANDOVER.md`, section G)
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
 ### Smart Dictation (Phase 2, post-hackathon: implemented locally, live-validated on a small scale)
@@ -136,7 +139,7 @@ Speaking instead of typing in four fields (Writing Studio editor and context; Co
 - [x] Microphone input (getUserMedia + MediaRecorder), 90 s / 3 MB limits, one session app-wide, lifecycle guards
 - [x] Transcription endpoint `POST /api/dictation/transcribe` with OpenAI `gpt-transcribe` (mocked in tests; live-validated in Stages A and B)
 - [x] Mandatory editable review; cursor-aware insertion; never truncates; never submits
-- [x] Optional AI cleanup `POST /api/dictation/cleanup` (Anthropic) with original/cleaned comparison and risk checks
+- [x] Optional AI cleanup `POST /api/dictation/cleanup` with original/cleaned comparison and risk checks (Anthropic in Phase 2; OpenAI `gpt-6-luna` since Phase 3, live-checked in Phase 3.6)
 - [x] Spoken self-correction prompts; confirmation required in Conversation Studio
 - [x] Privacy notice; no storage or logging of audio or transcripts
 - [x] Off by default; live use local-only (`DICTATION_ALLOW_REMOTE`); labelled mock mode

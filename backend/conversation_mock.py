@@ -10,7 +10,7 @@ It understands the built-in fieldwork example and a handful of common instructio
 """
 import re
 
-from anthropic_provider import ProviderError
+from openai_structured import ProviderError
 
 _FIELDWORK = re.compile(r"\b150 interviews\b", re.IGNORECASE)
 

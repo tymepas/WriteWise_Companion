@@ -317,7 +317,7 @@ export default function TranscriptReview({
       </div>
       {cleanupOffered && (
         <p className="dictation-hint">
-          Cleanup sends the transcript text to Anthropic to remove filler words and add punctuation. You will see both
+          Cleanup sends the transcript text to OpenAI to remove filler words and add punctuation. You will see both
           versions and choose.
         </p>
       )}

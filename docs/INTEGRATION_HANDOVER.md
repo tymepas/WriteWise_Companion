@@ -13,16 +13,16 @@ Integrate by **content**, not by history:
 
 The file tree at this repository's starting point is byte-identical to the original baseline `0a1f35e`, so the feature patch applies cleanly to that commit. If the original has moved on since, expect conflicts only in the files under "Edits to existing files".
 
-> **Provider direction (decided 16 Dec 2026, not implemented):** the production app will use OpenAI as its only runtime provider. Conversation Studio and transcript cleanup still call Anthropic today, and this guide describes the code as it is. Read [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md) before integrating. It may be simpler to integrate after the migration, so that the Anthropic module never reaches the original app.
+> **Provider migration (Phase 3, 16 Dec 2026): implemented, mock-tested and checked in a capped live batch (Phase 3.6: 20 requests, no failures, no migration blockers).** The app now uses OpenAI as its only runtime provider; `anthropic_provider.py` and the `anthropic` SDK are gone, and this guide describes the code after the migration. The live batch was small (one fictional scenario, ten transcripts); see the findings in [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md#live-evaluation-phase-36) before integrating. Details: [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md). The live-validation figures below were measured with Claude at the Build Day.
 
 ## New files (copy as they are)
 
 | File | Purpose | Depends on |
 |---|---|---|
-| `backend/anthropic_provider.py` | Anthropic client, configuration, one structured-output call, safe error mapping | `anthropic` SDK |
-| `backend/conversation_studio.py` | Endpoint, request and response models, system prompt, ledger merge, commitment checks | `anthropic_provider`, `secret_redaction.redact_secrets`, FastAPI, Pydantic v2 |
-| `backend/conversation_mock.py` | Canned responses for local demo mode | `anthropic_provider.ProviderError` |
-| `backend/tests/test_conversation_studio.py` | 62 test functions, 125 cases, fake Anthropic client | `backend/tests/conftest.py` edits below |
+| `backend/openai_structured.py` | OpenAI client for structured calls (Responses API, strict JSON schema, `store: false`), safe error mapping, usage logging. Shared with transcript cleanup | `openai` SDK (already a dependency of the original) |
+| `backend/conversation_studio.py` | Endpoint, request and response models, system prompt, model settings, ledger merge, commitment checks | `openai_structured`, `secret_redaction.redact_secrets`, FastAPI, Pydantic v2 |
+| `backend/conversation_mock.py` | Canned responses for local demo mode | `openai_structured.ProviderError` |
+| `backend/tests/test_conversation_studio.py`, `openai_fakes.py`, `test_openai_structured.py` | Mocked tests with a fake OpenAI Responses client, plus schema contract tests | `backend/tests/conftest.py` edits below |
 | `frontend/src/components/ConversationStudio.jsx` | The workspace | see "Frontend dependencies" |
 | `frontend/src/components/ConversationStudio.css` | Its styles and the studio switch | colour tokens on `:root` in `theme.css`, motion tokens on `:root` in `App.css` (see "Visual theme") |
 | `docs/live-validation/*.json` | Raw records of the two live test batches | none |
@@ -32,10 +32,10 @@ The file tree at this repository's starting point is byte-identical to the origi
 
 | File | Change | Take it? |
 |---|---|---|
-| `backend/server.py` | Imports `anthropic_provider` and `conversation_studio`; merges `conversation_studio.FIELD_LABELS` into `FIELD_LABELS`; `api_router.include_router(conversation_studio.router)` before `app.include_router(api_router)`; `await anthropic_provider.close_client()` in the shutdown hook. Eight added lines, nothing removed | Yes |
-| `backend/tests/conftest.py` | Sets a fake `ANTHROPIC_API_KEY`, points `ANTHROPIC_BASE_URL` at a closed local port, fixes the model, clears effort and auth token, turns mock mode off | Yes, required for the tests to be safe |
-| `api/requirements.txt` | Adds `anthropic>=2.21,<3` | Yes |
-| `backend/.env.example` | Anthropic variables | Yes |
+| `backend/server.py` | Imports `openai_structured` and `conversation_studio`; merges `conversation_studio.FIELD_LABELS` into `FIELD_LABELS`; `api_router.include_router(conversation_studio.router)` before `app.include_router(api_router)`; `await openai_structured.close_client()` in the shutdown hook; `openai_structured.warn_obsolete_settings()` after `load_dotenv`. Writing Studio's code is not touched | Yes |
+| `backend/tests/conftest.py` | Fake `OPENAI_API_KEY`, `OPENAI_BASE_URL` pointed at a closed local port, fixed model settings, obsolete Anthropic variables emptied, mock mode off | Yes, required for the tests to be safe |
+| `api/requirements.txt` | No change for the original (the hackathon's `anthropic` line was removed in Phase 3) | Nothing to take |
+| `backend/.env.example` | `OPENAI_CONVERSATION_MODEL` and the optional effort setting | Yes |
 | `frontend/src/App.js` | `studio` state and the header switch; both studios rendered inside `<div hidden>` wrappers so neither loses state; `HowItWorks` shown only in Writing Studio; header status text; a clearer toast when the OpenAI key is missing | Yes, but re-apply by hand: this is where a conflict is most likely |
 | `frontend/src/components/WritewiseLogo.jsx` | Adds a "Companion" tag to the logo | Product decision: skip it to keep the WriteWise name |
 | `frontend/public/index.html` | Title and link-preview text say "WriteWise Companion"; the `og:url` pointing at the original production site was removed | Skip or adapt: the original should keep its own name and URL |
@@ -52,18 +52,18 @@ The file tree at this repository's starting point is byte-identical to the origi
 - **Errors** use the existing shape `{"detail": "..."}` and go through the existing validation-error handler in `server.py`, which reads `FIELD_LABELS`.
 - `mock: true` in a response means demo mode answered. It must never appear in production.
 
-## Anthropic configuration
+## Provider configuration (OpenAI)
 
 | Variable | Required | Notes |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Yes | Server only. Read at request time and passed to the SDK explicitly; ambient logins are not used |
-| `ANTHROPIC_MODEL` | No | Defaults to `claude-fable-5-2`. Must match `claude-...`; an unavailable model is a configuration error, never a silent substitute |
-| `ANTHROPIC_EFFORT` | No | `low` (default), `medium`, `high`, `xhigh`, `max`. Live tests used `low`: 6 to 12 seconds per turn |
+| `OPENAI_API_KEY` | Yes | The same server-side key Writing Studio already uses. Never sent to the browser |
+| `OPENAI_CONVERSATION_MODEL` | Yes | No default and no fallback to `OPENAI_MODEL`. Recommended `gpt-6.1-terra` (Phase 3.6 live batch: 10 turns, no failures). Missing: Conversation Studio returns 503 and Writing Studio is unaffected. An unavailable model is a configuration error, never a silent substitute |
+| `OPENAI_CONVERSATION_REASONING_EFFORT` | No | `low` (default), `none`, `medium`, `high`, `xhigh`, `max`, as the model allows |
 | `CONVERSATION_STUDIO_MOCK` | No | `1` for canned responses. Local use only |
 
-Fixed in code (`anthropic_provider.py`): 60-second timeout, one SDK retry, `max_tokens` 8,000 (this covers the model's thinking as well as the answer), structured output through `output_config.format` with a JSON schema, no `temperature` or `thinking` parameter (current models reject or ignore them), no refusal fallback to another model.
+Fixed in code (`conversation_studio.py`, `openai_structured.py`): 60-second timeout, one SDK retry, `max_output_tokens` 8,000 (covers reasoning as well as the answer), strict `json_schema` output, `store: false`, no tools, no `previous_response_id`, no fallback to another model or provider.
 
-Conversation Studio does not import or call OpenAI. Writing Studio does not import or call Anthropic. Each works without the other's key.
+Writing Studio keeps its own client (90 s, one retry, JSON mode) and `OPENAI_MODEL`; Conversation Studio uses a separate client and model setting. Old `ANTHROPIC_*` variables are ignored, with a startup warning that names them.
 
 ## Frontend dependencies
 
@@ -103,7 +103,7 @@ The warm theme is a separate change from Conversation Studio and touches the ori
 2. **`App.js`**: the Writing Studio JSX is now wrapped in a `hidden` div. At the event `HowItWorks` was shown in the header only in Writing Studio. After the event it moved out of the shared header, because it overlapped the header controls at wide desktop widths. It is now a reusable workflow guide (`HowItWorks.jsx` with `HowItWorks.css`): Writing Studio shows it at the top of the Quick start panel, Conversation Studio below its compose form, and both disappear once a result exists. The shared header is a CSS grid defined in `App.css` (`.site-header`). Any later change to the original `App.js` render tree or header will conflict here. Re-apply the changes by hand. Both studios fill the shared `.shell` (up to 1840px with responsive gutters). Conversation Studio's own 1480px cap from the event was removed after it, so the two studios have the same width and margins; long text keeps its own reading width.
 3. **Product name**: this repository says "WriteWise Companion" in the logo, the page title and the README. Decide the name before copying `WritewiseLogo.jsx`, `index.html` or the hero text in `ConversationStudio.jsx`.
 4. **Default workspace**: at the event Conversation Studio opened first. After the event, Writing Studio became the default and the first header option (`useState("writing")` and the `STUDIOS` order in `App.js`), which matches the original product. The choice is not stored.
-5. **Dependencies**: `anthropic` 2.x and `openai` 3.x both use `httpx2`. The versions installed and tested together here were `anthropic` 2.21.0, `openai` 3.69.1, `httpx2` 2.18.1, `pydantic` 2.14.4, `fastapi` 0.110.1.
+5. **Dependencies**: only `openai` 3.x (no `anthropic` since Phase 3). Tested here with `openai` 3.69.1, `httpx2` 2.18.1, `pydantic` 2.14.4, `fastapi` 0.110.1. The Responses API parameters used (`store`, `reasoning`, `text.format` with `strict`) need an SDK version that accepts them; 3.69.1 does.
 6. **Rate-limit rule**: the original production relies on one Vercel Firewall rule for `/api/generate`. The Hobby plan allows one rate-limit rule per project, so it must be widened to the `/api/` prefix to cover the new endpoint.
 7. **Function duration**: a turn can take a little over two minutes in the worst case (60 s timeout, one retry). Vercel's documented Hobby limit is 300 s with Fluid Compute, which is on by default for projects created after 23 April 2025. An older project may have it off: check Project Settings before relying on it.
 8. **Secret redaction** is shared. A change to `secret_redaction.py` affects both studios.
@@ -122,12 +122,12 @@ The warm theme is a separate change from Conversation Studio and touches the ori
 
 The endpoint is unauthenticated and every call spends money. Per-IP rate limiting alone does not cap spend: Vercel counts per region, and requests can come from many addresses. Use both layers:
 
-1. **A hard provider cap.** Put the deployment's key in its own Anthropic workspace (not the default workspace, which cannot have a spend limit) and set a monthly spend limit on it. Anthropic's documentation describes this limit as enforced: once reached, requests are rejected with HTTP 400 until the next calendar month. An organization-level limit below the tier cap can be set the same way. Prepaid credits with auto-reload turned off are a second ceiling: with no balance, API calls stop.
+1. **A hard provider cap.** Since Phase 3 this is the OpenAI project that holds the deployment's key: give the deployment its own project and key, and set whatever budget limit and alerts the OpenAI account offers for it (check the current OpenAI documentation and account settings; this guide has not verified them). Prepaid credits with auto-reload turned off are a second ceiling. (The Build Day version of this advice described an Anthropic workspace spend limit; it no longer applies.)
 2. **A request-rate rule.** One Vercel Firewall rule on the `/api/` path prefix, keyed by IP, for example 10 requests per 60 seconds.
 
-What the application already bounds per request: 40,000 input characters, 8,000 output tokens, one retry, 60-second timeout. At the measured cost of about $0.05 per turn, the workspace limit decides the worst case, for example a $20 limit allows roughly 400 turns a month.
+What the application already bounds per request: 40,000 input characters, 8,000 output tokens, one retry, 60-second timeout. The measured cost was about $0.05 per turn with `claude-fable-5-2`; with `gpt-6.1-terra` it is estimated at about $0.02 (upper bound about $0.11 with a retry), not yet measured. The project budget decides the worst case.
 
-These were checked against Vercel's and Anthropic's public documentation on 15 December 2026, not against the actual account settings, which were not accessible.
+The Vercel points were checked against Vercel's public documentation on 15 December 2026, not against the actual account settings, which were not accessible.
 
 ## Known limitations
 
@@ -150,7 +150,7 @@ Built after the event and separate from the Conversation Studio handover above; 
 | File | Change |
 |---|---|
 | `backend/server.py` | Import `dictation` and `transcription_provider`; `api_router.include_router(dictation.router)`; a `"transcript"` validation label; close the transcription client on shutdown |
-| `backend/anthropic_provider.py` | `generate_json` gains optional `model`, `effort`, `max_tokens`, `max_retries` (defaults keep Conversation Studio's calls identical) |
+| `backend/openai_structured.py` | Shared with Conversation Studio (above); cleanup passes its own model, effort, token cap, timeout and retry count |
 | `backend/tests/conftest.py` | Dictation flags forced off, `OPENAI_BASE_URL` pointed at a closed port |
 | `frontend/src/App.js` | `DictationProvider` around the app; a `DictationControl` in the editor and context label rows |
 | `frontend/src/components/ConversationStudio.jsx` | Controls for the intention and refinement fields; reset cancels dictation |
@@ -158,28 +158,28 @@ Built after the event and separate from the Conversation Studio handover above; 
 
 **Endpoints:** `GET /api/dictation/status`, `POST /api/dictation/transcribe` (raw audio body), `POST /api/dictation/cleanup`. Existing endpoints are unchanged. A spent per-process cap returns 429 with `"limit_reached": "transcription"` or `"cleanup"`. The frontend relies on that field to tell a spent cap from a provider rate limit, so keep it if the error handling is adapted.
 
-**Live validation:** Stages A and B (16 Dec 2026) used 10 transcriptions and 4 cleanups, about $0.185, with one speaker. See [dictation-evaluation/](dictation-evaluation/README.md). Hinglish with a language hint has not been tested live.
+**Live validation:** Stages A and B (16 Dec 2026) used 10 OpenAI transcriptions and 4 cleanups with Anthropic's `claude-fable-5-2`, about $0.185, with one speaker. See [dictation-evaluation/](dictation-evaluation/README.md). Hinglish with a language hint has not been tested live, and the OpenAI cleanup (`gpt-6-luna`) was checked on 10 transcripts in Phase 3.6 (no meaning changes; no review notes).
 
 **Dependencies:** none added. The installed `openai` 3.69.1 already supports `model="gpt-transcribe"` and the `languages` list.
 
-**Configuration:** live use needs `OPENAI_TRANSCRIPTION_MODEL` and (for cleanup) `DICTATION_CLEANUP_MODEL` set explicitly; there are no defaults or fallbacks. Optional per-process caps: `DICTATION_MAX_TRANSCRIPTIONS`, `DICTATION_MAX_CLEANUPS`.
+**Configuration:** live use needs `OPENAI_TRANSCRIPTION_MODEL` and (for cleanup) `OPENAI_DICTATION_CLEANUP_MODEL` set explicitly; there are no defaults or fallbacks. Both use `OPENAI_API_KEY`. Optional per-process caps: `DICTATION_MAX_TRANSCRIPTIONS`, `DICTATION_MAX_CLEANUPS`.
 
-**Security before enabling it anywhere but localhost:** dictation is off by default, and live (paid) requests are refused unless they are local in every respect (loopback peer, no forwarding headers, local `Host`, local `Origin` if present) or `DICTATION_ALLOW_REMOTE=1`; on Vercel no request counts as local. This gate is not authentication. Before setting that flag: authentication, per-user and global rate limits, OpenAI and Anthropic spending limits and alerts, and monitoring. The server bounds upload size (3 MB) but not duration.
+**Security before enabling it anywhere but localhost:** dictation is off by default, and live (paid) requests are refused unless they are local in every respect (loopback peer, no forwarding headers, local `Host`, local `Origin` if present) or `DICTATION_ALLOW_REMOTE=1`; on Vercel no request counts as local. This gate is not authentication. Before setting that flag: authentication, per-user and global rate limits, OpenAI spending limits and alerts, and monitoring. The server bounds upload size (3 MB) but not duration.
 
 ## Appendix: Writing Studio reference
 
-Writing Studio is the original WriteWise application, kept as an optional second workspace. Everything in this appendix existed before the hackathon and is unchanged; it was moved here from the README so that the README could focus on Conversation Studio. It uses OpenAI, which is also the approved production provider for every feature (see [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md)), so it does not need to move.
+Writing Studio is the original WriteWise application, kept as an optional second workspace. Everything in this appendix existed before the hackathon and is unchanged; it was moved here from the README so that the README could focus on Conversation Studio. It uses OpenAI, which since Phase 3 is the only runtime provider for every feature (see [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md)); its code and requests were not changed by the migration.
 
 ### Configuration
 
-Writing Studio needs two more variables in `backend/.env`, next to the Anthropic ones:
+Writing Studio reads these variables in `backend/.env` (the key is shared with the other features):
 
 ```env
 OPENAI_API_KEY=your_openai_api_key_here
 OPENAI_MODEL=gpt-5.6-terra
 ```
 
-Without `OPENAI_API_KEY`, `POST /api/generate` answers `500` with "LLM API key not configured." and the interface shows that Writing Studio is not available. Conversation Studio is not affected. The `openai` package is still installed by `pip install -r requirements.txt`, because the existing application imports it at start-up.
+Without `OPENAI_API_KEY`, `POST /api/generate` answers `500` with "LLM API key not configured." and the interface shows that Writing Studio is not available. Since Phase 3 the same key serves Conversation Studio, which then answers `503` ("the OpenAI API key is missing"), and Smart Dictation, which reports itself unavailable. The `openai` package is still installed by `pip install -r requirements.txt`, because the existing application imports it at start-up.
 
 The live tests in `backend/tests/integration/` call a running backend and the real OpenAI API, so they are skipped unless enabled:
 
@@ -195,12 +195,12 @@ To run only the Prompt mode tests, use `pytest backend/tests/test_prompt_mode.py
 
 | Variable | Description |
 |----------|-------------|
-| `ANTHROPIC_API_KEY` | Your Anthropic API key. Required for Conversation Studio. Used only by the backend and never sent to the browser |
-| `ANTHROPIC_MODEL` | Claude model for Conversation Studio. Optional, defaults to `claude-fable-5-2`. If the key cannot use the model, requests fail with a configuration error; no other model is substituted |
-| `ANTHROPIC_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more |
+| `OPENAI_API_KEY` | Your OpenAI API key. Required for every feature. Used only by the backend and never sent to the browser |
+| `OPENAI_MODEL` | Writing Studio model. Optional, defaults to `gpt-5.6-terra` |
+| `OPENAI_CONVERSATION_MODEL` | Conversation Studio model. Required, no default (candidate `gpt-6.1-terra`). If the key cannot use the model, requests fail with a configuration error; no other model is substituted |
+| `OPENAI_CONVERSATION_REASONING_EFFORT` | Optional: `low` (default), `none`, `medium`, `high`, `xhigh` or `max`, as the model allows |
 | `CONVERSATION_STUDIO_MOCK` | Optional, local development only. `1` returns canned responses and calls no AI service |
-| `OPENAI_API_KEY` | Your OpenAI API key. Required for Writing Studio. Used only by the backend and never sent to the browser |
-| `OPENAI_MODEL` | OpenAI model to use. Optional, defaults to `gpt-5.6-terra` |
+| `ANTHROPIC_*` | No longer used (Phase 3). Ignored, with a startup warning naming them |
 | `CORS_ORIGINS` | Allowed frontend origins (comma-separated), e.g. `http://localhost:3000` |
 
 #### Frontend (`/frontend/.env`)
@@ -421,10 +421,10 @@ WriteWise Companion deploys as a single Vercel project (a new project, separate 
 
 1. Import the GitHub repository into Vercel and keep the **Root Directory** as the repository root. `vercel.json` sets the install command, build command, output directory and the `/api/*` rewrite, so no build settings need to be changed in the dashboard.
 2. Add these **Environment Variables** in the Vercel project settings:
-   - `ANTHROPIC_API_KEY`: your Anthropic key (mark it as sensitive)
-   - `ANTHROPIC_MODEL`: `claude-fable-5-2`
-   - `OPENAI_API_KEY`: your OpenAI key (mark it as sensitive). Optional: leave it out to run Conversation Studio only
+   - `OPENAI_API_KEY`: your OpenAI key (mark it as sensitive). Required for every feature
    - `OPENAI_MODEL`: `gpt-5.6-terra`
+   - `OPENAI_CONVERSATION_MODEL`: the model confirmed by the live evaluation (candidate `gpt-6.1-terra`)
+   - No `ANTHROPIC_*` variables (since Phase 3)
    - `CORS_ORIGINS`: your deployment URL (the app itself is same-origin and does not need CORS; this only limits other websites)
    - Do **not** set `CONVERSATION_STUDIO_MOCK`
 3. Do **not** set `REACT_APP_BACKEND_URL` on Vercel, so the frontend calls `/api` on the same domain.
@@ -445,6 +445,6 @@ The Python runtime version is pinned by `api/.python-version` (3.12), and the Py
    - **Save Rule**, then **Review Changes** → **Publish**
 
    You can start with the **Log** action to see real traffic first. Vercel counts rate limits per region, so a client spread across regions can exceed the limit somewhat. The frontend shows "Too many requests. Please wait a minute and try again." when this rule responds with 429.
-2. **Provider spending limits.** Use a dedicated Anthropic workspace and API key for this deployment and set a monthly spend limit on the workspace in the Claude Console. Do the same with a dedicated OpenAI project and budget. A traffic spike then cannot run up an unlimited bill.
+2. **Provider spending limits.** Use a dedicated OpenAI project and API key for this deployment, with a budget limit and alerts as the account allows, so a traffic spike cannot run up an unlimited bill. (Before Phase 3 this also needed an Anthropic workspace limit; there is no Anthropic usage now.)
 
 Do not share the production URL publicly until both controls are in place. For a demonstration, a preview deployment behind Vercel Authentication keeps the endpoints private.

@@ -8,7 +8,7 @@ export const WRITING_GUIDE = {
   steps: [
     { icon: FileText,          title: "Add your text",         text: "Paste a draft, email or job post." },
     { icon: SlidersHorizontal, title: "Choose a writing mode", text: "Pick a mode, or let Auto decide." },
-    { icon: Sparkles,          title: "Improve your writing",  text: "Generate an improved version." },
+    { icon: Sparkles,          title: "Improve your writing",  text: "Processed by OpenAI. Avoid confidential text." },
     { icon: Copy,              title: "Review and copy",       text: "Check it, then copy or regenerate." },
   ],
 };

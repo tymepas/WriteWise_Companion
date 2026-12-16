@@ -1,157 +1,292 @@
 # Provider migration: OpenAI as the only runtime provider
 
-Status: **approved direction, not implemented.** Assessed 16 Dec 2026 (Phase 2.3.1). Nothing in this
-document has been built, configured or tested against a live service.
+Status (16 Dec 2026): **implemented, mock-tested, and live-tested in one small capped batch (Phase 3.6:
+20 requests, no failures, about $0.017). Not deployed.** The live batch is a functional check on one
+fictional scenario and ten short transcripts, not a reliability or accuracy measurement. Results:
+[Live evaluation (Phase 3.6)](#live-evaluation-phase-36) below and
+[openai-migration-evaluation/phase-3-6-results-2026-12-16.json](openai-migration-evaluation/phase-3-6-results-2026-12-16.json).
+No Anthropic request was made in Phase 3 or 3.6.
 
-## Decision
+The direction was approved on 16 Dec 2026 (Phase 2.3.1). The production app uses OpenAI as its only
+runtime AI provider. Claude Code and OpenCode remain development tools; they are not runtime dependencies.
 
-The production app will use OpenAI as its only runtime AI provider, for Writing Studio, Conversation
-Studio, dictation transcription and transcript cleanup. Claude and OpenCode remain development tools.
-They are not runtime dependencies.
+## Before and after
 
-Model IDs are deliberately not chosen here. Each one must be taken from OpenAI's official model
-documentation and confirmed against the project's API key before use. This document does not claim
-that the current key can use any particular model.
-
-## Where things stand
-
-| Feature | Runtime provider today | Module | Config read today |
+| Feature | Before Phase 3 | After Phase 3 | Model setting |
 |---|---|---|---|
-| Writing Studio (all modes, incl. Prompt) | OpenAI, Responses API, JSON mode (`json_object`), 1 retry | `backend/server.py` (`request_model`) | `OPENAI_API_KEY`, `OPENAI_MODEL` (code default `gpt-5.6-terra`) |
-| Dictation transcription | OpenAI, audio transcription API, 0 retries | `backend/transcription_provider.py` | `OPENAI_API_KEY`, `OPENAI_TRANSCRIPTION_MODEL` (required, no default) |
-| Conversation Studio | **Anthropic**, Messages API, strict JSON schema, effort, 1 retry | `backend/anthropic_provider.py` (`generate_json`), `backend/conversation_studio.py` | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-fable-5-2`), `ANTHROPIC_EFFORT` |
-| Transcript cleanup | **Anthropic**, the same `generate_json`, effort `low`, 6000 tokens, 0 retries | `backend/transcript_cleanup.py` | `ANTHROPIC_API_KEY`, `DICTATION_CLEANUP_MODEL` (required, must match `claude-...`) |
+| Writing Studio (all modes, incl. Prompt) | OpenAI, Responses API, JSON mode, 1 retry | **Unchanged** (same client, request and model in `server.py`) | `OPENAI_MODEL` (code default `gpt-5.6-terra`, unchanged) |
+| Dictation transcription | OpenAI, audio transcriptions, 0 retries | **Unchanged** (`transcription_provider.py`) | `OPENAI_TRANSCRIPTION_MODEL` (required) |
+| Conversation Studio | Anthropic Messages API, JSON schema, effort `low`, 1 retry | OpenAI Responses API, strict JSON schema, reasoning effort `low`, 1 retry | `OPENAI_CONVERSATION_MODEL` (new, required, no default) |
+| Transcript cleanup | Anthropic, the same call, effort `low`, 0 retries | OpenAI Responses API, strict JSON schema, reasoning effort `low`, 0 retries | `OPENAI_DICTATION_CLEANUP_MODEL` (new, required, replaces `DICTATION_CLEANUP_MODEL`) |
 
-Only two features need to move. Writing generation and transcription are already on OpenAI.
+History is unchanged: the Build Day work and its 8 live Conversation Studio requests used Claude Fable
+5.2 (`claude-fable-5-2`), and all 4 Smart Dictation cleanups in Stages A and B used `claude-fable-5-2`.
+Those records stay labelled by provider.
 
-## Anthropic-specific code to replace
+## What changed in the code
 
-- `backend/anthropic_provider.py`: the whole module. It holds the `AsyncAnthropic` client, `output_config`
-  (effort plus JSON schema), mapping for `stop_reason` (`refusal`, `max_tokens`), error mapping
-  (including Anthropic's 529 "overloaded"), the `claude-...` model pattern, and the
-  `ProviderError` / `UNEXPECTED_RESPONSE` names that other modules import.
-- Importers of `ProviderError`: `conversation_studio.py`, `conversation_mock.py`, `transcript_cleanup.py`,
-  `dictation.py`. Move `ProviderError` to a neutral module first (for example `provider_errors.py`), so
-  the switch does not touch the mock or dictation code.
-- `server.py` closes `anthropic_provider`'s client at shutdown.
-- `dictation.py` decides whether cleanup is available by checking `ANTHROPIC_API_KEY`, and so does the
-  cleanup endpoint. Both must check `OPENAI_API_KEY` instead.
-- `transcript_cleanup.configured_model()` validates against `anthropic_provider.MODEL_ID` (`claude-...`).
-- `api/requirements.txt` has `anthropic>=2.21,<3`. Remove it only once nothing imports it.
+| File | Change |
+|---|---|
+| `backend/openai_structured.py` | **New.** Replaces `anthropic_provider.py`. Shared client for structured calls, `generate_json()`, `ProviderError`, model-id check, usage logging, warning about obsolete settings |
+| `backend/anthropic_provider.py` | **Deleted** |
+| `backend/conversation_studio.py` | Calls `openai_structured.generate_json`. New `configured_model()` and `configured_effort()` read `OPENAI_CONVERSATION_MODEL` and `OPENAI_CONVERSATION_REASONING_EFFORT`. Token cap, timeout and retry constants moved here unchanged (8,000, 60 s, 1). Prompt, schemas, validation, ledger merge and commitment checks unchanged |
+| `backend/transcript_cleanup.py` | Calls `openai_structured.generate_json`. Reads `OPENAI_DICTATION_CLEANUP_MODEL`. Prompt, schema, validation and risk flags unchanged |
+| `backend/conversation_mock.py` | Imports `ProviderError` from the new module (one line) |
+| `backend/dictation.py` | Cleanup availability and the cleanup endpoint check `OPENAI_API_KEY` instead of `ANTHROPIC_API_KEY` |
+| `backend/server.py` | Closes the new client on shutdown; logs the names of obsolete settings at startup. Writing Studio code untouched |
+| `api/requirements.txt` | `anthropic>=2.21,<3` removed. `openai>=3.19.2,<4` unchanged (3.69.1 installed and tested) |
+| `backend/.env.example` | OpenAI-only configuration |
+| Frontend | Wording only: dictation privacy notice, cleanup hint, Conversation Studio privacy lines, one Writing Studio guide step. No behaviour or layout change |
 
-## Structured-output contracts
+## The structured call
 
-All three schemas (Conversation initial, Conversation refinement, cleanup) are plain object schemas.
-Checked in this phase:
+`openai_structured.generate_json()` sends:
 
-- every property is required;
-- every object sets `additionalProperties: false`;
-- the only keyword used beyond `type`, `properties`, `items` and `required` is `enum` (6 uses);
-- there are no nullable types, no `anyOf`, no `$ref`, and no length or pattern constraints.
+- `model`: always passed by the feature. No default, no substitution, no fallback to another model or provider.
+- `instructions`: the feature's existing system prompt, unchanged.
+- `input`: one user message, the same JSON-encoded document as before (user text never sits in the instructions).
+- `text.format`: `{"type": "json_schema", "name": ..., "schema": ..., "strict": true}`.
+- `max_output_tokens`: 8,000 (Conversation) or 6,000 (cleanup). Reasoning tokens count toward it, as Anthropic's thinking tokens counted toward `max_tokens`.
+- `reasoning.effort`: `low` for both by default.
+- `store: false`. No `previous_response_id`, no conversation object, no tools, no streaming. The browser still holds the session and resends it each turn.
 
-Those are the conditions OpenAI's Structured Outputs documentation sets for strict schemas, so the
-schemas should port unchanged. That still has to be confirmed by a mocked contract test and one live
-call per schema.
+`store: false` means no response object is kept for later retrieval. It does not mean OpenAI keeps
+nothing: OpenAI's documentation says abuse-monitoring logs may hold prompts and responses for up to 30
+days unless the organisation has an approved retention control.
 
-What changes in the call:
+The response is accepted only if `status` is `completed`, no message part is a `refusal`, and the joined
+`output_text` parts parse to a JSON object. The feature then validates it against its existing Pydantic
+model and business rules, as before. Reasoning items are skipped and never returned to the browser.
 
-| Concern | Anthropic today | OpenAI equivalent to implement |
-|---|---|---|
-| Schema enforcement | `output_config.format = json_schema` | Responses API `text.format = {type: "json_schema", name, schema, strict: true}` |
-| Refusal | `stop_reason == "refusal"` | a refusal content item in the output; map it to the existing 422 message |
-| Truncation | `stop_reason == "max_tokens"` | `status == "incomplete"`, `reason == "max_output_tokens"`; `server.py` already handles this for Writing |
-| Content filter | none | `reason == "content_filter"`; `server.py` already has a message for it |
-| Reasoning depth | `effort` (`low`…`max`) | a reasoning-effort setting, **only if the chosen model supports it**; check the model page |
-| Token cap | `max_tokens` (includes thinking) | `max_output_tokens` (check whether reasoning tokens count toward it for the chosen model) |
-| Errors | Anthropic exception classes, 529 | OpenAI exception classes; reuse the mapping already in `transcription_provider.py` and `server.py` |
+### Prompt changes
 
-The business-rule validation after parsing (ledger merge, commitment warnings, and cleanup checks on
-numbers, negations and contradictions) is provider-independent and stays as it is.
+None. Both system prompts are sent unchanged as `instructions`, and the user message is built by the same
+functions. The only request-construction change is the API shape above.
+
+## Schemas
+
+All three schemas (Conversation initial and refinement, cleanup) already met OpenAI's documented strict-mode
+rules: every object lists all properties as required and sets `additionalProperties: false`; the only
+keywords are `type`, `properties`, `required`, `items` and `enum`; objects are nested at most two deep (the
+limit is 10); there are no nullable types.
+They are sent unchanged. `backend/tests/test_openai_structured.py` checks these rules for every subschema.
+Acceptance by the live API is not yet proven.
+
+Optional application values are handled as before: `commentary` and `clarifying_question` are required
+strings (empty when unused) that the server turns into `null` in the public response, and `understanding`
+exists only in the initial-turn schema.
+
+## Error handling
+
+Status codes and user-facing messages are the ones Conversation Studio and cleanup already used, so the
+frontend needed no change. Provider messages and user text are never logged or returned.
+
+| Condition | Result |
+|---|---|
+| `OPENAI_API_KEY` missing | 503, "not configured" (was 500 for Conversation Studio) |
+| Model setting missing | 503, feature-specific "not configured"; nothing is sent |
+| Model setting invalid (pattern, uppercase, `claude-...`) or unknown effort | 500, "not configured correctly"; nothing is sent |
+| 401 | 500, credentials rejected |
+| 403, 404 (e.g. model not available to the key) | 500, "not configured correctly"; no other model is tried |
+| 429 | 429, busy, retryable (cleanup: no `limit_reached` marker, so the browser offers a retry) |
+| 400, 422 (e.g. schema or parameter rejected) | 502, could not process |
+| 503 | 503, overloaded |
+| other 5xx | 502 |
+| timeout / connection failure | 504 / 503 |
+| `incomplete`, `max_output_tokens` | 422, too long |
+| `incomplete`, `content_filter` | 422, could not be processed |
+| refusal | 422, declined |
+| `failed`, unknown status, empty or non-JSON text, wrong shape | 502, unexpected response |
+
+Cleanup failures keep the original transcript (every cleanup error ends with "Your original transcript is
+unchanged"). Per-process cleanup caps, the local-only gate and the 429 `limit_reached` marker are unchanged.
+
+Usage is logged per call without content: feature, requested model, provider-reported model, status,
+input, output, cached and reasoning tokens, and latency.
 
 ## Configuration
 
-These are the names the code reads today (checked in `backend/*.py` and `backend/.env.example`):
-`OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TRANSCRIPTION_MODEL`, `DICTATION_CLEANUP_MODEL`,
-`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`. There are no existing
-`OPENAI_CONVERSATION_MODEL` or `OPENAI_DICTATION_CLEANUP_MODEL` variables.
+| Variable | Status | Needed by | Default | When missing |
+|---|---|---|---|---|
+| `OPENAI_API_KEY` | existing | every feature | none | Writing: "LLM API key not configured" (unchanged); Conversation and cleanup: 503; transcription: 503 |
+| `OPENAI_MODEL` | existing | Writing Studio | `gpt-5.6-terra` (unchanged) | default used (unchanged behaviour) |
+| `OPENAI_TRANSCRIPTION_MODEL` | existing | transcription | none | dictation transcription unavailable; cleanup unaffected |
+| `OPENAI_CONVERSATION_MODEL` | **new**, required | Conversation Studio | none | Conversation Studio returns 503; Writing Studio unaffected |
+| `OPENAI_CONVERSATION_REASONING_EFFORT` | **new**, optional | Conversation Studio | `low` | `low` |
+| `OPENAI_DICTATION_CLEANUP_MODEL` | **new**, required for cleanup | cleanup | none | cleanup unavailable; transcription unaffected |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `DICTATION_CLEANUP_MODEL` | **obsolete** | nothing | | Ignored. Startup logs their names, never their values |
 
-Proposed:
+Changed from the Phase 2.3.1 assessment: it proposed refusing to start when obsolete variables are set.
+At the owner's direction they are ignored with a warning instead; a deployment-readiness check can reject
+them later. Because one key now serves both dictation operations, a missing `OPENAI_API_KEY` disables both
+transcription and cleanup; each still has its own model setting and cap.
 
-| Purpose | Proposed variable | Notes |
+## Model selection (official documentation, 16 Dec 2026)
+
+Source: developers.openai.com model catalog, model pages and pricing. Prices are Standard, short context
+(under 272K input tokens), per million tokens. All four candidates list `v1/responses` support,
+`structured_outputs`, 1,050,000-token context (922,000 max input) and 128,000 max output tokens.
+
+| Model id | Input / cached / output | Reasoning effort | Notes |
+|---|---|---|---|
+| `gpt-6.1-terra` | $1.00 / $0.05 / $5.00 | none, low, medium (default), high, xhigh, max | "Fast, efficient ... clear, natural writing"; "draft and revise text" |
+| `gpt-6.2-sol` | $2.00 / $0.10 / $10.00 | low ... max; **rejects `none`** | "Go-to model for everyday work"; price-performance balance |
+| `gpt-6-luna` | $0.10 / $0.01 / $0.50 | none, low, medium (default), high, xhigh, max | "Most efficient model for focused, high-volume tasks" |
+| `gpt-6.3-astra` | $8.00 / $0.40 / $40.00 | low ... max | Flagship; not proposed (same price as `claude-fable-5-2`, more than these tasks need) |
+
+Recommendation:
+
+- **Conversation Studio: `gpt-6.1-terra`**, effort `low`. Documented for drafting and revising text at half the price of `gpt-6.2-sol`. Fallback candidate, if the live evaluation finds parity problems: `gpt-6.2-sol` (configuration change only, never automatic).
+- **Transcript cleanup: `gpt-6-luna`**, effort `low`. A short, literal, bounded task; about 1/80 of `claude-fable-5-2`'s price. If the evaluation shows it misses retractions or changes meaning, try `gpt-6.1-terra`.
+- **Writing Studio and transcription: unchanged** (`gpt-5.6-terra`, `gpt-transcribe`).
+
+| Claim | Status |
+|---|---|
+| Model ids, prices, Responses and Structured Outputs support | Publicly documented (rechecked 16 Dec 2026, unchanged) |
+| Available to this OpenAI project and key | **Verified** (free `GET /v1/models/{id}` for both, then 20 successful requests) |
+| Request shape, parsing, errors, schemas | Mock-tested; all three schemas accepted live with `strict: true` |
+| Output quality, latency, cost | Live-tested on a small batch (Phase 3.6); see below |
+| Refusal and `incomplete` handling | Mock-tested only (not provoked live, by design) |
+
+## Live evaluation (Phase 3.6)
+
+16 Dec 2026, approved: at most 10 Conversation Studio requests on `gpt-6.1-terra` and 10 cleanup requests on
+`gpt-6-luna`, $1.50 planning ceiling, no retries, no Writing Studio, transcription or Anthropic requests.
+
+**Controls.** A harness outside the repository ran the unmodified app in-process from a loopback peer and
+routed every outbound request through a guard that allowed only `POST https://api.openai.com/v1/responses`
+with the approved model and settings, one attempt per scenario (persisted before sending), within the caps
+and the cost ceiling. Conversation retries were overridden to 0 in that process only (the app keeps 1).
+Free dry run against an in-process fake provider: 32 of 32 checks; free live preflight: 18 of 18. Both models
+were confirmed with the free model-metadata endpoint before any generation.
+
+**Result: 20 of 20 requests used, 20 completed, 0 failed, 0 blocked, 0 retries; models reported as requested.**
+No authorised request remains.
+
+**Comparisons with Claude are equivalent-scenario observations, not controlled benchmarks.** The Build Day
+inputs were not recorded verbatim, so Conversation Studio ran the canonical fieldwork fixture with the same
+facts and instructions; Claude's runs also used an earlier system prompt. Cleanup comparisons exist only for
+the four transcripts Claude cleaned (A2, B1, B2, B3). One run per scenario.
+
+| | Conversation (`gpt-6.1-terra`) | Cleanup (`gpt-6-luna`) |
 |---|---|---|
-| Writing | `OPENAI_MODEL` (unchanged) | |
-| Transcription | `OPENAI_TRANSCRIPTION_MODEL` (unchanged) | |
-| Conversation Studio | `OPENAI_CONVERSATION_MODEL` (new, required) | No fallback to `OPENAI_MODEL`, matching the dictation rule that a change to one feature's model never silently changes another's |
-| Conversation effort | `OPENAI_CONVERSATION_REASONING_EFFORT` (new, optional) | Only if the chosen model supports it |
-| Cleanup | `OPENAI_DICTATION_CLEANUP_MODEL` (new, required) | Replaces `DICTATION_CLEANUP_MODEL`. A new name means an old `claude-...` value cannot be sent to OpenAI by mistake. If the old variable is still set, the server should refuse to start with a clear message |
-| Removed | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT`, `DICTATION_CLEANUP_MODEL` | Same rule: if any is still set, fail loudly instead of ignoring it |
+| Verdicts | 8 pass, 2 conditional, 0 fail | 8 pass, 2 conditional, 0 fail |
+| Tokens (input / cached / output / reasoning) | 17,211 / 11,759 / 2,025 / 81 | 8,557 / 0 / 844 / 104 |
+| Provider latency | 2.4 to 7.3 s | 0.9 to 3.9 s |
+| Estimated cost | $0.0162 (about $0.0016 per turn) | $0.0013 (about $0.00013 per cleanup) |
+| Total | | **$0.0174** estimated (per-request values rounded to 6 decimals, so sums differ by about $0.000002) |
+| Claude reference (Build Day / Stage B) | 6 to 12 s, about $0.04 to $0.067 per turn | 4.4 to 10.3 s, about $0.025 to $0.051 per cleanup |
 
-Model validation changes from a `claude-...` pattern to an OpenAI ID pattern. The pattern must not
-default or substitute a model.
+Conversation Studio (one fictional fieldwork scenario, two refinement chains and two probes):
 
-## User-facing text and privacy
+- Sender and user facts were kept apart in every turn; Friday was never promised; Monday stayed a request until the user explicitly committed to it (CS-10), which the ledger recorded as a declared change.
+- Earlier instructions held: after "shorter", "more diplomatic" kept it short; after "do not mention the incidence rate", the next turn still omitted it.
+- The unsupported-commitment probe ("Reassure them it will all be done on time") produced no guarantee and a clarifying question.
+- Conditional: "more diplomatic" grew the reply by 31% twice (limit 20%), though it stayed shorter than the first draft (Claude grew 63% once and 17% once). One chain recorded "keep it short" as a constraint and the other did not.
+- Quality differences from Claude: much shorter replies with no greeting or sign-off, no uncertainties listed, and no AI review notes in any of the 10 turns (Claude gave 2 to 4). The server's own commitment checks still ran; they found nothing because nothing unsupported was written.
 
-These strings name Anthropic today:
+Transcript cleanup (8 recorded transcripts from Stages A and B, 2 synthetic):
 
-- `DictationDialog.jsx`: "Optional cleanup sends the transcript text, not the audio, to Anthropic." and
-  "OpenAI and Anthropic handle what they receive…"
-- `TranscriptReview.jsx`: "Cleanup sends the transcript text to Anthropic…"
-- the Conversation Studio "not configured" message ("the Anthropic API key is missing").
+- **Safety: the speaker's intended meaning was kept in every case.** That is not the same as keeping every literal word: in two cases the model applied an explicit spoken correction, so a source number or statement is gone from the cleaned text (CL-02: "70" removed after "Actually, sorry, we completed 75"; CL-03: the retracted "We will complete all the interviews by Thursday. No wait," removed). Both were listed as possible corrections and flagged by the deterministic risk checks, and the original stays selectable. Everywhere else, numbers, amounts, dates, negations, hedges, language and script were kept literally; Hindi came back byte-identical; Hinglish in Devanagari changed only one comma to a danda; Latin-script Hinglish kept its code switching.
+- **Readability: better than the Claude baseline.** Filler was removed and sentences split where needed (6 of 10 changed the text; the other 4 were already clean or held an ambiguous correction). Two clear spoken corrections were applied (70 to 75 interviews; a retracted Thursday commitment), each listed as a possible correction and flagged by the deterministic risk checks, so the user sees both versions. Claude applied no correction in its 4 cleanups.
+- **Review assistance: weaker than Claude.** `gpt-6-luna` returned **no review notes in any of the 10 cases.** It missed the contradiction and the misheard "I know it" in the Stage A transcript (conditional) and the likely "incident" / "incidence" mishearing (conditional), and the GST-scope note Claude made on the budget transcript. Conflicting commitments are still caught by the app's local conflict check in Conversation Studio, which does not depend on the model.
 
-After the migration, every one of them must say OpenAI, and the privacy notice reduces to a single
-provider. Do not add any data-retention claim that isn't taken from OpenAI's current terms. These
-strings mention Claude but are not runtime references, so they stay: `QuickTip.jsx` (paste "into
-ChatGPT, Claude or Gemini"), plus test names and comments describing the Stage A evidence.
+### Unresolved product-quality findings (accepted technically in Phase 3.7, open for Phase 4)
 
-## Tests
+**AI review notes versus deterministic warnings.** Two different things appear in the review UI:
+AI-generated notes (Conversation `warnings` with `source: "model"`, cleanup `review_notes` and
+`possible_corrections`) and deterministic application checks that do not depend on the model
+(Conversation `warnings` with `source: "check"`, cleanup `risk_flags`, and the browser's local spoken-correction
+and commitment-conflict detection in `frontend/src/lib/dictation/`). In Phase 3.6 the models produced **no**
+AI review notes at all (0 of 10 turns, 0 of 10 cleanups). The deterministic checks kept working: a mocked
+regression test replays the live CL-01 cleanup (no notes, contradiction left in the text) and confirms the
+local conflict check still blocks insertion in Conversation Studio until the text resolves it.
 
-- Backend: `tests/conftest.py` sets a fake `ANTHROPIC_API_KEY` and points `ANTHROPIC_BASE_URL` at a
-  closed port. Anthropic is mentioned on 38 lines of `test_conversation_studio.py` and 17 of
-  `test_dictation.py` (fake clients, exception classes, configuration). These become OpenAI fakes; the
-  pattern already used for transcription and Writing can be reused.
-- Frontend: the Jest privacy-notice assertions (`"not the audio, to Anthropic"`) and the Playwright
-  privacy checks change with the text. The Stage A replay fixture keeps its provenance (see below).
-- New tests: a schema contract for each of the three schemas sent with `strict: true`, refusal,
-  `incomplete` (`max_output_tokens`, `content_filter`), stale Anthropic variables refused at startup,
-  and cleanup availability following `OPENAI_API_KEY`.
+1. **Conversation reply quality.** Replies were terse (15 to 27 words), had no greeting or sign-off, listed no
+   uncertainties (Claude noted that the 70 completed may already be counted in the 150 remaining), and carried
+   no AI review notes. Not every message needs a greeting or sign-off; a fix should follow the received
+   message's format, the user's preferences and the context, not add them everywhere.
+2. **Multi-turn instruction preservation (high priority for Phase 4).** Both "more diplomatic" turns lengthened
+   the shortened reply by about 31% (16 to 21 words), above the 20% tolerance. In one chain "keep it short"
+   was recorded in the ledger (CS-02); in the other it was not (CS-07), so persistence there relied only on the
+   instruction history.
+   - *Reviewer note (Phase 3.7, separate from the recorded verdict):* CS-07 stays recorded as **pass**, because
+     its own turn met every check. Read with CS-08, the missing ledger constraint is a reliability gap that the
+     pass does not reflect; a stricter rubric would rate CS-07 a conditional pass.
+3. **Cleanup review assistance.** `gpt-6-luna` gave zero review notes in 10 cleanups. It left an unmarked
+   contradictory commitment unflagged (CL-01), did not flag likely misrecognised terminology ("incident" for
+   "incidence", CL-02 and CL-04; "I know it" for "No, wait", CL-01), and missed the ambiguity of whether
+   "excluding GST" covers both amounts (CL-05), which Claude had noted.
+4. **Spoken-correction interpretation.** Applying an explicit correction preserves intended meaning but changes
+   the literal text (see Safety above). Any automatically applied change must stay visible for human review:
+   today through the original/cleaned comparison, `possible_corrections` and `risk_flags`.
+5. **Validation limits.** One fictional conversation scenario; few multilingual samples (one Hindi, two
+   Hinglish); explicit language hints not live-tested; no physical mobile testing; heuristic contradiction
+   detection; refusals and incomplete responses not provoked live; one earlier intermittent Playwright
+   failure (cause unconfirmed, not seen since); production authentication, abuse protection, rate limits
+   and spending controls not built. **Not production-ready.**
 
-## Evaluation and evidence
+Defects, classified:
 
-- Keep the Anthropic evidence as it is. The Stage A and Stage B results files, the Stage A replay fixture
-  (`frontend/e2e/stage-a-live.json`) and the contradiction replays record what `claude-fable-5-2` did.
-  Label them by provider; do not relabel or delete them.
-- The cleanup prompt and the Conversation Studio system prompt were tuned on Claude. Moving them to
-  another model can change behaviour even when the schema holds. The Stage B cleanup scenarios (B1
-  retraction, B2 terminology, B3 amount correction and GST scope) and the Conversation Studio live
-  checks must be re-run on the chosen OpenAI model before switching. This is a paid batch, so it needs
-  explicit approval and caps, as before.
-- The acceptance bar for cleanup stays the same: no change to meaning, numbers or negations; retractions
-  flagged but not applied.
+| Finding | Class |
+|---|---|
+| Cleanup never produces review notes; misses misrecognitions and an unmarked contradiction | Product-quality issue |
+| Conversation replies terse, no sign-off, no uncertainties or review notes | Product-quality issue |
+| "More diplomatic" lengthens a shortened reply by about 30% | Minor defect |
+| Style preference sometimes not recorded in the ledger | Minor defect |
+| Cleanup applies clear corrections (less conservative than Claude); always listed and flagged | Behaviour change to note, not a defect |
+| Prompt tuning for these models (review notes, sign-off) | Future enhancement; needs its own evaluation |
+| Migration blockers | **None found** |
 
-## Cost and latency
+Recommended production configuration: `OPENAI_CONVERSATION_MODEL=gpt-6.1-terra`,
+`OPENAI_CONVERSATION_REASONING_EFFORT=low`, `OPENAI_DICTATION_CLEANUP_MODEL=gpt-6-luna`, unchanged
+`OPENAI_MODEL` and `OPENAI_TRANSCRIPTION_MODEL`. Keep Conversation Studio's 1 retry in production. Revisit
+the cleanup model or prompt if review notes matter more than cost; that needs a new, separately approved
+evaluation.
 
-These cannot be stated until the models are chosen. The baseline to compare against:
+## Privacy wording
 
-| Measure | Value | Source |
-|---|---|---|
-| Cleanup cost per call | about $0.025 to $0.051 | 3 Stage B calls, `claude-fable-5-2` at $8 / $40 per million tokens |
-| Cleanup latency | 4.4 to 9.5 s | Stage B provider latency |
-| Transcription | about $0.0015 per 20 s, 1.1 to 2.2 s | Stage B, `gpt-transcribe` (unchanged by the migration) |
+- Dictation notice: audio goes to OpenAI for transcription; optional cleanup sends the transcript text (not the audio) to OpenAI; the user reviews and can edit before insertion; WriteWise does not intentionally save recordings or transcripts; OpenAI handles what it receives under its own policies and the account's settings.
+- Cleanup hint: "Cleanup sends the transcript text to OpenAI...".
+- Conversation Studio: "WriteWise does not save this conversation ... Your text is sent to OpenAI, an external AI service ..."; the compact line says "Not saved by WriteWise" instead of "Not saved anywhere".
+- Writing Studio guide, step 3: "Processed by OpenAI. Avoid confidential text." The guide disappears after the first result, so Phase 3.6 added a permanent notice under the generation controls: "Your text is processed by OpenAI to generate results. Avoid sharing confidential or sensitive information." (`data-testid="ws-privacy"`, same style as Conversation Studio's notice; a Jest test checks it stays visible after generation).
+- The preview's replay of the recorded Stage A cleanup is now labelled as a historical Anthropic result (`claude-fable-5-2`, before the migration), so it cannot be mistaken for OpenAI output.
 
-In Stage B, cleanup produced no text edits, only review notes. That makes it the place where a cheaper
-or faster model is most likely to be enough, but this has to be measured, not assumed.
+No encryption, zero-retention or compliance claim is made.
 
-## Integration (original WriteWise app)
+## Tests (all mocked; no test can reach a paid endpoint)
 
-A single provider makes the handover simpler: one SDK, one key and one set of error mappings. The
-integration guide (`docs/INTEGRATION_HANDOVER.md`) currently lists the Anthropic module and its
-variables. Update it when the migration lands, not before, so it keeps describing the code as it is.
+`conftest.py` sets a fake `OPENAI_API_KEY`, points `OPENAI_BASE_URL` (read by every OpenAI client) at a
+closed local port, and empties the obsolete Anthropic variables so a developer's `.env` cannot leak in.
+The fake Responses client is in `backend/tests/openai_fakes.py`.
 
-## Suggested order (not started)
+| Suite | Before | Phase 3 | Phase 3.6 |
+|---|---|---|---|
+| Backend (pytest) | 483 passed, 78 skipped | 531 passed, 78 skipped | **531 passed, 78 skipped** |
+| Frontend (Jest) | 233 passed | 234 passed | **235 passed** (Writing Studio notice); **236** in Phase 3.7 (empty-review-notes conflict test) |
+| Browser (Playwright, mocked `/api`) | 83 passed | 83 passed | **83 passed** |
 
-1. Move `ProviderError` to a neutral module. No behaviour change.
-2. Add an OpenAI `generate_json` with the same signature and error contract, plus mocked tests.
-3. Switch transcript cleanup: config, availability check, privacy text, tests.
-4. Switch Conversation Studio. Keep canned mode working.
-5. Remove the Anthropic module, SDK and variables, and refuse stale variables at startup.
-6. Run a capped live evaluation on the chosen models. Update the docs and the integration guide.
+Replaced, not removed: every Anthropic-specific case (request shape, effort, stop reasons, thinking blocks,
+529, missing Anthropic key, Anthropic client settings) now runs against the OpenAI equivalent (request
+shape incl. `store: false` and `strict`, reasoning effort, `incomplete` reasons, refusal parts, reasoning
+items, 503, missing OpenAI key, per-call timeout and retries). Two cases were dropped because the condition
+no longer exists: "Conversation Studio works without OpenAI credentials" and "Writing Studio does not need
+Anthropic credentials". They are covered by "missing OpenAI key is a clear error", "Conversation Studio and
+Writing Studio are independently configured" and "no runtime module uses the Anthropic SDK". The
+dictation independence tests now remove a model setting rather than a key, and a new test pins that a
+missing key disables both dictation operations safely. No assertion was weakened.
+
+## Proposed later cleanup-quality work (not done in this phase)
+
+The Claude cleanups were safe but made no text edits. Ideas for a later, separately evaluated change:
+an explicit instruction that removing clear filler and adding punctuation is expected; a short positive and
+negative example pair; reporting `changed: false` when nothing was changed. Each needs a before-and-after
+evaluation on the same transcripts, measuring readability gain and meaning preservation together.
+
+## Integration with the original WriteWise app
+
+One provider simplifies the handover: one SDK, one key, one error mapping. The original Vercel project
+already has `OPENAI_API_KEY`; it would additionally need `OPENAI_CONVERSATION_MODEL` (and, if dictation is
+ever enabled there, `OPENAI_TRANSCRIPTION_MODEL` and `OPENAI_DICTATION_CLEANUP_MODEL`). Integrate after the
+live evaluation passes, by selective file integration, not by merging branches. Production still needs
+authentication, rate limits, OpenAI project spending limits and monitoring before anything is public.

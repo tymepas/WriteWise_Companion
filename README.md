@@ -4,9 +4,9 @@
 
 WriteWise Companion helps you answer a message you received. Paste the message, say what you want in your own words, and **Conversation Studio** works out what the sender is asking, drafts your reply, and lets you refine it by talking to it, while keeping your facts and your limits intact.
 
-Conversation Studio is powered by **Claude Fable 5.2** through the **Anthropic API**. It was built with **Claude Code** at the **Claude Fable 5.2 Build Day** in New Delhi on 15 December 2026.
+Conversation Studio was built with **Claude Code** at the **Claude Fable 5.2 Build Day** in New Delhi on 15 December 2026, where it ran on **Claude Fable 5.2** through the **Anthropic API**.
 
-> **Only Anthropic credentials are needed.** Conversation Studio does not use any other AI provider.
+> **Post-event change (Phase 3, December 2026):** the application now uses **OpenAI as its only runtime AI provider**. Conversation Studio, Writing Studio and Smart Dictation all use one server-side `OPENAI_API_KEY`; no Anthropic key or SDK is needed. The migration is implemented, mock-tested and checked in one small capped live batch (20 requests on 16 Dec 2026: no failures, about $0.017; one fictional scenario, so not a reliability measurement). The Build Day results below were obtained with Claude. Details: [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md). Claude Code and OpenCode remain development tools, not runtime dependencies.
 
 **What was built at the event:** Conversation Studio (backend, frontend, tests), the Anthropic integration, and the warm light and dark themes. They were added to an existing application, WriteWise, whose writing tools remain available as an optional second workspace. [HACKATHON.md](HACKATHON.md) lists exactly what is new and what was inherited, and [PROVENANCE.md](PROVENANCE.md) records where the inherited code came from.
 
@@ -23,17 +23,17 @@ Conversation Studio is powered by **Claude Fable 5.2** through the **Anthropic A
 | **Commitment warnings** | Flags promises, deadlines, money or completed actions in the reply that your own words do not support. A sender's deadline is never treated as your commitment |
 | **Themes** | Warm editorial design with Light (default), Dark and System themes, on desktop and mobile |
 
-Nothing is sent on your behalf and nothing is stored: you copy the reply and send it yourself.
+Nothing is sent on your behalf and WriteWise stores nothing: you copy the reply and send it yourself. Your text is processed by the AI provider (OpenAI), under its own data policies.
 
 ## How it works
 
 ```
- Browser (React)                        FastAPI backend                          Anthropic API
+ Browser (React)                        FastAPI backend                          OpenAI Responses API
 ┌──────────────────────┐   POST /api/   ┌──────────────────────────────┐        ┌───────────────────┐
 │ Conversation Studio  │  conversation/ │ conversation_studio.py       │        │                   │
-│                      │ ────turn─────▶ │  validate, redact secrets    │ ─────▶ │  Claude Fable 5.2 │
-│ session kept in      │                │  build the session document  │        │  structured JSON  │
-│ memory, re-sent      │ ◀───────────── │ anthropic_provider.py        │ ◀───── │  output           │
+│                      │ ────turn─────▶ │  validate, redact secrets    │ ─────▶ │  configured model │
+│ session kept in      │                │  build the session document  │        │  strict JSON      │
+│ memory, re-sent      │ ◀───────────── │ openai_structured.py         │ ◀───── │  schema, no store │
 │ every turn           │  reply,        │  merge the ledger            │        │                   │
 │                      │  understanding,│  check commitments           │        │                   │
 └──────────────────────┘  ledger,       └──────────────────────────────┘        └───────────────────┘
@@ -94,7 +94,7 @@ The test scenario is fictional. Details, the defects found during live testing a
 
 ## Quick start (localhost)
 
-You need Node.js 20 or later (the event build used Node 20; post-event checks used Node 24), Python 3.10 or later (tested with 3.12) and an **Anthropic API key**. There is no database and no login.
+You need Node.js 20 or later (the event build used Node 20; post-event checks used Node 24), Python 3.10 or later (tested with 3.12) and an **OpenAI API key**. There is no database and no login. (At the Build Day this step needed an Anthropic key; see the post-event note above.)
 
 ### 1. Clone
 
@@ -117,9 +117,8 @@ pip install -r backend/requirements.txt
 Create `backend/.env`:
 
 ```env
-ANTHROPIC_API_KEY=your_anthropic_api_key_here
-ANTHROPIC_MODEL=claude-fable-5-2
-ANTHROPIC_EFFORT=low
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_CONVERSATION_MODEL=gpt-6.1-terra
 CORS_ORIGINS=http://localhost:3000
 ```
 
@@ -133,10 +132,12 @@ uvicorn --app-dir backend server:app --host 127.0.0.1 --port 8001
 
 | Variable | |
 |---|---|
-| `ANTHROPIC_API_KEY` | Required. Stays on the server and is never sent to the browser |
-| `ANTHROPIC_MODEL` | Optional, defaults to `claude-fable-5-2`. If your key cannot use the model, requests fail with a configuration error; no other model is substituted |
-| `ANTHROPIC_EFFORT` | Optional: `low` (default), `medium`, `high`, `xhigh` or `max`. Higher is slower and costs more |
+| `OPENAI_API_KEY` | Required. One key for every feature. Stays on the server and is never sent to the browser |
+| `OPENAI_CONVERSATION_MODEL` | Required for Conversation Studio; there is no default. `gpt-6.1-terra` is the recommended model (checked in the Phase 3.6 live batch). If your key cannot use the model, requests fail with a configuration error; no other model is substituted, and it never falls back to Writing Studio's `OPENAI_MODEL` |
+| `OPENAI_CONVERSATION_REASONING_EFFORT` | Optional: `low` (default), `none`, `medium`, `high`, `xhigh` or `max`, if the model supports it (`gpt-6.2-sol` rejects `none`). Higher is slower and costs more |
 | `CORS_ORIGINS` | The frontend's address, so the browser may call the backend |
+
+Old `ANTHROPIC_*` variables are ignored. The server logs their names (never their values) at startup, so you can remove them.
 
 ### 3. Frontend
 
@@ -263,7 +264,7 @@ Unknown fields are rejected, so a client cannot send a system prompt, a model na
 
 `understanding` is returned on the first turn only. A warning's `source` is `check` (found by the server's own checks) or `model` (raised by the AI). `mock` is `true` only in local demo mode.
 
-Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe messages: `400` invalid request, `422` refused or cut-off response, `429` rate limited, `500` missing or invalid configuration, `502`/`503`/`504` provider problems. A failure is never answered by another provider or with demo data.
+Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe messages: `400` invalid request, `422` refused or cut-off response, `429` rate limited, `500` invalid configuration or credentials rejected, `503` key or model not configured, `502`/`503`/`504` provider problems. A failure is never answered by another provider, another model or with demo data.
 
 ---
 
@@ -271,7 +272,7 @@ Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe mes
 
 | Layer | Technology |
 |---|---|
-| AI | Claude Fable 5.2 through the Anthropic Messages API, using the official `anthropic` Python SDK with structured (JSON schema) output |
+| AI | OpenAI only, through the official `openai` Python SDK: the Responses API with strict Structured Outputs for Conversation Studio and transcript cleanup, JSON mode for Writing Studio, and audio transcription for dictation. (At the Build Day: Claude Fable 5.2 through the Anthropic Messages API.) |
 | Backend | FastAPI, Python, Pydantic |
 | Frontend | React 18 (Create React App with CRACO), Tailwind CSS, shadcn/ui, Lucide icons |
 | Themes | CSS variables on `:root` (colours in `theme.css`, motion in `App.css`), with Light, Dark and System options. Only the theme choice is saved in the browser |
@@ -289,14 +290,14 @@ writewise/
 ├── backend/
 │   ├── server.py          # FastAPI app; registers Conversation Studio and holds the existing Writing Studio endpoint
 │   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
-│   ├── anthropic_provider.py  # Anthropic client: configuration, one structured call, safe error mapping
+│   ├── openai_structured.py   # OpenAI client for structured calls (Conversation, cleanup): strict schema, safe errors
 │   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
 │   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup
 │   ├── secret_redaction.py # Removes obvious API keys, tokens and passwords before any AI call
 │   ├── requirements.txt   # Runtime deps (via api/requirements.txt) + uvicorn and test tools
 │   ├── tests/             # Mocked tests for both studios; tests/integration/ holds opt-in live tests for Writing Studio
 │   ├── .env.example       # Template for backend/.env
-│   └── .env               # ANTHROPIC_API_KEY, ANTHROPIC_MODEL, ANTHROPIC_EFFORT, CORS_ORIGINS (not committed)
+│   └── .env               # OPENAI_API_KEY, model settings, CORS_ORIGINS (not committed)
 │
 ├── frontend/
 │   ├── src/
@@ -345,7 +346,7 @@ The header also has **Writing Studio**, the original WriteWise application: ten 
 
 After the event, Writing Studio became the workspace that opens by default and the first option in the header; Conversation Studio is the second. At the event, Conversation Studio opened first. The studio choice is not stored, and switching keeps the text in both. Both studios share one workspace width and margins (up to 1840px). Each studio shows a short workflow guide until something has been generated.
 
-Writing Studio uses a different AI provider (OpenAI) and needs its own key. Without that key it reports that it is unavailable, and Conversation Studio keeps working. Its configuration, API and mode reference are in the [integration handover](docs/INTEGRATION_HANDOVER.md#appendix-writing-studio-reference).
+Writing Studio has always used OpenAI. Since Phase 3 it shares `OPENAI_API_KEY` with the other features, but keeps its own client and its own model setting (`OPENAI_MODEL`); its requests are unchanged by the migration. Its configuration, API and mode reference are in the [integration handover](docs/INTEGRATION_HANDOVER.md#appendix-writing-studio-reference).
 
 ---
 
@@ -353,7 +354,7 @@ Writing Studio uses a different AI provider (OpenAI) and needs its own key. With
 
 Built after the event (Phase 2), not part of the Build Day submission. Speak instead of typing in Writing Studio's main editor and additional context, and in Conversation Studio's intention and refinement fields.
 
-Click the microphone, record (up to 90 seconds), stop, and choose **Transcribe**. The recording goes to OpenAI's `gpt-transcribe` only then. You always review and can edit the transcript before it goes into the field; it is inserted at your cursor, never truncated, and never submitted. Optional **Clean up transcript** asks Claude for a tidier version and shows both, with changes to numbers, negations, commitments, uncertainty and dates highlighted for review. Possible spoken self-corrections ("seventy, actually seventy-five") are pointed out, and in Conversation Studio must be confirmed before use.
+Click the microphone, record (up to 90 seconds), stop, and choose **Transcribe**. The recording goes to OpenAI's `gpt-transcribe` only then. You always review and can edit the transcript before it goes into the field; it is inserted at your cursor, never truncated, and never submitted. Optional **Clean up transcript** asks OpenAI for a tidier version (Claude until Phase 3) and shows both, with changes to numbers, negations, commitments, uncertainty and dates highlighted for review. Possible spoken self-corrections ("seventy, actually seventy-five") are pointed out, and in Conversation Studio must be confirmed before use.
 
 It is off by default. To try it without any provider or cost:
 
@@ -363,7 +364,7 @@ DICTATION_ENABLED=1 DICTATION_MOCK=1 DICTATION_CLEANUP_ENABLED=1 uvicorn --app-d
 # or the frontend-only preview: npm run build && npm run preview:mock  (http://127.0.0.1:4180)
 ```
 
-Live dictation uses the existing `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` for cleanup), requires `OPENAI_TRANSCRIPTION_MODEL` (and `DICTATION_CLEANUP_MODEL`) to be set explicitly, and answers only local requests. Status: a locally validated development MVP, **not** production-ready. Automated tests use mocks and a fake microphone. A small live validation (Stages A and B, 16 Dec 2026: one speaker, one microphone and one browser, 10 transcriptions and 4 cleanups, about $0.185) is recorded in [docs/dictation-evaluation/](docs/dictation-evaluation/). Hindi and Hinglish evidence is limited, language hints were not tested live, and physical mobile testing is pending. Details, configuration and limits: [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
+Live dictation uses the existing `OPENAI_API_KEY` for both transcription and cleanup, requires `OPENAI_TRANSCRIPTION_MODEL` (and `OPENAI_DICTATION_CLEANUP_MODEL` for cleanup) to be set explicitly, and answers only local requests. Status: a locally validated development MVP, **not** production-ready. Automated tests use mocks and a fake microphone. A small live validation (Stages A and B, 16 Dec 2026: one speaker, one microphone and one browser, 10 OpenAI transcriptions and 4 cleanups with Anthropic's `claude-fable-5-2`, about $0.185; the OpenAI cleanup was then checked on 10 of those and synthetic transcripts in Phase 3.6: no meaning changes, better readability, but no review notes) is recorded in [docs/dictation-evaluation/](docs/dictation-evaluation/). Hindi and Hinglish evidence is limited, language hints were not tested live, and physical mobile testing is pending. Details, configuration and limits: [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
 
 ---
 
@@ -372,6 +373,7 @@ Live dictation uses the existing `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` for c
 - **Demonstration:** localhost. The steps are in [HACKATHON.md](HACKATHON.md#local-demonstration).
 - **Deployment:** deferred. The application is not deployed. `vercel.json` was removed at the end of the event (commit `71b22cd`) because the demonstration ran on localhost only; a deployment configuration will be reconciled with the original product's during integration. Notes for a later Vercel deployment are in the [integration handover](docs/INTEGRATION_HANDOVER.md#deploying-to-vercel-deferred).
 - **Next:** Conversation Studio will be integrated into the original WriteWise product after the event. [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) describes how.
+- **OpenAI-only runtime (post-hackathon, Phase 3):** Conversation Studio and transcript cleanup moved from Anthropic to OpenAI; the Anthropic SDK was removed. Implemented, mock-tested and checked in a capped live batch (20 requests, no failures; cleanup review notes are weaker than Claude's). See [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md).
 - **Smart Dictation (post-hackathon, Phase 2, local only):** a record-and-transcribe MVP in four fields, built after the event on this branch. It is off by default, has been tested with mocks and a fake browser microphone plus a small live validation with one speaker (Stages A and B), is not production-ready, and live use is limited to the local machine. See [Smart Dictation](#smart-dictation-post-hackathon) below.
 
 Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). The most important one: the reply is a draft, and the commitment checks are heuristics. **Always read the reply before you send it.**
@@ -387,6 +389,8 @@ Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). 
 | [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md) | Smart Dictation (post-hackathon): architecture, API, configuration, privacy, limits |
 | [docs/dictation-evaluation/](docs/dictation-evaluation/) | Synthetic scenarios, the live validation plan, and Stage A and B results |
 | [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md) | Frontend unit, component and browser tests (post-hackathon) |
+| [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md) | OpenAI-only runtime: implementation, live evaluation and open quality findings (post-hackathon) |
+| [docs/DEVELOPMENT_HANDOVER.md](docs/DEVELOPMENT_HANDOVER.md) | Current state, decisions, guardrails and Phase 4 priorities for the next development session |
 
 ## License
 

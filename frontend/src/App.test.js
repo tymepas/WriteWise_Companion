@@ -51,6 +51,42 @@ test("both studios keep their text when switching back and forth", () => {
   expect(axios.post).not.toHaveBeenCalled();
 });
 
+test("both studios say their text goes to OpenAI, without absolute storage claims (Phase 3)", () => {
+  render(<App />);
+  const writingGuide = screen.getByRole("region", { name: "How Writing Studio works" });
+  expect(writingGuide).toHaveTextContent("Processed by OpenAI. Avoid confidential text.");
+  const privacy = screen.getByTestId("cs-privacy");
+  expect(privacy).toHaveTextContent("sent to OpenAI, an external AI service");
+  expect(privacy).toHaveTextContent("leave out passwords and anything confidential");
+  expect(privacy).toHaveTextContent("Always read the reply before you send it");
+  for (const text of [writingGuide.textContent, privacy.textContent]) {
+    expect(text).not.toMatch(/nothing is (saved|stored)|not saved anywhere|anthropic|claude|zero retention/i);
+  }
+});
+
+test("Writing Studio's OpenAI notice stays visible after a result is generated (Phase 3.6)", async () => {
+  axios.post.mockResolvedValueOnce({
+    data: {
+      output: "Thank you for the update. I have corrected the grammar in your draft.",
+      variations: null, detected_mode: null, why_good_fit: null,
+      evaluation: { clarity: 9, professionalism: 8, personalization: null, suggestion: "Add a clear next step." },
+      secrets_redacted: null,
+    },
+  });
+  render(<App />);
+  const notice = () => screen.getByTestId("ws-privacy");
+  expect(notice()).toBeVisible();
+  expect(notice()).toHaveTextContent(
+    "Your text is processed by OpenAI to generate results. Avoid sharing confidential or sensitive information.");
+  fireEvent.change(screen.getByTestId("main-input"), { target: { value: "their going to the meeting" } });
+  fireEvent.click(screen.getByTestId("generate-btn"));
+  expect(await screen.findByTestId("output-section")).toBeVisible();
+  // The workflow guide (which also mentions OpenAI) is gone once a result exists; this notice is not.
+  expect(screen.queryByRole("region", { name: "How Writing Studio works" })).toBeNull();
+  expect(notice()).toBeVisible();
+  expect(axios.post).toHaveBeenCalledTimes(1);
+});
+
 test("each studio has its own workflow guide, and neither is in the shared header", () => {
   const { container } = render(<App />);
   const header = container.querySelector(".site-header");

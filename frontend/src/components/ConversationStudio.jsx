@@ -507,9 +507,9 @@ export default function ConversationStudio({ onBusyChange }) {
           <p className="cs-privacy" data-testid="cs-privacy">
             <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>
-              Nothing is saved: this conversation lives only in this tab and is gone when you reset or reload.
-              Your text is sent to an AI service to draft the reply, so leave out passwords and anything
-              confidential. Always read the reply before you send it.
+              WriteWise does not save this conversation: it lives only in this tab and is gone when you reset or
+              reload. Your text is sent to OpenAI, an external AI service, to draft the reply, so leave out passwords
+              and anything confidential. Always read the reply before you send it.
             </span>
           </p>
 
@@ -738,7 +738,7 @@ export default function ConversationStudio({ onBusyChange }) {
 
             <p className="cs-privacy cs-privacy-compact">
               <ShieldCheck size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Not saved anywhere. You are the one who sends the reply, so check it first.</span>
+              <span>Not saved by WriteWise. You are the one who sends the reply, so check it first.</span>
             </p>
           </aside>
         </div>

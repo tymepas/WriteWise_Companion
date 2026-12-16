@@ -29,9 +29,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import openai_structured
 import transcript_cleanup
 import transcription_provider
-from anthropic_provider import ProviderError
+from openai_structured import ProviderError
 from transcription_provider import TranscriptionError
 
 logger = logging.getLogger(__name__)
@@ -255,7 +256,7 @@ def _cleanup_ready(cfg: Settings) -> bool:
         transcript_cleanup.configured_model()
     except ProviderError:
         return False
-    return bool((os.environ.get("ANTHROPIC_API_KEY") or "").strip()) and _within("cleanups", cfg.max_cleanups)
+    return openai_structured.has_credentials() and _within("cleanups", cfg.max_cleanups)
 
 
 def _require(request: Request, *, cleanup: bool = False) -> Settings:
@@ -453,7 +454,7 @@ async def dictation_cleanup(req: transcript_cleanup.CleanupRequest, request: Req
     try:
         if not cfg.mock:
             transcript_cleanup.configured_model()
-            if not (os.environ.get("ANTHROPIC_API_KEY") or "").strip():
+            if not openai_structured.has_credentials():
                 raise ProviderError(503, "Transcript cleanup is not configured yet: the API key is missing on the server.")
             # Counted before sending, so a failed or timed-out request (which may still be billed) counts too.
             _reserve("cleanups", cfg.max_cleanups, "cleanup")

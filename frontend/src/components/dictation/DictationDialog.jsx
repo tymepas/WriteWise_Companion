@@ -65,11 +65,12 @@ function PrivacyNotice({ mock }) {
           When you choose <strong>Transcribe</strong>, the recording is sent to OpenAI's speech-to-text service.
           This is cloud transcription, not on this device.
         </li>
-        <li>Optional cleanup sends the transcript text, not the audio, to Anthropic.</li>
+        <li>Optional cleanup sends the transcript text, not the audio, to OpenAI.</li>
+        <li>You review, and can edit, the text before anything is inserted.</li>
         <li>
           WriteWise does not intentionally save your recordings or transcripts; they are held in this tab's memory
-          while you use them. OpenAI and Anthropic handle what they receive under their own data-use and retention
-          policies.
+          while you use them. OpenAI handles what it receives under its own data-use and retention policies and the
+          settings of the account WriteWise uses.
         </li>
         <li>
           Text redaction cannot protect audio. Avoid recording passwords, keys or other sensitive information.

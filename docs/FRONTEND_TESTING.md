@@ -2,7 +2,7 @@
 
 Added after the hackathon on the `feature/post-hackathon-improvements` branch. Before this, the frontend had no automated tests.
 
-No frontend test needs a backend or an API key, and none can reach OpenAI or Anthropic.
+No frontend test needs a backend or an API key, and none can reach an AI provider. (Since Phase 3 the app's only runtime provider is OpenAI; the privacy-wording tests check that the notices name OpenAI and make no absolute storage claims.)
 
 ## Layers
 
@@ -48,7 +48,11 @@ The header-order test waits for `document.fonts.ready` before measuring (Phase 2
 The recorded Stage A live results, the transcript in which "No, wait" was lost and the real Claude cleanup, are kept unchanged in `e2e/stage-a-live.json`. They are replayed as mocks, never by calling a service:
 
 - in unit, component and browser tests (`contradictions.test.js`, `Dictation.test.js`, `dictation.spec.js`);
-- in the preview as `?mock-dictation=stageA2-replay` (alias `stageA2`), each text marked as a replay.
+- in the preview as `?mock-dictation=stageA2-replay` (alias `stageA2`), each text marked as a replay. Since Phase 3.6 the labels name the provider: the transcript as OpenAI `gpt-transcribe`, the cleanup as a historical Anthropic `claude-fable-5-2` result from before the OpenAI migration.
+
+Writing Studio's permanent OpenAI notice (`data-testid="ws-privacy"`, Phase 3.6) is checked in `App.test.js` to stay visible after a result is generated, when the workflow guide has gone.
+
+The live `gpt-6-luna` cleanup of the Stage A transcript from Phase 3.6 (no review notes, no corrections, both Friday statements kept) is replayed in `Dictation.test.js` (Phase 3.7): the local conflict check still blocks insertion into Conversation Studio until the text resolves it, so the safeguard does not depend on AI review notes.
 
 The 7 Stage B live transcripts (English, Hindi and Hinglish) are replayed through the correction and conflict detectors in `contradictions.test.js`, with the warnings each produced live. They are text fixtures only; no audio is kept.
 

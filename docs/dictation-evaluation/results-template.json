@@ -1,0 +1,43 @@
+{
+  "batch": "smart-dictation-live-1",
+  "status": "template: not yet run",
+  "dataset_version": "1.0.0",
+  "approved_by": "",
+  "date": "",
+  "configuration": {
+    "OPENAI_TRANSCRIPTION_MODEL": "gpt-transcribe",
+    "DICTATION_CLEANUP_MODEL": "claude-fable-5-2",
+    "DICTATION_MAX_TRANSCRIPTIONS": "stage A: 2, stage B: remaining",
+    "DICTATION_MAX_CLEANUPS": "stage A: 1, stage B: remaining",
+    "retries": 0,
+    "backend": "http://127.0.0.1:8002",
+    "frontend": "http://127.0.0.1:3001",
+    "browser": "",
+    "microphone": ""
+  },
+  "requests": [
+    {
+      "request": 1,
+      "stage": "A",
+      "kind": "transcription",
+      "scenario_id": "D05-number-correction",
+      "language_setting": "en",
+      "target_field": "cs-intent",
+      "recording_seconds": null,
+      "expected_properties": [],
+      "raw_transcript": "",
+      "cleaned_transcript": null,
+      "numbers_correct": null,
+      "negations_preserved": null,
+      "commitments_preserved": null,
+      "language_preserved": null,
+      "latency_seconds": null,
+      "provider_usage": { "audio_seconds": null, "input_tokens": null, "output_tokens": null },
+      "estimated_cost_usd": null,
+      "http_status": null,
+      "result": "pass | fail",
+      "reviewer_notes": ""
+    }
+  ],
+  "totals": { "transcriptions": 0, "cleanups": 0, "estimated_cost_usd": 0 }
+}

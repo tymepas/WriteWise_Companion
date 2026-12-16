@@ -95,17 +95,33 @@ def _log_error(e: Exception, context_chars: int) -> None:
     )
 
 
-async def generate_json(*, system: str, user_content: str, schema: dict) -> dict:
-    """One Claude call constrained to `schema`. Returns the parsed JSON object or raises ProviderError."""
-    model = configured_model()
-    effort = configured_effort()
+async def generate_json(
+    *,
+    system: str,
+    user_content: str,
+    schema: dict,
+    model: Optional[str] = None,
+    effort: Optional[str] = None,
+    max_tokens: Optional[int] = None,
+    max_retries: Optional[int] = None,
+) -> dict:
+    """One Claude call constrained to `schema`. Returns the parsed JSON object or raises ProviderError.
+
+    The optional arguments let another feature (Smart Dictation cleanup) use its own validated
+    model, effort, token cap and retry count. Conversation Studio passes none of them, so its
+    behaviour is unchanged.
+    """
+    model = model or configured_model()
+    effort = effort or configured_effort()
     client = get_client()
+    if max_retries is not None:
+        client = client.with_options(max_retries=max_retries)
     context_chars = len(user_content)
 
     try:
         response = await client.messages.create(
             model=model,
-            max_tokens=MAX_OUTPUT_TOKENS,
+            max_tokens=max_tokens or MAX_OUTPUT_TOKENS,
             system=system,
             messages=[{"role": "user", "content": user_content}],
             # Thinking is left at the model's default (adaptive); effort controls its depth.

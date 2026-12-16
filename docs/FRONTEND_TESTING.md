@@ -10,6 +10,8 @@ No frontend test needs a backend or an API key, and none can reach OpenAI or Ant
 |---|---|---|---|
 | Unit | Jest 27 (bundled with CRA, run via `craco test`) | `src/lib/theme.test.js`, `src/theme-contrast.test.js` | Theme preference logic (Light default, persistence, System following the OS, invalid values); WCAG AA contrast of the colour-token pairs in `theme.css`, both themes |
 | Component | Jest + React Testing Library | `src/App.test.js` | Writing Studio as default and first option, studio switching and its ARIA wiring, state kept across switches, the active studio kept across theme changes, workflow guide placement and content (decorative icons hidden), theme radio group. `axios` is mocked and any unexpected call fails the test |
+| Unit (Smart Dictation, Phase 2) | Jest | `src/lib/dictation/*.test.js` | Insertion (cursor, selection, append, spacing, single-line, Unicode and Hindi, limits without truncation), the state machine (allowed transitions, stale sessions and requests), the recorder (audio-only request, format choice, stop, cancel, late permission grant, time, size and ended-track limits), local cleanup helpers |
+| Component (Smart Dictation) | Jest + React Testing Library | `src/components/dictation/Dictation.test.js` | The full flow through `App` with a fake microphone (`src/testing/fakeMedia.js`) and mocked axios: privacy notice, all four fields, cancel, Escape, permission denied, delayed grant, limits, studio switch, hidden page, disabled field, reset, unmount, late responses, retries, insertion rules, over-limit review, spoken-correction confirmation, cleanup choice and failure, unsupported browser |
 | Browser | Playwright, against the production build | `e2e/*.spec.js` | See the list below |
 
 Browser test coverage:
@@ -33,6 +35,28 @@ Browser test coverage:
 - **Flows:**
   - Conversation Studio: generation, refinement, undo, copy, reset with undo, and errors;
   - Writing Studio: loading, result and missing-key states.
+- **Smart Dictation** (`e2e/dictation.spec.js`, Phase 2). Edge runs with Chromium's fake microphone (`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`), so the real `getUserMedia` and `MediaRecorder` record a synthetic tone; every `/api` call is still mocked:
+  - all four fields end to end, including the uploaded `Content-Type`, size and language;
+  - cancel (microphone released, nothing uploaded), permission denied (simulated in the page, since the fake device always grants), studio switch while recording, late response after cancel, error and retry;
+  - request limits (Phase 2.3.1). A spent transcription cap disables every microphone with a reason and keeps typed text. A spent cleanup cap removes only cleanup, while editing, insertion and new dictation keep working. A provider rate limit stays retryable;
+  - over-limit review in the refinement field, cleanup comparison and version choice, no automatic generation or refinement;
+  - keyboard-only operation and focus return, Light, Dark and System themes, 44 px touch targets and the review on a phone;
+  - the controls at all 13 viewports in both studios: no overflow or clipping, counters and Clear visible, the main editor does not move, Conversation Studio inputs stay aligned.
+
+The header-order test waits for `document.fonts.ready` before measuring (Phase 2.1). Without it, the web-font swap could re-centre the studio switch between two separate measurements; this failed 14 of 40 runs under 8 parallel workers and 0 of 40 after the fix.
+
+The recorded Stage A live results, the transcript in which "No, wait" was lost and the real Claude cleanup, are kept unchanged in `e2e/stage-a-live.json`. They are replayed as mocks, never by calling a service:
+
+- in unit, component and browser tests (`contradictions.test.js`, `Dictation.test.js`, `dictation.spec.js`);
+- in the preview as `?mock-dictation=stageA2-replay` (alias `stageA2`), each text marked as a replay.
+
+The 7 Stage B live transcripts (English, Hindi and Hinglish) are replayed through the correction and conflict detectors in `contradictions.test.js`, with the warnings each produced live. They are text fixtures only; no audio is kept.
+
+The first full Playwright run in Phase 2.3.1 had one failure in the first dictation test, "Writing Studio editor: record, transcribe…" (element not found). That test was unchanged. It then passed in a full rerun, 8 of 8 times in isolation, and in the final full run (83 of 83). The cause was not identified. A likely candidate is the 300 ms window in which "Transcribing" is visible on a cold first run. Watch for a recurrence.
+
+The tests cover independent transcription and cleanup availability, and the stricter conflict handling. An unresolved conflict blocks insertion until the text itself resolves it, by deletion or attribution; there is no checkbox override (Phase 2.3). The "Select" helpers only select text.
+
+The shared `page` fixture answers `GET /api/dictation/status` with "not available", so the older tests see the interface exactly as before; dictation tests override that route.
 
 ## Local preview with mock responses
 
@@ -46,6 +70,7 @@ This serves the production build with synthetic `/api` responses. No backend, ke
 - Conversation Studio replies are marked `mock: true`, so they carry the "Demo data" badge.
 - Writing Studio output starts with "[Preview mock]".
 - Every response is delayed by 0.9 s, so the loading states are visible.
+- Smart Dictation is available, labelled **Demo data**. Uploaded audio is counted and discarded; transcripts start with "[Preview mock]". Choose a scenario with `?mock-dictation=<name>`: `correction` (default), `ambiguous`, `hindi`, `hinglish`, `long`, `refinement`, `empty`, `failure`, `timeout`, `slow`, `risky`, `cleanup-fail`, `stageA2-replay` (alias `stageA2`). The browser asks for your real microphone; nothing it records leaves the preview server.
 
 ## Running
 
@@ -67,6 +92,7 @@ The browser tests serve `build/` with `e2e/serve-build.js` (Node only, port 4173
   - Every other host is aborted.
   - Any `/api/...` call that a test did not mock explicitly is answered with an error and fails the test.
 - **Test data:** responses come from `e2e/mocks.js` and are synthetic.
+- **Microphone:** Jest uses `src/testing/fakeMedia.js`; Playwright uses Chromium's fake device. No test uses a real microphone.
 
 ## Dependencies added (dev only)
 

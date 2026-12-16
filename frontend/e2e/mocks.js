@@ -53,4 +53,69 @@ const generateResult = {
   secrets_redacted: null,
 };
 
-module.exports = { INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, generateResult };
+// ---------- Smart Dictation (synthetic text, except the recorded Stage A live results) ----------
+
+// Recorded live results from Stage A (16 Dec 2026), unchanged. Replaying them calls no AI service.
+const stageALive = require("./stage-a-live.json");
+
+const dictationStatus = {
+  available: true,
+  cleanup_available: true,
+  mock: false,
+  max_audio_bytes: 3000000,
+  max_seconds: 90,
+  max_transcript_chars: 5000,
+  languages: ["auto", "en", "hi", "hi-en"],
+};
+
+const TRANSCRIPTS = {
+  correction: "Um we completed seventy interviews actually seventy-five today and we can't promise Friday.",
+  ambiguous: "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
+  refinement: "Make it shorter and do not mention the incidence rate.",
+  hindi: "हमने आज पचहत्तर इंटरव्यू पूरे किए, लेकिन हम शुक्रवार का वादा नहीं कर सकते।",
+  hinglish: "Humne aaj seventy-five interviews complete kiye, lekin Friday ka promise nahi kar sakte.",
+  // Returned by gpt-transcribe in the Stage A live test (16 Dec 2026); "No, wait" came back as "I know it".
+  stageA2: stageALive.transcription.response.transcript,
+  // 1,150 characters: over the 1,000-character refinement limit and fine for the 12,000-character editor.
+  long: "We need to keep the reply short. ".repeat(35).trim(),
+};
+
+const cleanupResult = {
+  cleaned_transcript: "We completed seventy, actually seventy-five, interviews today and we can't promise Friday.",
+  review_notes: ["Check the number of interviews before using this."],
+  possible_corrections: [{
+    original: "seventy interviews actually seventy-five",
+    proposed: "seventy-five interviews",
+    reason: "The speaker appears to correct the number.",
+  }],
+  risk_flags: [],
+  secrets_redacted: null,
+  mock: false,
+};
+
+const cleanupRisky = {
+  ...cleanupResult,
+  cleaned_transcript: "We completed 75 interviews today and we promise Friday.",
+  risk_flags: [
+    { kind: "numbers", message: "Numbers differ between the versions. Only in the original: \"five\", \"seventy\", \"seventy\". Only in the cleaned version: \"75\"." },
+    { kind: "negation", message: "Negative words (not, no, never...) differ. Only in the original: \"can't\", \"not\". Only in the cleaned version: none." },
+  ],
+};
+
+const cleanupAmbiguous = {
+  cleaned_transcript: "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
+  review_notes: ["The speaker withdrew a Friday commitment. Check which version you mean."],
+  possible_corrections: [{
+    original: "We will finish by Friday, no sorry, we cannot promise Friday",
+    proposed: "We cannot promise Friday",
+    reason: "Ambiguous: kept as spoken so you can decide.",
+  }],
+  risk_flags: [],
+  secrets_redacted: null,
+  mock: false,
+};
+
+module.exports = {
+  INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, generateResult,
+  dictationStatus, TRANSCRIPTS, cleanupResult, cleanupRisky, cleanupAmbiguous, stageALive,
+};

@@ -1,4 +1,13 @@
-# Smart Dictation: integration notes (not built)
+# Smart Dictation: integration notes (Phase 1, superseded)
+
+> **Superseded by [SMART_DICTATION.md](SMART_DICTATION.md).** These are the preparation notes written during the Phase 1 UI work, before anything was built. Smart Dictation was implemented in Phase 2 as a record-and-transcribe feature using `MediaRecorder` and OpenAI `gpt-transcribe` on the server, not browser speech recognition. Corrections to these notes:
+>
+> - **Input length (risk 1): do not clip.** Dictated text is never truncated. If it does not fit, the full transcript stays in review with the exact overage, and insertion is disabled until the user shortens it.
+> - **Engine:** the `useDictation({ lang, onFinal })` hook with interim text was not built. Recording happens in `RecordingSession` (`src/lib/dictation/recorder.js`); there is no interim text, because transcription happens after the recording stops.
+> - **Privacy (risk 3):** audio goes to OpenAI's transcription API when the user chooses Transcribe, not to a browser vendor's speech service.
+> - **Session ownership:** implemented as described, in `DictationProvider`. The header status chip was not changed.
+>
+> The original notes follow unchanged.
 
 Preparation notes from the post-hackathon UI work. Nothing here is implemented. There are no microphone controls in the interface, no speech dependencies, and no transcription or clean-up endpoints.
 

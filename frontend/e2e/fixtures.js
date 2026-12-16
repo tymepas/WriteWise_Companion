@@ -20,6 +20,10 @@ const test = base.test.extend({
       if (ALLOWED.some((pattern) => pattern.test(url))) return route.continue();
       return route.abort();
     });
+    // The app asks once whether Smart Dictation is available. By default it is not, as on a server
+    // without DICTATION_ENABLED; dictation tests override this route.
+    await page.route("**/api/dictation/status", (route) =>
+      route.fulfill({ json: { available: false, cleanup_available: false, mock: false } }));
     await use(page);
     // Every API call a test makes must have been mocked on purpose.
     base.expect(unmockedApiCalls, "unmocked /api requests").toEqual([]);

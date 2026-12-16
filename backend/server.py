@@ -24,7 +24,9 @@ from openai import (
 
 import anthropic_provider
 import conversation_studio
+import dictation
 import prompt_mode
+import transcription_provider
 from secret_redaction import redact_secrets
 
 ROOT_DIR = Path(__file__).parent
@@ -60,6 +62,8 @@ FIELD_LABELS = {
     "rewrite_goal": "Rewrite goal",
     # Conversation Studio fields (POST /api/conversation/turn).
     **conversation_studio.FIELD_LABELS,
+    # Smart Dictation cleanup (POST /api/dictation/cleanup).
+    "transcript": "Transcript",
 }
 
 # Created on first use so the server can start (and report a clear error) without a key.
@@ -730,6 +734,8 @@ async def generate_text(req: GenerateRequest):
 
 # Conversation Studio uses Anthropic only and does not depend on the OpenAI setup above.
 api_router.include_router(conversation_studio.router)
+# Smart Dictation is off unless DICTATION_ENABLED is set; see backend/dictation.py.
+api_router.include_router(dictation.router)
 
 app.include_router(api_router)
 
@@ -747,3 +753,4 @@ async def shutdown_openai_client():
     if openai_client is not None:
         await openai_client.close()
     await anthropic_provider.close_client()
+    await transcription_provider.close_client()

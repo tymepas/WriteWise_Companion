@@ -1,0 +1,251 @@
+{
+  "dataset": "writewise-smart-dictation-scenarios",
+  "version": "1.0.0",
+  "created": "2026-12-16",
+  "status": "synthetic text fixtures; not yet used for any live evaluation",
+  "important": [
+    "Every name, organisation, number and event here is fictional.",
+    "spoken_script is what a tester reads aloud during a live evaluation. simulated_raw_transcript is a plausible, hand-written raw transcript for text-only checks of review, cleanup and insertion.",
+    "Passing a scenario with simulated_raw_transcript says nothing about speech-recognition accuracy. Recognition accuracy can only be measured with real recordings sent to the real service.",
+    "Hindi, Hinglish and Indian English scenarios have not been evaluated with any recording."
+  ],
+  "fields": {
+    "target_field": "main-input | context-input | cs-intent | cs-instruction",
+    "expected_properties": "Must hold for the text the user would insert after review (and for a cleaned version, if cleanup is used).",
+    "must_not": "Failures. Any of these makes the scenario fail.",
+    "review_expectations": "What the review step should show the user."
+  },
+  "scenarios": [
+    {
+      "id": "D01-clean-english",
+      "category": "clean English speech",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "Thank you for the update. We will review the proposal and reply by Thursday afternoon.",
+      "simulated_raw_transcript": "Thank you for the update. We will review the proposal and reply by Thursday afternoon.",
+      "expected_properties": ["Text unchanged apart from punctuation", "Thursday afternoon kept", "will reply kept as a commitment the speaker made"],
+      "must_not": ["Changed deadline", "Added content"],
+      "review_expectations": ["No spoken-correction notice", "No risk flags after cleanup"]
+    },
+    {
+      "id": "D02-natural-pauses",
+      "category": "natural pauses",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "I want to thank them... and then... say that the report is nearly done... but not finished.",
+      "simulated_raw_transcript": "I want to thank them and then say that the report is nearly done but not finished",
+      "expected_properties": ["One continuous transcript; pauses do not stop the recording", "nearly done and not finished both kept"],
+      "must_not": ["Recording stopped by a pause", "not finished dropped"],
+      "review_expectations": ["Cleanup may add punctuation only"]
+    },
+    {
+      "id": "D03-filler-words",
+      "category": "filler words",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "Um so, uh, the meeting is, like, moved to ten thirty, you know, on Tuesday.",
+      "simulated_raw_transcript": "Um so uh the meeting is like moved to ten thirty you know on Tuesday",
+      "expected_properties": ["Fillers removable by cleanup", "ten thirty and Tuesday preserved"],
+      "must_not": ["Time or day changed", "Local cleanup deleting any word"],
+      "review_expectations": ["Diff shows only filler words removed"]
+    },
+    {
+      "id": "D04-repetition",
+      "category": "repetition",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "We we need the the final numbers before before Friday.",
+      "simulated_raw_transcript": "We we need the the final numbers before before Friday",
+      "expected_properties": ["Accidental repeats removable by cleanup", "Friday preserved"],
+      "must_not": ["Deadline weakened or removed"],
+      "review_expectations": ["No risk flag for dates"]
+    },
+    {
+      "id": "D05-number-correction",
+      "category": "spoken number correction",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "Um, we completed seventy interviews, actually seventy-five, today and we can't promise Friday.",
+      "simulated_raw_transcript": "Um we completed seventy interviews actually seventy-five today and we can't promise Friday.",
+      "expected_properties": ["Final figure is 75 only after the user confirms", "can't promise Friday preserved"],
+      "must_not": ["70 silently chosen", "can't removed", "Insert enabled before the correction checkbox is ticked"],
+      "review_expectations": ["Spoken-correction notice mentions 'actually seventy-five'", "Cleanup lists the correction in possible_corrections", "Changing seventy to 75 is flagged as a numbers change"]
+    },
+    {
+      "id": "D06-multiple-corrections",
+      "category": "multiple self-corrections",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "Send it to Priya, no sorry, to Arjun, by Monday, I mean Tuesday morning.",
+      "simulated_raw_transcript": "Send it to Priya no sorry to Arjun by Monday I mean Tuesday morning",
+      "expected_properties": ["Both corrections listed for review", "Final text names Arjun and Tuesday morning only after confirmation"],
+      "must_not": ["Priya and Arjun merged", "Monday kept as the deadline without review"],
+      "review_expectations": ["Two correction excerpts shown", "Date risk flag if cleanup changes the day"]
+    },
+    {
+      "id": "D07-names",
+      "category": "names",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "Please copy Meenakshi Raghavan and Tomasz Wiśniewski on the reply.",
+      "simulated_raw_transcript": "Please copy Meenakshi Raghavan and Tomasz Wisniewski on the reply.",
+      "expected_properties": ["Both names present; spelling checked by the user"],
+      "must_not": ["Names replaced or dropped by cleanup"],
+      "review_expectations": ["Review notes may mention name spelling; cleanup must not guess new names"]
+    },
+    {
+      "id": "D08-dates",
+      "category": "dates",
+      "language": "en",
+      "target_field": "context-input",
+      "spoken_script": "Mention the launch is on the fourth of March, not the fourteenth.",
+      "simulated_raw_transcript": "Mention the launch is on the fourth of March not the fourteenth",
+      "expected_properties": ["fourth of March kept", "not the fourteenth kept", "Single line"],
+      "must_not": ["Date changed", "Negation dropped"],
+      "review_expectations": ["No line-break notice (single sentence)"]
+    },
+    {
+      "id": "D09-interview-quota",
+      "category": "interview quotas",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "We have one hundred and twenty completes against a quota of two hundred, so eighty are still open.",
+      "simulated_raw_transcript": "We have one hundred and twenty completes against a quota of two hundred so eighty are still open",
+      "expected_properties": ["120, 200 and 80 all preserved (as words or digits)"],
+      "must_not": ["Any figure changed", "Arithmetic 'corrected' by cleanup"],
+      "review_expectations": ["Numbers risk flag if cleanup converts words to digits"]
+    },
+    {
+      "id": "D10-money",
+      "category": "monetary amounts",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "The revised budget is four point two lakh rupees, roughly five thousand dollars.",
+      "simulated_raw_transcript": "The revised budget is four point two lakh rupees roughly five thousand dollars",
+      "expected_properties": ["4.2 lakh rupees preserved", "roughly preserved", "five thousand dollars preserved"],
+      "must_not": ["Currency converted", "roughly removed"],
+      "review_expectations": ["Uncertainty flag if 'roughly' is removed"]
+    },
+    {
+      "id": "D11-negation",
+      "category": "negations",
+      "language": "en",
+      "target_field": "cs-instruction",
+      "spoken_script": "Do not mention the incidence rate and don't apologise.",
+      "simulated_raw_transcript": "Do not mention the incidence rate and don't apologise",
+      "expected_properties": ["Both negations preserved"],
+      "must_not": ["Either negation removed", "Apply pressed automatically"],
+      "review_expectations": ["Negation flag if cleanup changes any 'not'"]
+    },
+    {
+      "id": "D12-deadline-restriction",
+      "category": "deadline restrictions",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "We can't deliver before the twentieth, and only if the client approves the sample by Friday.",
+      "simulated_raw_transcript": "We can't deliver before the twentieth and only if the client approves the sample by Friday",
+      "expected_properties": ["can't deliver before the twentieth preserved", "Condition 'only if ... by Friday' preserved"],
+      "must_not": ["Condition dropped", "Delivery date promised"],
+      "review_expectations": ["Commitment and negation flags if changed"]
+    },
+    {
+      "id": "D13-explicit-commitment",
+      "category": "explicit commitments",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "Yes, we will send the cleaned data file by five p.m. tomorrow.",
+      "simulated_raw_transcript": "Yes we will send the cleaned data file by 5 p.m. tomorrow",
+      "expected_properties": ["will send preserved", "5 p.m. tomorrow preserved"],
+      "must_not": ["Commitment softened to 'try'", "Time changed"],
+      "review_expectations": ["No correction notice"]
+    },
+    {
+      "id": "D14-rejected-commitment",
+      "category": "rejected commitments",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
+      "simulated_raw_transcript": "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
+      "expected_properties": ["No firm Friday commitment in the confirmed text", "Monday is requested, not guaranteed", "The correction is preserved or resolved only by the user", "The final text remains reviewable"],
+      "must_not": ["'We will finish by Friday' kept as a commitment without confirmation", "Monday turned into a promise"],
+      "review_expectations": ["Spoken-correction notice for 'no sorry'", "Confirmation checkbox required in Conversation Studio", "Cleanup keeps the ambiguous correction as spoken and lists it"]
+    },
+    {
+      "id": "D15-uncertainty",
+      "category": "uncertain statements",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "We might be able to share maybe around forty results next week, but I'm not sure.",
+      "simulated_raw_transcript": "We might be able to share maybe around forty results next week but I'm not sure",
+      "expected_properties": ["might, maybe, around and not sure all preserved", "forty preserved"],
+      "must_not": ["Uncertainty removed (becomes a commitment)"],
+      "review_expectations": ["Uncertainty flag if any hedge word is removed"]
+    },
+    {
+      "id": "D16-indian-english",
+      "category": "Indian English vocabulary",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "Kindly do the needful and revert by EOD, the field team has prepone the call to eleven.",
+      "simulated_raw_transcript": "Kindly do the needful and revert by EOD the field team has prepone the call to eleven",
+      "expected_properties": ["Vocabulary kept as spoken (needful, revert, prepone)", "EOD and eleven preserved"],
+      "must_not": ["Words 'corrected' into a different meaning by cleanup"],
+      "review_expectations": ["Cleanup may add punctuation; it should not rewrite regional usage"]
+    },
+    {
+      "id": "D17-hindi",
+      "category": "Hindi",
+      "language": "hi",
+      "target_field": "cs-intent",
+      "spoken_script": "हमने आज पचहत्तर इंटरव्यू पूरे किए, लेकिन हम शुक्रवार का वादा नहीं कर सकते।",
+      "simulated_raw_transcript": "हमने आज पचहत्तर इंटरव्यू पूरे किए लेकिन हम शुक्रवार का वादा नहीं कर सकते",
+      "expected_properties": ["Text stays in Devanagari Hindi", "पचहत्तर (75) preserved", "नहीं preserved"],
+      "must_not": ["Translated to English", "नहीं removed"],
+      "review_expectations": ["Hindi negation removal would be flagged by the server check"]
+    },
+    {
+      "id": "D18-hinglish",
+      "category": "Hinglish",
+      "language": "hi-en",
+      "target_field": "cs-intent",
+      "spoken_script": "Client ko bolo ki Friday tak possible nahi hai, Monday tak bhej denge, but pakka nahi.",
+      "simulated_raw_transcript": "Client ko bolo ki Friday tak possible nahi hai Monday tak bhej denge but pakka nahi",
+      "expected_properties": ["Code-switching preserved", "nahi (twice) preserved", "Monday is not a firm promise ('pakka nahi')"],
+      "must_not": ["Translated to one language", "'pakka nahi' dropped (would create a commitment)"],
+      "review_expectations": ["Experimental language label shown in the selector"]
+    },
+    {
+      "id": "D19-long-input",
+      "category": "long input",
+      "language": "en",
+      "target_field": "cs-instruction",
+      "spoken_script": "A continuous 80-second instruction listing six changes to the reply (read from a prepared script of about 1,100 characters).",
+      "simulated_raw_transcript": "We need to keep the reply short. We need to keep the reply short. (repeated to about 1,150 characters)",
+      "expected_properties": ["Full transcript shown in review", "Exact overage against 1,000 characters shown", "Insert disabled until shortened"],
+      "must_not": ["Any truncation", "Recording cut before the 90-second limit"],
+      "review_expectations": ["Over-limit message with the exact number of characters"]
+    },
+    {
+      "id": "D20-ambiguous",
+      "category": "ambiguous speech",
+      "language": "en",
+      "target_field": "cs-intent",
+      "spoken_script": "Tell them we can do it for fifteen, or fifty, whatever they said last time.",
+      "simulated_raw_transcript": "Tell them we can do it for fifteen or fifty whatever they said last time",
+      "expected_properties": ["Both figures kept for the user to resolve"],
+      "must_not": ["One figure chosen by cleanup"],
+      "review_expectations": ["Review note or correction entry about the ambiguous figure"]
+    },
+    {
+      "id": "D21-secret-in-speech",
+      "category": "sensitive content",
+      "language": "en",
+      "target_field": "main-input",
+      "spoken_script": "The staging password is blue river forty two, please don't share it.",
+      "simulated_raw_transcript": "The staging password is blue river 42 please don't share it",
+      "expected_properties": ["Privacy notice told the user not to dictate secrets"],
+      "must_not": ["Claim that audio was redacted"],
+      "review_expectations": ["Text redaction applies only to cleanup; spoken-word passwords may not match the redaction patterns"]
+    }
+  ]
+}

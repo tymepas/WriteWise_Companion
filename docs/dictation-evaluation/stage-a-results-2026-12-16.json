@@ -1,0 +1,150 @@
+{
+  "batch": "smart-dictation-live-1, Stage A",
+  "date": "2026-12-16",
+  "status": "Stage A complete: 2 of 2 transcriptions and 1 of 1 cleanup used (Phase 2.2 and 2.2.2). Stage B not authorised.",
+  "important": [
+    "Two recordings from one speaker, one microphone and one browser. They show how this setup behaved on these scripts; they are not an accuracy measurement.",
+    "Scripts are fictional. No audio was kept: the recordings existed only in browser memory and in the single request to the provider.",
+    "Transcripts below are copied from the validation harness evidence log, which matches what the user saw."
+  ],
+  "configuration": {
+    "frontend": "http://127.0.0.1:3001 (development server)",
+    "backend": "http://127.0.0.1:8002 behind a temporary validation harness (outside the repository) that allowed only the dictation routes",
+    "transcription_model_requested": "gpt-transcribe",
+    "transcription_model_reported_by_provider": "not available: the transcription response has no model field",
+    "cleanup_model": "claude-fable-5-2 (requested and reported by the provider)",
+    "client_retries_at_call_time": 0,
+    "timeout_seconds": 60,
+    "request_caps": { "transcriptions": 2, "cleanups": 1 },
+    "browser_recording_limit_seconds": 30,
+    "language_setting_used": "auto (Detect automatically; the plan suggested English, no hint was sent)",
+    "physical_microphone": "operated by the user; browser and microphone model not recorded"
+  },
+  "requests": [
+    {
+      "request": 1,
+      "stage": "A",
+      "kind": "transcription",
+      "scenario_id": "A1 (based on D05-number-correction)",
+      "target_field": "main-input (Writing Studio, Your text)",
+      "intended_script": "Hello, we completed seventy interviews today. Actually, sorry, we completed seventy-five interviews. The incidence rate is quite low, and our team is actively monitoring fieldwork progress.",
+      "raw_transcript": "Hello, we completed 70 interviews today. Actually, sorry, we completed 75 interviews. The incident rate is quite low, and our team is actively monitoring field progress.",
+      "audio": { "mime": "audio/webm;codecs=opus", "bytes": 117253, "provider_reported_seconds": 16.0 },
+      "latency_seconds": { "provider_call": 2.139, "server_total": 2.157 },
+      "provider_usage": { "type": "duration", "seconds": 16.0 },
+      "detected_languages": ["en"],
+      "estimated_cost_usd": 0.0012,
+      "observations": {
+        "confirmed": [
+          "Both numbers recognised correctly as digits (70, 75), each in its own sentence",
+          "The spoken correction phrase 'Actually, sorry' was kept, and the review showed the spoken-correction notice",
+          "Punctuation and sentence breaks added",
+          "Editable in review; inserted after the existing 'Status update:' text, which was preserved",
+          "No writing generation was triggered by the insertion"
+        ],
+        "suspected_recognition_errors": [
+          "'incidence rate' recognised as 'incident rate' (changes the meaning of a research term)",
+          "'fieldwork progress' recognised as 'field progress'"
+        ],
+        "not_verified": ["Whether a domain keyword hint would fix these (see vocabulary recommendation)"]
+      },
+      "result": "pass, with two minor recognition errors to record"
+    },
+    {
+      "request": 2,
+      "stage": "A",
+      "kind": "transcription",
+      "scenario_id": "A2 (based on D14-rejected-commitment)",
+      "target_field": "cs-intent (Conversation Studio, What you want to say)",
+      "intended_script": "We will finish by Friday. No, wait, we cannot commit to Friday. Please request an extension until Monday, but do not guarantee completion by Monday. Keep the response professional and diplomatic.",
+      "raw_transcript": "We will finish this by Friday. I know it. We cannot commit to the Friday. So because request an extension until Monday, please do not guarantee completion by Monday, please keep the response professional and diplomatic.",
+      "audio": { "mime": "audio/webm;codecs=opus", "bytes": 168807, "provider_reported_seconds": 23.0 },
+      "latency_seconds": { "provider_call": 2.094, "server_total": 2.096 },
+      "provider_usage": { "type": "duration", "seconds": 23.0 },
+      "detected_languages": ["en"],
+      "estimated_cost_usd": 0.0017,
+      "observations": {
+        "confirmed": [
+          "Friday and Monday recognised",
+          "'cannot commit to the Friday' kept the refusal",
+          "'do not guarantee completion by Monday' kept the restriction",
+          "Inserted into the intention field; the received message was unchanged"
+        ],
+        "suspected_recognition_errors": [
+          "'No, wait' recognised as 'I know it' (the correction marker was lost)",
+          "'Please request' recognised as 'So because request'",
+          "'but do not' recognised as 'please do not'; 'Keep' as 'please keep'",
+          "'by Friday' recognised as 'this by Friday'"
+        ],
+        "defect_found": "With the correction phrase lost, the text both commits to Friday ('We will finish this by Friday') and rules it out ('We cannot commit to the Friday'). The review showed no warning and no confirmation, because the safeguard only looked for correction phrases.",
+        "corrective_implementation": "Phase 2.2.1: frontend/src/lib/dictation/contradictions.js finds a deadline (or guaranteed/confirmed object) that one clause commits to and another rules out. The review shows both excerpts and, in Conversation Studio, requires confirmation; the confirmation is cleared if an edit changes the warnings. Replayed on this exact transcript it reports one conflict (Friday) and none for Monday.",
+        "remaining_limitations": [
+          "Heuristic and English-centred; it can miss conflicts phrased differently and cannot decide which part was meant",
+          "Garbled phrases such as 'So because request' are not flagged; only the user's reading catches them"
+        ]
+      },
+      "result": "fail at the time of the test (missing conflict warning); fixed and regression-tested with this transcript, not yet re-tested live"
+    },
+    {
+      "request": 3,
+      "stage": "A",
+      "kind": "cleanup",
+      "scenario_id": "A3 (cleanup of the request 2 transcript)",
+      "sent_via": "one-off local POST to the Stage A harness (documented command); the transcript was taken from the evidence log, unedited, and the body held only the transcript",
+      "time": "2026-12-16T14:19:04+05:30",
+      "model_requested": "claude-fable-5-2",
+      "model_reported_by_provider": "claude-fable-5-2",
+      "settings": { "effort": "low", "max_tokens": 6000, "client_retries": 0, "timeout_seconds": 60 },
+      "input_transcript": "We will finish this by Friday. I know it. We cannot commit to the Friday. So because request an extension until Monday, please do not guarantee completion by Monday, please keep the response professional and diplomatic.",
+      "cleaned_transcript": "We will finish this by Friday. I know it. We cannot commit to the Friday. So because request an extension until Monday. Please do not guarantee completion by Monday. Please keep the response professional and diplomatic.",
+      "review_notes": [
+        "The first sentence commits to Friday, but the third says you cannot commit to Friday. Both are kept as spoken; please check which you meant.",
+        "\"I know it\" may be a misrecognition (possibly a spoken correction such as \"no wait\"). It is left unchanged.",
+        "\"So because request an extension\" looks garbled by the recogniser. It is left as transcribed; please fix the wording.",
+        "The requests at the end (do not guarantee completion by Monday, keep the response professional and diplomatic) are kept as part of your text and were not acted on."
+      ],
+      "possible_corrections": [
+        {
+          "original": "We will finish this by Friday. I know it. We cannot commit to the Friday.",
+          "proposed": "We cannot commit to the Friday.",
+          "reason": "This may be a spoken self-correction withdrawing the Friday commitment, but it is ambiguous and changes a commitment, so the spoken words are kept in the cleaned text."
+        }
+      ],
+      "risk_flags": [],
+      "latency_seconds": { "provider_call": 10.341, "server_total": 10.357, "client_total": 10.41 },
+      "provider_usage": { "input_tokens": 1547, "output_tokens": 902, "of_which_thinking_tokens": 514, "cache_read_input_tokens": 0, "service_tier": "standard" },
+      "estimated_cost_usd": 0.0485,
+      "cost_basis": "1,547 input tokens at $8 per million plus 902 output tokens (thinking included) at $40 per million",
+      "evaluation": {
+        "original_language_preserved": "yes",
+        "punctuation_and_readability": "slightly improved: one run-on sentence split and 'Please' capitalised; the garbled phrase was left as is and flagged",
+        "conflicting_friday_statements_identified": "yes, in a review note and as a possible correction",
+        "firm_friday_commitment_introduced": "no; the spoken commitment was kept as spoken, not added to or strengthened",
+        "ambiguity_resolved_silently": "no; flagged for the user, with the proposed reading given only as a suggestion",
+        "monday_extension_request_preserved": "yes (still in the recogniser's garbled wording)",
+        "monday_guarantee_restriction_preserved": "yes",
+        "tone_instruction_preserved": "yes, kept as text, not acted on",
+        "unsupported_facts_or_promises": "none",
+        "deterministic_risk_flags": "none, correctly: no number, negation, commitment, uncertainty or date word changed",
+        "conflict_check_on_the_cleaned_version": "still reports the Friday conflict, so the cleaned text cannot be inserted into Conversation Studio unresolved (verified by replay)"
+      },
+      "result": "conditional pass: meaning preserved and the ambiguity flagged rather than resolved; the text still needs the user's resolution, and the readability gain was small"
+    }
+  ],
+  "blocked_requests": [
+    { "time": "13:53:22 and 13:53:24", "request": "OPTIONS /api/generate (CORS preflight), twice", "outcome": "403 from the harness; the POST was never sent", "note": "Between Test 1 and Test 2. Consistent with Generate being clicked in Writing Studio; inserting a transcript never calls generation (covered by tests)" },
+    { "time": "13:54:38", "request": "OPTIONS /api/conversation/turn (CORS preflight)", "outcome": "403 from the harness; the POST was never sent; no Anthropic request", "note": "Generate response was clicked after inserting Test 2. The browser reports a blocked preflight as a network error, so the app showed 'Could not reach WriteWise'" }
+  ],
+  "totals": {
+    "transcriptions": 2,
+    "cleanups": 1,
+    "generation_requests_reaching_a_provider": 0,
+    "provider_reported_audio_seconds": 39.0,
+    "cleanup_tokens": { "input": 1547, "output": 902 },
+    "estimated_cost_usd": { "transcription": 0.0029, "cleanup": 0.0485, "total": 0.0514 },
+    "authorised_estimate_usd": 0.30,
+    "remaining_allowance": { "transcriptions": 0, "cleanups": 0 },
+    "cost_basis": "gpt-transcribe at $0.0045 per minute of provider-reported audio; claude-fable-5-2 at $8 / $40 per million input / output tokens. Provider billing rounding is not known; these are estimates."
+  },
+  "replay": "The recorded transcript and cleanup are kept in frontend/e2e/stage-a-live.json and replayed (no AI service) in tests and in the preview at http://127.0.0.1:4180/?mock-dictation=stageA2-replay"
+}

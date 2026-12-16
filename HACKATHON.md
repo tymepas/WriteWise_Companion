@@ -175,6 +175,8 @@ Conversation Studio is meant to be integrated into the original WriteWise produc
 
 Planned for after the event, and not part of this submission: speaking instead of typing in both studios.
 
+*Post-event note:* a record-and-transcribe version was later built on the `feature/post-hackathon-improvements` branch (Phase 2). It is not part of the Build Day work; see [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
+
 - Microphone input with natural speech transcription.
 - Handling of pauses and punctuation, and removal of filler words.
 - Refining the transcript into clean text while preserving what the speaker meant.

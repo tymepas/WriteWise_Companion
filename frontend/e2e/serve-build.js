@@ -2,6 +2,7 @@
 //
 //   node e2e/serve-build.js                    browser tests: /api answers 503 unless a test intercepts it
 //   node e2e/serve-build.js --mock --port=4180 local preview: /api answers with labelled synthetic responses
+//                                              (Smart Dictation included; see DICTATION_SCENARIOS)
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
@@ -31,13 +32,91 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Smart Dictation scenarios for the preview, chosen with ?mock-dictation=<name> on the page URL
+// (read from the Referer header, so the app itself contains no preview switches):
+//   correction (default), ambiguous, hindi, hinglish, long, refinement, empty, failure, timeout, slow,
+//   risky (cleanup changes numbers and a negation), cleanup-fail,
+//   stageA2-replay (alias stageA2): a replay of the recorded Stage A live results, the transcript
+//   from gpt-transcribe ("No, wait" lost) and the cleanup from claude-fable-5-2, unchanged
+const DICTATION_SCENARIOS = new Set([
+  "correction", "ambiguous", "hindi", "hinglish", "long", "refinement", "empty", "failure", "timeout", "slow",
+  "risky", "cleanup-fail", "stageA2", "stageA2-replay",
+]);
+const REPLAY_LABEL = "[Replay of a recorded live result, Stage A, 16 Dec 2026. No AI service is called.]";
+const isReplay = (scenario) => scenario === "stageA2" || scenario === "stageA2-replay";
+const MAX_AUDIO_BYTES = 3000000;
+
+function dictationScenario(req) {
+  try {
+    const wanted = new URL(req.headers.referer || "http://x/").searchParams.get("mock-dictation");
+    return DICTATION_SCENARIOS.has(wanted) ? wanted : "correction";
+  } catch {
+    return "correction";
+  }
+}
+
+// The uploaded audio is counted and discarded; nothing is stored or transcribed.
+function mockTranscribe(req, res) {
+  const mocks = require("./mocks");
+  const scenario = dictationScenario(req);
+  let bytes = 0;
+  let tooLarge = false;
+  req.on("data", (chunk) => {
+    bytes += chunk.length;
+    if (bytes > MAX_AUDIO_BYTES) tooLarge = true;
+  });
+  req.on("end", () => {
+    if (tooLarge) return json(res, 413, { detail: "The recording is too large to transcribe (the limit is 3 MB). Record a shorter clip." });
+    if (!bytes) return json(res, 400, { detail: "The recording is empty. Record again and speak after the timer starts." });
+    const delay = { timeout: 3000, slow: 6000 }[scenario] || 1200;
+    setTimeout(() => {
+      if (scenario === "empty") return json(res, 422, { detail: "No speech was recognised in the recording. Check your microphone and try again." });
+      if (scenario === "failure") return json(res, 502, { detail: "The transcription service had a problem. Please try again." });
+      if (scenario === "timeout") return json(res, 504, { detail: "Transcription took too long. Please try again." });
+      if (isReplay(scenario)) {
+        // The words were produced by live speech recognition, so the recorded flag (mock: false) is
+        // kept; the label line in the text marks this as a replay.
+        const recorded = mocks.stageALive.transcription.response;
+        return json(res, 200, { ...recorded, transcript: `${REPLAY_LABEL}\n${recorded.transcript}` });
+      }
+      const key = mocks.TRANSCRIPTS[scenario] ? scenario : "correction";
+      const transcript = `[Preview mock] ${mocks.TRANSCRIPTS[key]}`;
+      return json(res, 200, { transcript, language: "auto", detected_languages: [], mock: true });
+    }, delay);
+  });
+}
+
+function mockCleanup(req, res, body) {
+  const mocks = require("./mocks");
+  const scenario = dictationScenario(req);
+  setTimeout(() => {
+    if (scenario === "cleanup-fail") {
+      return json(res, 502, { detail: "Transcript cleanup returned an unexpected response. Your original transcript is unchanged." });
+    }
+    if (isReplay(scenario)) {
+      // The recorded claude-fable-5-2 response, unchanged apart from the same replay label line.
+      const recorded = mocks.stageALive.cleanup.response;
+      return json(res, 200, { ...recorded, cleaned_transcript: `${REPLAY_LABEL}\n${recorded.cleaned_transcript}` });
+    }
+    const base = { ambiguous: mocks.cleanupAmbiguous, risky: mocks.cleanupRisky }[scenario] || mocks.cleanupResult;
+    const prefix = typeof body.transcript === "string" && body.transcript.startsWith("[Preview mock]") ? "[Preview mock] " : "";
+    return json(res, 200, { ...base, cleaned_transcript: prefix + base.cleaned_transcript, mock: true });
+  }, 1200);
+}
+
 // Preview only: synthetic responses. Conversation replies carry mock: true, so the interface
 // shows its "Demo data" badge; Writing Studio output is prefixed with a visible label.
 function mockApi(req, res, urlPath) {
   const mocks = require("./mocks");
+  if (urlPath === "/api/dictation/transcribe") return mockTranscribe(req, res);
   let raw = "";
   req.on("data", (chunk) => { raw += chunk; });
   req.on("end", () => {
+    if (urlPath === "/api/dictation/cleanup") {
+      let parsed = {};
+      try { parsed = JSON.parse(raw || "{}"); } catch { /* answered below */ }
+      return mockCleanup(req, res, parsed);
+    }
     let body = {};
     try { body = JSON.parse(raw || "{}"); } catch { /* answered below */ }
     setTimeout(() => {
@@ -57,6 +136,9 @@ http
   .createServer((req, res) => {
     const urlPath = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
     if (urlPath.startsWith("/api/")) {
+      if (MOCK && req.method === "GET" && urlPath === "/api/dictation/status") {
+        return json(res, 200, { ...require("./mocks").dictationStatus, mock: true });
+      }
       if (MOCK && req.method === "POST") return mockApi(req, res, urlPath);
       return json(res, 503, { detail: "No backend in browser tests: the request was not intercepted." });
     }

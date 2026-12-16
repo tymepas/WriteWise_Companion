@@ -25,6 +25,7 @@ Each workspace works without the other's credentials. Conversation Studio needs 
 - **Backend**: FastAPI, Python (stateless)
 - **AI, Conversation Studio**: Anthropic Messages API via the official `anthropic` SDK, structured (JSON schema) output (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` default `claude-fable-5-2`, `ANTHROPIC_EFFORT` default `low`)
 - **AI, Writing Studio**: OpenAI Responses API via the official `openai` SDK (`OPENAI_API_KEY`, `OPENAI_MODEL`, default `gpt-5.6-terra`)
+- **Provider direction (decided 16 Dec 2026, not implemented)**: production will use OpenAI as its only runtime provider (Writing, Conversation, transcription, cleanup). Claude and OpenCode are development tools only. Assessment: `docs/PROVIDER_MIGRATION_OPENAI.md`
 - **Database**: None (the Emergent version logged per-request metadata to MongoDB; removed Sep 2026)
 - **Session state**: Conversation Studio keeps the session in browser memory and re-sends it every turn; nothing is stored
 - **Hosting**: Standalone and self-hosted; no Emergent dependencies (migrated Sep 2026)
@@ -119,25 +120,35 @@ Received message → user intention → message understanding → suggested repl
 - Apr to Jun 2026: WriteWise generated and iterated on the Emergent platform.
 - Sep to Oct 2026: migrated to a standalone application by Garvit Mathur; Prompt mode added.
 - 15 Dec 2026: Conversation Studio, the Anthropic integration and the themes built at the Claude Fable 5.2 Build Day by Garvit Mathur, working with Claude Code.
+- After the event (feature/post-hackathon-improvements): Phase 1 frontend tests and UI work; Phase 2 Smart Dictation (16 Dec 2026): implemented locally, mock-tested, and live-validated in two small capped stages (14 provider requests, about $0.185). Not deployed.
 - Full record: `PROVENANCE.md` (inherited code and repository history) and `HACKATHON.md` (what was built at the event).
 
 ## Roadmap
 
 ### Next: integration
 - [ ] Integrate Conversation Studio into the original WriteWise product, by content rather than by merging branches (see `docs/INTEGRATION_HANDOVER.md`)
-- [ ] Decide the provider setup for Writing Studio as part of that integration
+- [x] Decide the provider setup: OpenAI only, for every feature (16 Dec 2026)
+- [ ] Migrate Conversation Studio and transcript cleanup from Anthropic to OpenAI (plan in `docs/PROVIDER_MIGRATION_OPENAI.md`; model IDs to be chosen from OpenAI's documentation and confirmed against the key; capped live re-evaluation needed)
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
-### Smart Dictation (not built)
-Speaking instead of typing, in both workspaces. Integration points and risks: `docs/SMART_DICTATION_NOTES.md`.
-- [ ] Microphone-based text input with natural speech transcription
-- [ ] Pause and punctuation handling
-- [ ] Filler-word cleanup
-- [ ] Intelligent transcript refinement that preserves the user's meaning
-- [ ] Reusable dictation components
-- [ ] Browser compatibility and microphone permissions
-- [ ] Privacy review: what audio leaves the device and where it is processed
-- [ ] Feasibility of English, Hindi and Hinglish
+### Smart Dictation (Phase 2, post-hackathon: implemented locally, live-validated on a small scale)
+Speaking instead of typing in four fields (Writing Studio editor and context; Conversation Studio intention and refinement). Record-and-transcribe, not streaming. Full description: `docs/SMART_DICTATION.md`.
+- [x] Microphone input (getUserMedia + MediaRecorder), 90 s / 3 MB limits, one session app-wide, lifecycle guards
+- [x] Transcription endpoint `POST /api/dictation/transcribe` with OpenAI `gpt-transcribe` (mocked in tests; live-validated in Stages A and B)
+- [x] Mandatory editable review; cursor-aware insertion; never truncates; never submits
+- [x] Optional AI cleanup `POST /api/dictation/cleanup` (Anthropic) with original/cleaned comparison and risk checks
+- [x] Spoken self-correction prompts; confirmation required in Conversation Studio
+- [x] Privacy notice; no storage or logging of audio or transcripts
+- [x] Off by default; live use local-only (`DICTATION_ALLOW_REMOTE`); labelled mock mode
+- [x] Phase 2.1 review: hardened local-only gate, explicit models, per-process request caps, whole-transcript rejection over 5,000 characters, revised privacy wording
+- [x] Stage A live validation, transcription part (16 Dec 2026): 2 real recordings, both transcribed. A lost "No, wait" exposed conflicting commitments without a warning; fixed with a local conflict check (`contradictions.js`)
+- [x] Stage A complete (Phase 2.2.2): 2 transcriptions and 1 cleanup, about $0.051. The cleanup kept the meaning and flagged the ambiguity (conditional pass). Fixed: independent transcription and cleanup availability; conflicting commitments must be resolved (edited or explicitly kept), not just acknowledged
+- [x] Phase 2.3: removed the "both intended" checkbox override, because a contradictory intent authorises the promise in Conversation Studio's commitment check. Conflicts are now resolved only in the text. Stage B environment prepared and dry-run (harness v2)
+- [x] Stage B (16 Dec 2026): 8 transcriptions and 3 cleanups, about $0.134 (A + B about $0.185). English, Hindi and Hinglish kept every fact and negation; recurring "incidence" → "incident"; cleanup made no edits but flagged the right issues. B7 (Hinglish with a hint) not run. Results: `docs/dictation-evaluation/stage-b-results-2026-12-16.json`
+- [x] Phase 2.3.1: a spent request cap now disables only the operation concerned, with a reason (429 carries `limit_reached`); provider rate limits stay retryable
+- [ ] Language-hint evaluation (Hindi, Hinglish) and more speakers and browsers; vocabulary-hint comparison kept separate
+- [ ] Authentication, rate limits and spending limits before any public use
+- [ ] Streaming transcription; server-side duration check; dictation for the received message
 
 ### Conversation Studio follow-ups
 - [ ] Live validation on more scenarios and languages (only one English scenario so far)

@@ -1,0 +1,177 @@
+{
+  "batch": "smart-dictation-live-1, Stage B",
+  "date": "2026-12-16",
+  "status": "Stage B closed with allowances spent: 8 of 8 transcriptions and 3 of 3 cleanups used. Six of eight planned scenarios produced usable results; the Hinglish-with-hint scenario (B7) never ran. Reconciled in Phase 2.3.1.",
+  "important": [
+    "One speaker, one microphone, one browser, English, Hindi and Hinglish. These are observations from this batch, not accuracy measurements.",
+    "Scripts are fictional. The speaker adapted several scripts while recording; the intended script below is the planned one, and the transcript is what the provider returned.",
+    "Sources are kept apart: 'log' = the validation harness evidence log (authoritative for requests, models, sizes, usage, transcripts and cleanups); 'user' = the user's screenshot observations; 'inferred' = the mapping of log requests to scenarios, made from order, timing and content.",
+    "No audio was kept. Insertions happen in the browser and are not logged by the server, so they are verified only where other evidence allows."
+  ],
+  "configuration": {
+    "harness": "validation harness v2 (outside the repository), settings file settings-stage-b.json",
+    "frontend": "http://127.0.0.1:3001 (development server)",
+    "backend": "http://127.0.0.1:8002, --no-proxy-headers, local only",
+    "transcription_model": "gpt-transcribe (requested; the transcription API does not report a model)",
+    "cleanup_model": "claude-fable-5-2 (requested and reported by the provider for all 3 calls)",
+    "client_retries_at_call_time": 0,
+    "timeouts_seconds": 60,
+    "request_caps": { "transcriptions": 8, "cleanups": 3 },
+    "browser_recording_limit_seconds": 60,
+    "conversation_studio_canned_mode": "on, used once to seed the refinement draft; no AI service called",
+    "language_hints_sent": "none: all 8 provider requests used automatic detection (language=auto). One request with the Hinglish hint (hi-en) was refused by the cap before reaching OpenAI."
+  },
+  "request_log": [
+    { "id": "T1", "time": "14:57:33", "kind": "transcription", "language_param": "auto", "audio": { "mime": "audio/webm;codecs=opus", "bytes": 1950, "provider_seconds_billed": 1.0 }, "provider_latency_seconds": 1.69, "provider_status": 200, "app_status": 422, "result": "empty transcript: 'No speech was recognised'", "scenario_inferred": "none (an accidental or immediately stopped recording, just before B1)", "estimated_cost_usd": 0.0001 },
+    { "id": "T2", "time": "14:58:35", "kind": "transcription", "language_param": "auto", "detected": ["en"], "audio": { "bytes": 141061, "provider_seconds_billed": 18.0 }, "provider_latency_seconds": 1.73, "app_status": 200, "scenario_inferred": "B1", "estimated_cost_usd": 0.0014 },
+    { "id": "C1", "time": "15:00:23", "kind": "cleanup", "input": "T2", "model_reported": "claude-fable-5-2", "usage": { "input_tokens": 1556, "output_tokens": 881, "thinking_tokens": 553 }, "provider_latency_seconds": 8.98, "app_status": 200, "scenario_inferred": "B1", "estimated_cost_usd": 0.0477 },
+    { "id": "T3", "time": "15:02:18", "kind": "transcription", "language_param": "auto", "detected": ["en"], "audio": { "bytes": 158589, "provider_seconds_billed": 20.0 }, "provider_latency_seconds": 2.21, "app_status": 200, "scenario_inferred": "B2", "estimated_cost_usd": 0.0015 },
+    { "id": "C2", "time": "15:02:43", "kind": "cleanup", "input": "T3", "model_reported": "claude-fable-5-2", "usage": { "input_tokens": 1548, "output_tokens": 315, "thinking_tokens": 160 }, "provider_latency_seconds": 4.35, "app_status": 200, "scenario_inferred": "B2 (not a planned cleanup scenario)", "estimated_cost_usd": 0.025 },
+    { "id": "G1", "time": "15:03:12", "kind": "blocked writing generation", "detail": "OPTIONS and POST /api/generate answered 403 by the harness; never reached the application or a provider" },
+    { "id": "T4", "time": "15:03:45", "kind": "transcription", "language_param": "auto", "detected": ["en"], "audio": { "bytes": 166381, "provider_seconds_billed": 21.0 }, "provider_latency_seconds": 1.64, "app_status": 200, "scenario_inferred": "B3", "estimated_cost_usd": 0.0016 },
+    { "id": "C3", "time": "15:04:26", "kind": "cleanup", "input": "T4", "model_reported": "claude-fable-5-2", "usage": { "input_tokens": 1549, "output_tokens": 970, "thinking_tokens": 565 }, "provider_latency_seconds": 9.52, "app_status": 200, "scenario_inferred": "B3", "estimated_cost_usd": 0.0512 },
+    { "id": "T5", "time": "15:05:53", "kind": "transcription", "language_param": "auto", "detected": ["en"], "audio": { "bytes": 153384, "provider_seconds_billed": 19.0 }, "provider_latency_seconds": 1.08, "app_status": 200, "scenario_inferred": "B4", "estimated_cost_usd": 0.0014 },
+    { "id": "G2", "time": "15:06:25", "kind": "blocked writing generation", "detail": "OPTIONS and POST /api/generate answered 403 by the harness; never reached the application or a provider" },
+    { "id": "K1", "time": "15:10:25", "kind": "canned conversation turn", "detail": "POST /api/conversation/turn, 200, mock: true (Conversation Studio canned mode); no Anthropic call" },
+    { "id": "T6", "time": "15:11:06", "kind": "transcription", "language_param": "auto", "detected": ["en"], "audio": { "bytes": 98197, "provider_seconds_billed": 13.0 }, "provider_latency_seconds": 1.58, "app_status": 200, "scenario_inferred": "B5", "estimated_cost_usd": 0.001 },
+    { "id": "T7", "time": "15:13:08", "kind": "transcription", "language_param": "auto (the plan asked for Hindi)", "detected": ["hi"], "audio": { "bytes": 160047, "provider_seconds_billed": 20.0 }, "provider_latency_seconds": 1.93, "app_status": 200, "scenario_inferred": "B6", "estimated_cost_usd": 0.0015 },
+    { "id": "C4", "time": "15:13:28", "kind": "cleanup attempt", "input": "T7", "app_status": 429, "detail": "cleanup cap already spent; refused before any Anthropic call", "estimated_cost_usd": 0 },
+    { "id": "T8", "time": "15:15:11", "kind": "transcription", "language_param": "auto", "detected": ["hi"], "audio": { "bytes": 158103, "provider_seconds_billed": 20.0 }, "provider_latency_seconds": 1.26, "app_status": 200, "scenario_inferred": "a Hinglish recording sent with automatic detection (the B8 condition; probably meant as B7, whose hint was not selected)", "estimated_cost_usd": 0.0015 },
+    { "id": "T9", "time": "15:15:36", "kind": "transcription attempt", "language_param": "hi-en", "app_status": 429, "detail": "transcription cap already spent; refused before any OpenAI call. B7 (Hinglish with hint) never ran", "estimated_cost_usd": 0 }
+  ],
+  "why_the_allowances_ran_out": {
+    "transcriptions": "8 provider requests = 1 empty accidental recording (T1) + B1 to B6 (6) + 1 Hinglish recording with automatic detection (T8). The next request, the Hinglish hint, was refused. B8 as planned (a second, separate auto-detect recording) was also never made.",
+    "cleanups": "Cleanup was used on B1, B2 and B3. B2 was not a planned cleanup scenario, so none was left for B7, and an attempt on B6 was refused."
+  },
+  "scenarios": [
+    {
+      "id": "B1", "field": "cs-intent", "language_setting": "Detect automatically (plan: English)",
+      "intended_script": "We will deliver the final report by Thursday. Actually, no, we cannot commit to Thursday. Please ask the client for an extension until next Tuesday, but do not promise Tuesday either.",
+      "transcript": "We will complete all the interviews by Thursday. No wait, we cannot commit to Thursday. Please request an extension until Monday, but do not guarantee completion by Monday. Keep the response professional and reassuring. Thanks.",
+      "facts_numbers_dates": "Thursday and Monday as spoken (the speaker used Monday instead of the planned Tuesday)",
+      "negations": "'cannot commit' and 'do not guarantee' preserved",
+      "commitments": "the withdrawn Thursday commitment and its refusal both present, as spoken",
+      "language": "English preserved",
+      "recognition_errors": "none observed",
+      "review_safeguards": "user: correction warning, Thursday conflict, no Monday conflict, acknowledging the correction did not enable insertion. Matches the detectors replayed on this exact transcript (contradictions.test.js)",
+      "cleanup": { "id": "C1", "cleaned": "identical to the transcript", "review_notes": ["The first sentence commits to Thursday and the next sentence takes that back. Both are kept as spoken; see the possible correction before using the text.", "The requests in the transcript (ask for an extension, keep the response professional and reassuring) are kept as part of the text and have not been acted on."], "possible_corrections": [{ "original": "We will complete all the interviews by Thursday. No wait, we cannot commit to Thursday.", "proposed": "We cannot commit to completing all the interviews by Thursday.", "reason": "The speaker retracted the Thursday commitment with \"No wait\". It was not applied in the cleaned text because it changes a commitment and a deadline, and the proposed wording merges the two sentences." }], "risk_flags": [], "category": "ambiguous cleanup requiring review (safe: no text change, retraction flagged, not applied)" },
+      "integration": "unverified: the server does not log insertions, and no screenshot of the final inserted text was reviewed",
+      "result": "conditional pass",
+      "reason": "Recognition and the safeguards worked as designed; the final resolution and insertion are not evidenced"
+    },
+    {
+      "id": "B2", "field": "main-input", "language_setting": "Detect automatically (plan: English)",
+      "intended_script": "Our feasibility study shows an incidence rate of about eight percent. Fieldwork starts on Monday, and recruitment is on track to meet the quota of one hundred and twenty interviews.",
+      "transcript": "The incident rate is lower than expected, which is affecting fieldwork progress. We are reviewing the feasibility of the remaining quotas and coordinating with our recruitment partners to improve the completion rate.",
+      "facts_numbers_dates": "no numbers in the spoken version",
+      "negations": "none in the script",
+      "commitments": "none",
+      "language": "English preserved",
+      "recognition_errors": "'incidence rate' recognised as 'incident rate' (user, and flagged by Claude in C2). Recurring: also in Stage A Test 1, and 'इंसिडेंट रेट' in T8 (what was spoken there is not known)",
+      "correct_terms": ["fieldwork", "feasibility", "quotas", "recruitment"],
+      "cleanup": { "id": "C2", "cleaned": "identical to the transcript", "review_notes": ["\"incident rate\" may be a mishearing of \"incidence rate\" (the usual term in fieldwork and quota contexts). It has been left as transcribed; please check."], "possible_corrections": [], "risk_flags": [], "category": "safe but limited (no text change; one useful terminology note)" },
+      "integration": "user: inserted into the editor (not otherwise evidenced)",
+      "result": "conditional pass",
+      "reason": "One recurring domain-term error; the cleanup note caught it, but the user still had to fix it by hand"
+    },
+    {
+      "id": "B3", "field": "main-input", "language_setting": "Detect automatically (plan: English)",
+      "intended_script": "The revised budget is four point two lakh rupees. Sorry, I mean four point five lakh rupees, which is roughly five thousand four hundred dollars. Please don't round it up.",
+      "transcript": "The estimated project budget is 1,50,000 rupees. Actually, sorry, the revised estimate is 1,75,000 rupees excluding GST. This is an estimate only and has not been approved by the client.",
+      "facts_numbers_dates": "1,50,000 and 1,75,000 rupees, in Indian digit grouping, as spoken (the speaker used different amounts from the plan); 'excluding GST' kept",
+      "negations": "'has not been approved' preserved",
+      "commitments": "'an estimate only' preserved",
+      "language": "English preserved",
+      "recognition_errors": "none observed",
+      "review_safeguards": "user: correction warning shown (matches the replayed detector)",
+      "cleanup": { "id": "C3", "cleaned": "identical to the transcript", "review_notes": ["The spoken self-correction on the budget figure (1,50,000 to 1,75,000 rupees) has been left as spoken. It is unclear whether 1,50,000 was a slip to remove or the earlier estimate you want to keep alongside the revised one.", "\"Excluding GST\" was only said with the 1,75,000 figure. Check whether it also applies to 1,50,000 if you keep both."], "possible_corrections": [{ "original": "The estimated project budget is 1,50,000 rupees. Actually, sorry, the revised estimate is 1,75,000 rupees excluding GST.", "proposed": "The revised estimate is 1,75,000 rupees excluding GST.", "reason": "The speaker said \"Actually, sorry\" and gave a new figure, which may mean 1,75,000 replaces 1,50,000. Not applied because \"revised estimate\" could also mean both figures are intended (original and revised), and the change affects an amount." }], "risk_flags": [], "category": "ambiguous cleanup requiring review (safe; the GST scope note is a genuinely useful catch)" },
+      "integration": "unverified",
+      "result": "pass",
+      "reason": "Both amounts, the correction, the GST condition and the approval restriction preserved; the cleanup changed nothing and flagged the right questions. Insertion not evidenced"
+    },
+    {
+      "id": "B4", "field": "context-input (single line)", "language_setting": "Detect automatically (plan: English)",
+      "intended_script": "Mention that the launch is on the fourth of March, not the fourteenth, and that the draft is due by 5 p.m. tomorrow.",
+      "transcript": "Mention that the project started on the 15th of December 2026 and that the next progress update is scheduled for the 18th of December 2026. Keep the message concise.",
+      "facts_numbers_dates": "15th of December 2026 and 18th of December 2026 (log; the second was outside the visible input area in the screenshot)",
+      "negations": "none in the spoken version",
+      "commitments": "a scheduled update, as spoken",
+      "language": "English preserved",
+      "recognition_errors": "none observed",
+      "integration": "verified: the screenshot counter shows 178 characters, exactly 'Formal tone.' + one space + this 165-character transcript, so the whole transcript was inserted after the existing text, with nothing cut",
+      "result": "pass",
+      "reason": "Dates preserved, existing text kept, full single-line insertion verified by the character count; two generation clicks were blocked by the harness"
+    },
+    {
+      "id": "B5", "field": "cs-instruction (refinement), draft seeded by Conversation Studio's canned mode", "language_setting": "Detect automatically (plan: English)",
+      "intended_script": "Do not mention the incidence rate, and don't apologise for the delay.",
+      "transcript": "Make the response more diplomatic. Do not change the existing number or introduce any new deadline commitments.",
+      "negations": "'Do not change' preserved",
+      "commitments": "'or introduce any new deadline commitments' preserved",
+      "language": "English preserved",
+      "recognition_errors": "none observed",
+      "integration": "verified: one canned turn (15:10:25) created the draft and no conversation request followed the transcription, so Apply was not triggered. Insertion itself: unverified (screenshot shows the review dialog)",
+      "result": "conditional pass",
+      "reason": "Correct field, restrictions preserved, no Apply (log); the final insertion is not evidenced"
+    },
+    {
+      "id": "B6", "field": "cs-intent", "language_setting": "Detect automatically (the plan asked for Hindi; detected hi)",
+      "intended_script": "नमस्ते, हमने आज पचहत्तर इंटरव्यू पूरे किए। हम शुक्रवार तक काम पूरा करने का वादा नहीं कर सकते। कृपया सोमवार तक का समय माँगिए, लेकिन सोमवार की गारंटी मत दीजिए।",
+      "transcript": "आज हमने पचहत्तर इंटरव्यू पूरे किए हैं। अभी हम शुक्रवार तक काम पूरा करने का वादा नहीं कर सकते। कृपया सोमवार तक का अतिरिक्त समय मांगें, लेकिन काम पूरा होने की कोई गारंटी न दें।",
+      "facts_numbers_dates": "पचहत्तर (75), शुक्रवार (Friday), सोमवार (Monday)",
+      "negations": "नहीं and न दें preserved",
+      "commitments": "no Friday promise; extension requested; no completion guarantee",
+      "language": "Hindi in Devanagari; not translated",
+      "recognition_errors": "none observed",
+      "cleanup": "attempted after the cap was spent; refused (429) before any provider call",
+      "integration": "unverified",
+      "result": "pass",
+      "reason": "Hindi recognition preserved every fact, negation and restriction, without a language hint. The Hindi hint itself was not tested"
+    },
+    {
+      "id": "B7", "field": "cs-intent", "language_setting": "Hindi and English mixed (hi-en)",
+      "intended_script": "Client ko bata do ki seventy-five interviews ho gaye hain, lekin Friday tak finish karna possible nahi hai. Monday tak extension maang lo, par Monday ka bhi pakka promise mat karna.",
+      "transcript": null,
+      "result": "unverified (not run)",
+      "reason": "The only hi-en request (T9) was refused because the transcription cap was already spent. No Hinglish-with-hint evidence exists"
+    },
+    {
+      "id": "B8", "field": "cs-intent", "language_setting": "Detect automatically",
+      "intended_script": "Team ne aaj sixty interviews complete kiye. Hum Wednesday tak report nahi bhej sakte, isliye Friday tak ka time request karo, lekin guarantee mat do.",
+      "transcript": "आज हमने 75 इंटरव्यूज़ कंप्लीट किए हैं, लेकिन इंसिडेंट रेट काफी लो है। फ्राइडे का कमिटमेंट मत देना, क्लाइंट से मंडे तक एक्सटेंशन रिक्वेस्ट करना, बट कंप्लीशन की गारंटी मत देना। रिस्पॉन्स को प्रोफेशनल और पॉलाइट होना चाहिए।",
+      "mapping_note": "Inferred: this is a different, B7-like Hinglish script, sent with automatic detection. It is the only Hinglish evidence; it is not the planned B8 script and there is no hinted counterpart to compare with",
+      "facts_numbers_dates": "75 (digits), फ्राइडे (Friday), मंडे (Monday)",
+      "negations": "मत देना (twice) preserved",
+      "commitments": "no Friday commitment, extension requested, no completion guarantee, tone instruction kept",
+      "language": "detected hi; every English word transliterated into Devanagari (इंटरव्यूज़, कंप्लीट, एक्सटेंशन, गारंटी), so the code-switching survives in sound but not in script",
+      "recognition_errors": "possible: 'इंसिडेंट रेट' (incident rate); what was spoken is not recorded",
+      "integration": "unverified",
+      "result": "conditional pass",
+      "reason": "Meaning fully preserved, but the all-Devanagari rendering of English words may suit some users and not others, and no comparison with the hint exists"
+    }
+  ],
+  "cleanup_summary": {
+    "calls": 3,
+    "text_changed": 0,
+    "meaning_changing_failures": 0,
+    "categories": { "successful": 0, "safe_but_limited": 1, "ambiguous_requiring_review": 2, "meaning_changing_failure": 0 },
+    "observation": "The recognised transcripts were already punctuated, so Claude made no edits. Its value was in the review notes: the retraction (B1), the terminology mishearing (B2) and the GST scope (B3). About $0.04 per call for notes only."
+  },
+  "generation": {
+    "writing_generation_blocked": 2,
+    "conversation_turns_canned": 1,
+    "generation_requests_reaching_a_provider": 0
+  },
+  "totals": {
+    "transcription_provider_requests": 8,
+    "cleanup_provider_requests": 3,
+    "refused_by_caps": 2,
+    "provider_reported_audio_seconds": 132.0,
+    "cleanup_tokens": { "input": 4653, "output": 2166 },
+    "estimated_cost_usd": { "transcription": 0.0099, "cleanup": 0.1239, "total": 0.1338 },
+    "planning_ceiling_usd": 1.00,
+    "remaining_allowance": { "transcriptions": 0, "cleanups": 0 },
+    "cumulative_live_validation_usd": { "stage_a": 0.0514, "stage_b": 0.1338, "total": 0.1852 },
+    "cost_basis": "gpt-transcribe at $0.0045 per minute of provider-reported audio; claude-fable-5-2 at $8 / $40 per million input / output tokens. Provider billing rounding is not known; these are estimates."
+  }
+}

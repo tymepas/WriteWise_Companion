@@ -13,6 +13,8 @@ Integrate by **content**, not by history:
 
 The file tree at this repository's starting point is byte-identical to the original baseline `0a1f35e`, so the feature patch applies cleanly to that commit. If the original has moved on since, expect conflicts only in the files under "Edits to existing files".
 
+> **Provider direction (decided 16 Dec 2026, not implemented):** the production app will use OpenAI as its only runtime provider. Conversation Studio and transcript cleanup still call Anthropic today, and this guide describes the code as it is. Read [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md) before integrating. It may be simpler to integrate after the migration, so that the Anthropic module never reaches the original app.
+
 ## New files (copy as they are)
 
 | File | Purpose | Depends on |
@@ -137,9 +139,36 @@ See "Known limitations" and "Deferred" in [HACKATHON.md](../HACKATHON.md). The o
 - no rate limiting inside the application;
 - the session is lost on reload, by design.
 
+## Smart Dictation (post-hackathon, Phase 2)
+
+Built after the event and separate from the Conversation Studio handover above; it can be integrated later, or not at all. Full description: [SMART_DICTATION.md](SMART_DICTATION.md).
+
+**New files (copy as they are):** `backend/dictation.py`, `backend/transcription_provider.py`, `backend/transcript_cleanup.py`, `backend/tests/test_dictation.py`; `frontend/src/lib/dictation/` (five modules and their tests), `frontend/src/components/dictation/` (four components, CSS, test), `frontend/src/testing/fakeMedia.js`, `frontend/e2e/dictation.spec.js`.
+
+**Edits to existing files:**
+
+| File | Change |
+|---|---|
+| `backend/server.py` | Import `dictation` and `transcription_provider`; `api_router.include_router(dictation.router)`; a `"transcript"` validation label; close the transcription client on shutdown |
+| `backend/anthropic_provider.py` | `generate_json` gains optional `model`, `effort`, `max_tokens`, `max_retries` (defaults keep Conversation Studio's calls identical) |
+| `backend/tests/conftest.py` | Dictation flags forced off, `OPENAI_BASE_URL` pointed at a closed port |
+| `frontend/src/App.js` | `DictationProvider` around the app; a `DictationControl` in the editor and context label rows |
+| `frontend/src/components/ConversationStudio.jsx` | Controls for the intention and refinement fields; reset cancels dictation |
+| `frontend/e2e/fixtures.js`, `mocks.js`, `serve-build.js` | Default "not available" status route; synthetic dictation data; preview endpoints |
+
+**Endpoints:** `GET /api/dictation/status`, `POST /api/dictation/transcribe` (raw audio body), `POST /api/dictation/cleanup`. Existing endpoints are unchanged. A spent per-process cap returns 429 with `"limit_reached": "transcription"` or `"cleanup"`. The frontend relies on that field to tell a spent cap from a provider rate limit, so keep it if the error handling is adapted.
+
+**Live validation:** Stages A and B (16 Dec 2026) used 10 transcriptions and 4 cleanups, about $0.185, with one speaker. See [dictation-evaluation/](dictation-evaluation/README.md). Hinglish with a language hint has not been tested live.
+
+**Dependencies:** none added. The installed `openai` 3.69.1 already supports `model="gpt-transcribe"` and the `languages` list.
+
+**Configuration:** live use needs `OPENAI_TRANSCRIPTION_MODEL` and (for cleanup) `DICTATION_CLEANUP_MODEL` set explicitly; there are no defaults or fallbacks. Optional per-process caps: `DICTATION_MAX_TRANSCRIPTIONS`, `DICTATION_MAX_CLEANUPS`.
+
+**Security before enabling it anywhere but localhost:** dictation is off by default, and live (paid) requests are refused unless they are local in every respect (loopback peer, no forwarding headers, local `Host`, local `Origin` if present) or `DICTATION_ALLOW_REMOTE=1`; on Vercel no request counts as local. This gate is not authentication. Before setting that flag: authentication, per-user and global rate limits, OpenAI and Anthropic spending limits and alerts, and monitoring. The server bounds upload size (3 MB) but not duration.
+
 ## Appendix: Writing Studio reference
 
-Writing Studio is the original WriteWise application, kept as an optional second workspace. Everything in this appendix existed before the hackathon and is unchanged; it was moved here from the README so that the README could focus on Conversation Studio. It still uses OpenAI. Moving it to another provider is left for the integration work.
+Writing Studio is the original WriteWise application, kept as an optional second workspace. Everything in this appendix existed before the hackathon and is unchanged; it was moved here from the README so that the README could focus on Conversation Studio. It uses OpenAI, which is also the approved production provider for every feature (see [PROVIDER_MIGRATION_OPENAI.md](PROVIDER_MIGRATION_OPENAI.md)), so it does not need to move.
 
 ### Configuration
 

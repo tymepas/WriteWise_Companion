@@ -349,12 +349,30 @@ Writing Studio uses a different AI provider (OpenAI) and needs its own key. With
 
 ---
 
+## Smart Dictation (post-hackathon)
+
+Built after the event (Phase 2), not part of the Build Day submission. Speak instead of typing in Writing Studio's main editor and additional context, and in Conversation Studio's intention and refinement fields.
+
+Click the microphone, record (up to 90 seconds), stop, and choose **Transcribe**. The recording goes to OpenAI's `gpt-transcribe` only then. You always review and can edit the transcript before it goes into the field; it is inserted at your cursor, never truncated, and never submitted. Optional **Clean up transcript** asks Claude for a tidier version and shows both, with changes to numbers, negations, commitments, uncertainty and dates highlighted for review. Possible spoken self-corrections ("seventy, actually seventy-five") are pointed out, and in Conversation Studio must be confirmed before use.
+
+It is off by default. To try it without any provider or cost:
+
+```bash
+# backend (PowerShell: $env:DICTATION_ENABLED="1"; ...)
+DICTATION_ENABLED=1 DICTATION_MOCK=1 DICTATION_CLEANUP_ENABLED=1 uvicorn --app-dir backend server:app --host 127.0.0.1 --port 8001
+# or the frontend-only preview: npm run build && npm run preview:mock  (http://127.0.0.1:4180)
+```
+
+Live dictation uses the existing `OPENAI_API_KEY` (and `ANTHROPIC_API_KEY` for cleanup), requires `OPENAI_TRANSCRIPTION_MODEL` (and `DICTATION_CLEANUP_MODEL`) to be set explicitly, and answers only local requests. Status: a locally validated development MVP, **not** production-ready. Automated tests use mocks and a fake microphone. A small live validation (Stages A and B, 16 Dec 2026: one speaker, one microphone and one browser, 10 transcriptions and 4 cleanups, about $0.185) is recorded in [docs/dictation-evaluation/](docs/dictation-evaluation/). Hindi and Hinglish evidence is limited, language hints were not tested live, and physical mobile testing is pending. Details, configuration and limits: [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
+
+---
+
 ## Status and roadmap
 
 - **Demonstration:** localhost. The steps are in [HACKATHON.md](HACKATHON.md#local-demonstration).
 - **Deployment:** deferred. The application is not deployed. `vercel.json` was removed at the end of the event (commit `71b22cd`) because the demonstration ran on localhost only; a deployment configuration will be reconciled with the original product's during integration. Notes for a later Vercel deployment are in the [integration handover](docs/INTEGRATION_HANDOVER.md#deploying-to-vercel-deferred).
 - **Next:** Conversation Studio will be integrated into the original WriteWise product after the event. [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) describes how.
-- **Future feature, not built:** Smart Dictation, speaking instead of typing with transcript clean-up that keeps your meaning. See the roadmap in [HACKATHON.md](HACKATHON.md).
+- **Smart Dictation (post-hackathon, Phase 2, local only):** a record-and-transcribe MVP in four fields, built after the event on this branch. It is off by default, has been tested with mocks and a fake browser microphone plus a small live validation with one speaker (Stages A and B), is not production-ready, and live use is limited to the local machine. See [Smart Dictation](#smart-dictation-post-hackathon) below.
 
 Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). The most important one: the reply is a draft, and the commitment checks are heuristics. **Always read the reply before you send it.**
 
@@ -366,6 +384,9 @@ Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). 
 | [PROVENANCE.md](PROVENANCE.md) | Where the inherited code came from and how the repository history was prepared |
 | [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) | Integration into the original product, security requirements, and the Writing Studio reference |
 | [docs/live-validation/](docs/live-validation/) | Raw records of the live test batches (synthetic data) |
+| [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md) | Smart Dictation (post-hackathon): architecture, API, configuration, privacy, limits |
+| [docs/dictation-evaluation/](docs/dictation-evaluation/) | Synthetic scenarios, the live validation plan, and Stage A and B results |
+| [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md) | Frontend unit, component and browser tests (post-hackathon) |
 
 ## License
 

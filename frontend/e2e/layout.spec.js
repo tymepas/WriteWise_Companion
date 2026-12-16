@@ -34,6 +34,9 @@ for (const [width, height] of VIEWPORTS) {
 test("header order: brand, then Writing and Conversation Studio, then status and theme", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
+  // The web fonts swap in after load and re-centre the studio switch by a pixel or two. Measuring
+  // one button before the swap and the next after it compared two different layouts.
+  await page.evaluate(() => document.fonts.ready);
   const writing = await box(page.getByTestId("studio-writing"));
   const conversation = await box(page.getByTestId("studio-conversation"));
   const logo = await box(page.locator(".ww-logo"));

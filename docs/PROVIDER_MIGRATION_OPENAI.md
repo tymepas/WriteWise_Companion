@@ -193,6 +193,12 @@ Transcript cleanup (8 recorded transcripts from Stages A and B, 2 synthetic):
 
 ### Unresolved product-quality findings (accepted technically in Phase 3.7, open for Phase 4)
 
+> **Phase 4A and 4B update (16 Dec 2026):** findings 1 and 2 were addressed in code and in the prompt, with mocked tests
+> only; see [PHASE_4_CONVERSATION_QUALITY.md](PHASE_4_CONVERSATION_QUALITY.md). Model, effort, provider schemas and request
+> shape are unchanged; the system prompt is longer and some refinements carry a `length_guide`. One correction: CS-06
+> did return an uncertainty (the 70 and 150 overlap), so "listed no uncertainties" below holds for CS-01, not for both
+> first turns. The findings and recorded results below are unchanged.
+
 **AI review notes versus deterministic warnings.** Two different things appear in the review UI:
 AI-generated notes (Conversation `warnings` with `source: "model"`, cleanup `review_notes` and
 `possible_corrections`) and deterministic application checks that do not depend on the model

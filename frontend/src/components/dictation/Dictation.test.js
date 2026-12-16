@@ -733,6 +733,41 @@ test("Conversation refinement: dictation fills the box but never applies the cha
   expect(screen.getByTestId("cs-reply-text")).toHaveTextContent("Draft reply.");
 });
 
+test("a reviewed dictated instruction is sent as the user's own words, not as a suggestion", async () => {
+  transcribeResult = () => Promise.resolve({ data: { transcript: "Confirm we will finish by Monday.", mock: false } });
+  await renderApp();
+  fireEvent.click(studioButton("Conversation Studio"));
+  fireEvent.change(screen.getByTestId("cs-received-input"), { target: { value: "Can you do Friday?" } });
+  fireEvent.change(screen.getByTestId("cs-intent-input"), { target: { value: "No, Monday." } });
+  fireEvent.click(screen.getByTestId("cs-generate-btn"));
+  await screen.findByTestId("cs-reply-text");
+  await recordAndTranscribe("cs-instruction");
+  fireEvent.click(screen.getByTestId("dictation-insert"));
+  await waitFor(() => expect(screen.getByTestId("cs-instruction-input")).toHaveValue("Confirm we will finish by Monday."));
+  fireEvent.click(screen.getByTestId("cs-refine-btn"));
+  await waitFor(() => expect(postsTo("/api/conversation/turn")).toHaveLength(2));
+  const { body } = postsTo("/api/conversation/turn")[1];
+  expect(body.instruction).toBe("Confirm we will finish by Monday.");
+  expect(body).not.toHaveProperty("suggested_text");
+});
+
+test("dictation added to a suggestion does not turn the suggestion into the user's own words", async () => {
+  transcribeResult = () => Promise.resolve({ data: { transcript: "and keep it polite.", mock: false } });
+  await renderApp();
+  fireEvent.click(studioButton("Conversation Studio"));
+  fireEvent.change(screen.getByTestId("cs-received-input"), { target: { value: "Can you do Friday?" } });
+  fireEvent.change(screen.getByTestId("cs-intent-input"), { target: { value: "No, Monday." } });
+  fireEvent.click(screen.getByTestId("cs-generate-btn"));
+  await screen.findByTestId("cs-reply-text");
+  fireEvent.click(screen.getByRole("button", { name: "Make it shorter" }));
+  await recordAndTranscribe("cs-instruction");
+  fireEvent.click(screen.getByTestId("dictation-insert"));
+  await waitFor(() => expect(screen.getByTestId("cs-instruction-input").value).toContain("keep it polite"));
+  fireEvent.click(screen.getByTestId("cs-refine-btn"));
+  await waitFor(() => expect(postsTo("/api/conversation/turn")).toHaveLength(2));
+  expect(postsTo("/api/conversation/turn")[1].body).toMatchObject({ suggested_text: "Make it shorter" });
+});
+
 test("insertion is blocked while the target's studio is not active", async () => {
   await renderApp();
   await recordAndTranscribe("main-input");

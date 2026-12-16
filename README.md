@@ -19,7 +19,7 @@ Conversation Studio was built with **Claude Code** at the **Claude Fable 5.2 Bui
 | **Message understanding** | Shows the sender's concerns, what they are asking for, their deadlines, and what is unclear |
 | **Contextual reply** | Drafts a reply from the received message and your own notes, ready to copy |
 | **Multi-turn refinement** | "Make it shorter", "Make it more diplomatic", "Do not mention the incidence rate": each instruction changes what you asked for and keeps the rest |
-| **Facts and constraints ledger** | A visible record of the facts you gave, your constraints, and what the sender stated. It changes only when you say so |
+| **Facts and constraints ledger** | A visible record of the facts you gave, your constraints, and what the sender stated. A fact counts as yours when you state it, not when you repeat or quote it. It changes only when you say so |
 | **Commitment warnings** | Flags promises, deadlines, money or completed actions in the reply that your own words do not support. A sender's deadline is never treated as your commitment |
 | **Themes** | Warm editorial design with Light (default), Dark and System themes, on desktop and mobile |
 
@@ -61,7 +61,7 @@ Nothing is sent on your behalf and WriteWise stores nothing: you copy the reply 
 
 - The backend is stateless. The browser holds the session in memory and sends it with every turn: the original message, your original intention, the ledger, the current draft and the last 10 instructions. Nothing is stored, and a reload clears it.
 - The model always sees your own words, not only a summary of them.
-- The **ledger is merged on the server**. A fact or constraint you had can only change when the model declares the change in response to your instruction, and the change is shown under "Changed in the last turn". An item the model leaves out without declaring it is put back. A sender's figure is never relabelled as something you said.
+- The **ledger is merged on the server**. A fact or constraint you had can only change when your instruction supports the change, and the change is shown under "Changed in the last turn". An item the model leaves out without declaring it is put back. A sender's figure is never relabelled as something you said.
 
 ### Commitment protection
 
@@ -233,6 +233,8 @@ Conversation Studio. The same endpoint serves the first draft and every refineme
 | `current_draft` | 8,000 characters |
 | `facts`, `constraints` | 30 items each, 400 characters per item; a fact's `source` is `user` or `sender` |
 | `history` | 10 turns; drafts are forwarded to the model for the 3 most recent |
+| `earlier_instructions` | Optional: 40 older instructions, 12,000 characters. Used only to check what the user agreed to; never sent to the model. `earlier_instructions_omitted` says that even older ones were left out |
+| `suggested_text` | Optional, also on `history` items: the AI suggestion an instruction started from, even if it was edited since. Such text can change style but cannot authorise a commitment |
 | Whole request | 40,000 characters |
 
 Unknown fields are rejected, so a client cannot send a system prompt, a model name or other provider settings.
@@ -254,6 +256,7 @@ Unknown fields are rejected, so a client cannot send a system prompt, a model na
   "clarifying_question": null,
   "facts": [{ "text": "...", "source": "user" }],
   "constraints": ["..."],
+  "constraint_kinds": ["content"],
   "ledger_changes": [{ "action": "added", "kind": "constraint", "before": "", "after": "..." }],
   "warnings": [{ "message": "...", "source": "check" }],
   "suggestions": ["Make it shorter"],
@@ -262,7 +265,7 @@ Unknown fields are rejected, so a client cannot send a system prompt, a model na
 }
 ```
 
-`understanding` is returned on the first turn only. A warning's `source` is `check` (found by the server's own checks) or `model` (raised by the AI). `mock` is `true` only in local demo mode.
+`understanding` is returned on the first turn only. `constraint_kinds` has one entry per constraint, in the same order: `content`, `commitment`, `tone`, `length` or `format`. A warning's `source` is `check` (found by the server's own checks) or `model` (raised by the AI). `mock` is `true` only in local demo mode.
 
 Errors use the same shape as `/api/generate` (`{"detail": "..."}`) with safe messages: `400` invalid request, `422` refused or cut-off response, `429` rate limited, `500` invalid configuration or credentials rejected, `503` key or model not configured, `502`/`503`/`504` provider problems. A failure is never answered by another provider, another model or with demo data.
 
@@ -290,6 +293,8 @@ writewise/
 ├── backend/
 │   ├── server.py          # FastAPI app; registers Conversation Studio and holds the existing Writing Studio endpoint
 │   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
+│   ├── conversation_instructions.py # Lasting instructions (length, tone, content), who may change the ledger, length notes
+│   ├── conversation_authority.py  # Whether the user's own words authorise a commitment
 │   ├── openai_structured.py   # OpenAI client for structured calls (Conversation, cleanup): strict schema, safe errors
 │   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
 │   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup

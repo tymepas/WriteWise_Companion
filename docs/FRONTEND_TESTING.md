@@ -10,6 +10,7 @@ No frontend test needs a backend or an API key, and none can reach an AI provide
 |---|---|---|---|
 | Unit | Jest 27 (bundled with CRA, run via `craco test`) | `src/lib/theme.test.js`, `src/theme-contrast.test.js` | Theme preference logic (Light default, persistence, System following the OS, invalid values); WCAG AA contrast of the colour-token pairs in `theme.css`, both themes |
 | Component | Jest + React Testing Library | `src/App.test.js` | Writing Studio as default and first option, studio switching and its ARIA wiring, state kept across switches, the active studio kept across theme changes, workflow guide placement and content (decorative icons hidden), theme radio group. `axios` is mocked and any unexpected call fails the test |
+| Component (Conversation Studio, Phase 4A) | Jest + React Testing Library | `src/components/ConversationStudio.test.js` | The context ledger: constraints grouped by kind, empty groups hidden, every constraint sent back and nothing the server works out itself, undo and reset, a response without `constraint_kinds`. Phase 4A.1: instructions older than ten turns (bounds, dropping the oldest, undo, reset) and marking of text that came from a suggestion, through every kind of edit, dictation, clearing and restoring (Phase 4A.3) |
 | Unit (Smart Dictation, Phase 2) | Jest | `src/lib/dictation/*.test.js` | Insertion (cursor, selection, append, spacing, single-line, Unicode and Hindi, limits without truncation), the state machine (allowed transitions, stale sessions and requests), the recorder (audio-only request, format choice, stop, cancel, late permission grant, time, size and ended-track limits), local cleanup helpers |
 | Component (Smart Dictation) | Jest + React Testing Library | `src/components/dictation/Dictation.test.js` | The full flow through `App` with a fake microphone (`src/testing/fakeMedia.js`) and mocked axios: privacy notice, all four fields, cancel, Escape, permission denied, delayed grant, limits, studio switch, hidden page, disabled field, reset, unmount, late responses, retries, insertion rules, over-limit review, spoken-correction confirmation, cleanup choice and failure, unsupported browser |
 | Browser | Playwright, against the production build | `e2e/*.spec.js` | See the list below |
@@ -34,6 +35,8 @@ Browser test coverage:
   - visible focus on desktop and phone.
 - **Flows:**
   - Conversation Studio: generation, refinement, undo, copy, reset with undo, and errors;
+  - Conversation Studio preferences (Phase 4A): kept across turns, replaced on request, undone, and a length note that leaves the reply as it is;
+  - Conversation Studio authorisation data (Phase 4A.1): a picked suggestion is marked, stays marked through real keystrokes until the box is emptied, and older instructions still reach the server;
   - Writing Studio: loading, result and missing-key states.
 - **Smart Dictation** (`e2e/dictation.spec.js`, Phase 2). Edge runs with Chromium's fake microphone (`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`), so the real `getUserMedia` and `MediaRecorder` record a synthetic tone; every `/api` call is still mocked:
   - all four fields end to end, including the uploaded `Content-Type`, size and language;
@@ -59,6 +62,8 @@ The 7 Stage B live transcripts (English, Hindi and Hinglish) are replayed throug
 The first full Playwright run in Phase 2.3.1 had one failure in the first dictation test, "Writing Studio editor: record, transcribe…" (element not found). That test was unchanged. It then passed in a full rerun, 8 of 8 times in isolation, and in the final full run (83 of 83). The cause was not identified. A likely candidate is the 300 ms window in which "Transcribing" is visible on a cold first run. Watch for a recurrence.
 
 The tests cover independent transcription and cleanup availability, and the stricter conflict handling. An unresolved conflict blocks insertion until the text itself resolves it, by deletion or attribution; there is no checkbox override (Phase 2.3). The "Select" helpers only select text.
+
+The ledger groups follow `constraint_kinds` from the server. The grouping corrections of Phase 4A.4 are in the backend and tested there (`test_conversation_phase4.py`); no frontend file changed, so the Phase 4A.3 runs (257 Jest, 86 Playwright) still apply.
 
 The shared `page` fixture answers `GET /api/dictation/status` with "not available", so the older tests see the interface exactly as before; dictation tests override that route.
 

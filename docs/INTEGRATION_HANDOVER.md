@@ -21,7 +21,10 @@ The file tree at this repository's starting point is byte-identical to the origi
 |---|---|---|
 | `backend/openai_structured.py` | OpenAI client for structured calls (Responses API, strict JSON schema, `store: false`), safe error mapping, usage logging. Shared with transcript cleanup | `openai` SDK (already a dependency of the original) |
 | `backend/conversation_studio.py` | Endpoint, request and response models, system prompt, model settings, ledger merge, commitment checks | `openai_structured`, `secret_redaction.redact_secrets`, FastAPI, Pydantic v2 |
+| `backend/conversation_instructions.py` | Phase 4A: reads lasting instructions, decides whether the user's words support a ledger change, length guide and notes. Required by `conversation_studio.py` | standard library only |
+| `backend/conversation_authority.py` | Phase 4A.1: whether the user's own words authorise a commitment. Required by `conversation_studio.py` | `conversation_instructions` |
 | `backend/conversation_mock.py` | Canned responses for local demo mode | `openai_structured.ProviderError` |
+| `backend/tests/test_conversation_phase4.py`, `test_conversation_authority.py` | Phase 4 tests; they replay the recorded answers in `docs/openai-migration-evaluation/` and `docs/phase-4-evaluation/`, so copy those too | the files above |
 | `backend/tests/test_conversation_studio.py`, `openai_fakes.py`, `test_openai_structured.py` | Mocked tests with a fake OpenAI Responses client, plus schema contract tests | `backend/tests/conftest.py` edits below |
 | `frontend/src/components/ConversationStudio.jsx` | The workspace | see "Frontend dependencies" |
 | `frontend/src/components/ConversationStudio.css` | Its styles and the studio switch | colour tokens on `:root` in `theme.css`, motion tokens on `:root` in `App.css` (see "Visual theme") |
@@ -46,7 +49,7 @@ The file tree at this repository's starting point is byte-identical to the origi
 
 `POST /api/conversation/turn` serves the first draft and every refinement. The full request and response shapes, limits and status codes are in the README under "API". The points that matter for integration:
 
-- **Stateless.** The client sends the whole session each turn: `received_message`, `intent`, `facts`, `constraints`, `current_draft`, `history` (last 10 turns), `instruction`. No database or session store is needed.
+- **Stateless.** The client sends the whole session each turn: `received_message`, `intent`, `facts`, `constraints`, `current_draft`, `history` (last 10 turns), `instruction`, and, for the commitment check only, older instructions (`earlier_instructions`) and the part of an instruction that came from a suggestion (`suggested_text`). No database or session store is needed.
 - **First turn** has no `instruction`, `current_draft` or `history`. A **refinement** needs both `instruction` and `current_draft`.
 - **Unknown fields are rejected** (`extra="forbid"`). Adding a field means changing `ConversationTurnRequest`.
 - **Errors** use the existing shape `{"detail": "..."}` and go through the existing validation-error handler in `server.py`, which reads `FIELD_LABELS`.

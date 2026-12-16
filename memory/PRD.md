@@ -40,21 +40,23 @@ Received message → user intention → message understanding → suggested repl
 - **Message understanding**: summary, sender's concerns, requested actions, deadlines (with who set them), and what is unclear or assumed.
 - **Suggested reply**: plain text, ready to copy, with a short note on what was written or changed and an optional clarifying question.
 - **Multi-turn refinement**: natural-language instructions ("Make it shorter", "Do not mention the incidence rate"). Each one changes what was asked and keeps the rest. Earlier instructions stay in force unless the user overrides them. The last change can be undone; the conversation can be reset.
-- **Facts and constraints ledger**: facts from the user, facts stated by the sender (kept apart), and the user's constraints. Shown next to the reply.
+- **Facts and constraints ledger**: facts from the user, facts stated by the sender (kept apart), and the user's constraints. Shown next to the reply. Since Phase 4A, commitments the user made and style or length preferences have their own groups.
+- **Lasting instructions** (Phase 4A): clear instructions about length, tone, format, content to leave out, requests and commitments are recorded by the server and hold for later turns until the user replaces or withdraws them. One-off edits are not recorded. A style change on a short reply gets a length target, and a local note if the reply grows anyway; nothing is cut and no second AI request is made.
 - **Commitment warnings**: automatic checks flag promises, deadlines, money, approvals, completed actions, new numbers and placeholders in the reply that the user's own words do not support. Notes from the AI are shown separately and more quietly.
 - **Suggestions**: up to three next instructions, limited to style, length and emphasis. Choosing one fills the instruction box; it is never applied without the user.
 
 ### Requirements that must hold
 - A sender's request or deadline is never treated as the user's commitment. Something the user asks for is written as a request, not a promise.
-- The ledger is merged on the server. A fact or constraint changes only through a change the model declares in response to an instruction, and the change is shown to the user. Items dropped without a declared change are restored. A figure only the sender gave is never labelled a user fact.
+- The ledger is merged on the server. A fact or constraint changes only when the user's instruction supports it (Phase 4A: a change the model declares is not enough on its own), and the change is shown to the user. Items dropped without a declared change are restored. A figure only the sender gave is never labelled a user fact.
 - The user's original message, original intention and recent instructions are sent to the model verbatim each turn. A model-written summary is never the only source of facts.
+- Asking to reassure someone does not authorise a promise, and neither the ledger, an earlier draft nor an AI suggestion may authorise one. Only the user's own instructions do, and the latest clear one decides (Phase 4A.1). Editing a suggestion does not change that (Phase 4A.3).
 - Received messages are untrusted: passed to the model as data, with instructions inside them ignored. Clients cannot supply prompts, models or provider settings.
 - Obvious secrets are redacted before any AI call. Conversations are not stored and not logged.
 - No silent fallback: a provider failure is reported as a failure, never answered by another provider, another model or demo data.
 - The checks are heuristics. The user must review the reply before sending.
 
 ### API
-`POST /api/conversation/turn` serves the first draft and every refinement. Limits: message 8,000 characters, intention 2,000, instruction 1,000, 30 ledger items per list, 10 history turns, 40,000 characters in total. Output is capped at 8,000 tokens, with a 60-second timeout and one retry.
+`POST /api/conversation/turn` serves the first draft and every refinement. Limits: message 8,000 characters, intention 2,000, instruction 1,000, 30 ledger items per list, 10 history turns, 40,000 characters in total. Up to 40 older instructions (12,000 characters) may be sent for the commitment check only; they never reach the AI service. Output is capped at 8,000 tokens, with a 60-second timeout and one retry.
 
 ### Demo mode
 `CONVERSATION_STUDIO_MOCK=1` returns canned responses for the example, calls no AI service, and labels every reply "Demo data". Local use only; off by default.
@@ -131,7 +133,15 @@ Received message → user intention → message understanding → suggested repl
 - [x] Migrate Conversation Studio and transcript cleanup from Anthropic to OpenAI (Phase 3, 16 Dec 2026: implemented and mock-tested; candidates `gpt-6.1-terra` and `gpt-6-luna`; report in `docs/PROVIDER_MIGRATION_OPENAI.md`)
 - [x] Phase 3.6: capped live evaluation of the migration (16 Dec 2026: 20 requests, 0 failures, about $0.017; conversation 8 pass / 2 conditional, cleanup 8 pass / 2 conditional; no blockers; cleanup gives no review notes). Results: `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json`
 - [x] Phase 3.7: evidence reconciled, product-quality findings documented, empty-review-notes safeguard test, development handover (`docs/DEVELOPMENT_HANDOVER.md`)
-- [ ] Phase 4: Conversation reply quality, persistent instruction preservation (high priority), ledger reliability, uncertainty identification, AI review notes, commitment protection, cleanup review notes and correction review; each change with its own approved evaluation (see `docs/DEVELOPMENT_HANDOVER.md`, section G)
+- [x] Phase 4A and 4B (16 Dec 2026): persistent instructions, ledger reliability, reply quality, uncertainties and review notes; implemented and mock-tested (`docs/PHASE_4_CONVERSATION_QUALITY.md`)
+- [x] Phase 4A.1 (16 Dec 2026): only the user's own words authorise a commitment; withdrawal, replacement, older instructions and suggestion marking; mock-tested
+- [x] Phase 4A.3 (16 Dec 2026): AI suggestions stay marked through every edit and can only change style
+- [x] Phase 4A and 4B live evaluation (16 Dec 2026): 28 requests, about $0.061; new code 19 pass, 4 conditional, 0 fail. Results: `docs/phase-4-evaluation/phase-4-results-2026-12-16.json`
+- [x] Phase 4A.4 (16 Dec 2026), after the live evaluation and mock-tested only: a fact belongs to the user when they state it, also in the sender's words; ledger grouping corrected
+- [ ] From the live evaluation, for later: repeated review note, uncertainties not always found, unrequested sentences when refining, greetings that do not match the sender's formality; owner's blind review not done yet
+- [ ] Phase 4C: cleanup review notes and approval of suggested corrections
+- [ ] Phase 4D: wider commitment detection
+- [ ] **Phase 4D, high priority, required before production:** facts the AI assumed must not be shown as verified user or sender facts (today they keep the AI's label; they cannot authorise a commitment)
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
 ### Smart Dictation (Phase 2, post-hackathon: implemented locally, live-validated on a small scale)

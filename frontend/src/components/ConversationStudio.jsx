@@ -17,7 +17,9 @@ const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "";
 const TURN_URL = `${BACKEND_URL}/api/conversation/turn`;
 
 // Limits enforced by the backend (backend/conversation_studio.py).
-const LIMITS = { received: 8000, intent: 2000, instruction: 1000, historyTurns: 10 };
+const LIMITS = {
+  received: 8000, intent: 2000, instruction: 1000, historyTurns: 10, earlierInstructions: 40, earlierChars: 12000,
+};
 
 // A fictional scenario for demonstrations. No real people or organisations.
 const EXAMPLE = {
@@ -97,6 +99,37 @@ function BulletGroup({ label, items, empty }) {
   );
 }
 
+// Instructions that no longer fit in the history sent to the AI. The server reads them only to check what
+// you agreed to or withdrew. The newest are kept; the server is told if older ones had to be left out.
+function earlierInstructions(turns) {
+  const older = turns.slice(0, -LIMITS.historyTurns);
+  const kept = [];
+  let chars = 0;
+  for (const { instruction, suggested } of [...older].reverse()) {
+    chars += instruction.length;
+    if (kept.length === LIMITS.earlierInstructions || chars > LIMITS.earlierChars) break;
+    kept.unshift({ instruction, ...fromSuggestion(suggested) });
+  }
+  return { earlier_instructions: kept, earlier_instructions_omitted: kept.length < older.length };
+}
+
+const lettersOf = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+const fromSuggestion = (suggested) => (suggested ? { suggested_text: suggested } : {});
+
+// The server says what each constraint is about (constraint_kinds, same order). Anything without a kind
+// is listed as a plain constraint.
+function groupConstraints(constraints = [], kinds = []) {
+  const groups = { limits: [], commitments: [], style: [] };
+  constraints.forEach((text, index) => {
+    const kind = kinds[index];
+    if (kind === "commitment") groups.commitments.push(text);
+    else if (["tone", "length", "format"].includes(kind)) groups.style.push(text);
+    else groups.limits.push(text);
+  });
+  return groups;
+}
+
 const CHANGE_LABELS = { added: "Added", updated: "Updated", removed: "Removed" };
 
 function LedgerChanges({ changes }) {
@@ -144,11 +177,28 @@ export default function ConversationStudio({ onBusyChange }) {
   const resultRef = useRef(null);
   const receivedRef = useRef(null);
   const instructionRef = useRef(null);
+  // The AI suggestion the text in the box started from, or null. Choosing or editing one is not the same as
+  // saying it, so the server is told: it can change style, but cannot commit the user to anything. The mark
+  // stays through every edit and goes only when the box is emptied or the instruction has been applied.
+  const [suggestedFrom, setSuggestedFrom] = useState(null);
+  const pickedRef = useRef([]); // every suggestion picked in this conversation
   const { cancelTargets: cancelDictation } = useDictation();
 
   useEffect(() => {
     onBusyChange?.(Boolean(busy));
   }, [busy, onBusyChange]);
+
+  // Typing and dictation both come through here.
+  const handleInstructionChange = (value) => {
+    setInstruction(value);
+    if (!value.trim()) {
+      setSuggestedFrom(null);
+      return;
+    }
+    // Pasting a picked suggestion back, or undoing the deletion (Ctrl+Z), brings the mark back too.
+    const restored = pickedRef.current.find((picked) => lettersOf(value).includes(lettersOf(picked)));
+    if (restored) setSuggestedFrom((current) => current ?? restored);
+  };
 
   const startRequest = (kind) => {
     busyRef.current = true;
@@ -197,6 +247,7 @@ export default function ConversationStudio({ onBusyChange }) {
         question: data.clarifying_question,
         facts: data.facts,
         constraints: data.constraints,
+        constraintKinds: data.constraint_kinds,
         changes: [],
         warnings: data.warnings,
         suggestions: data.suggestions,
@@ -224,6 +275,7 @@ export default function ConversationStudio({ onBusyChange }) {
       return;
     }
     const current = session;
+    const suggested = suggestedFrom;
     const id = startRequest("refine");
     // Keep the instruction in the box until it has been applied, so a failed request loses nothing.
     setInstruction(wanted);
@@ -234,8 +286,11 @@ export default function ConversationStudio({ onBusyChange }) {
         facts: current.facts,
         constraints: current.constraints,
         current_draft: current.reply,
-        history: current.turns.slice(-LIMITS.historyTurns).map(({ instruction: i, reply }) => ({ instruction: i, reply })),
+        history: current.turns.slice(-LIMITS.historyTurns)
+          .map(({ instruction: i, reply, suggested: s }) => ({ instruction: i, reply, ...fromSuggestion(s) })),
+        ...earlierInstructions(current.turns),
         instruction: wanted,
+        ...fromSuggestion(suggested),
       });
       if (id !== requestIdRef.current) return;
       warnAboutSecrets(data.secrets_redacted);
@@ -248,13 +303,15 @@ export default function ConversationStudio({ onBusyChange }) {
         question: data.clarifying_question,
         facts: data.facts,
         constraints: data.constraints,
+        constraintKinds: data.constraint_kinds,
         changes: data.ledger_changes,
         warnings: data.warnings,
         suggestions: data.suggestions,
-        turns: [...current.turns, { instruction: wanted, reply }],
+        turns: [...current.turns, { instruction: wanted, reply, suggested }],
         mock: data.mock,
       });
       setInstruction("");
+      setSuggestedFrom(null);
       setCopied(false);
     } catch (err) {
       if (id !== requestIdRef.current) return;
@@ -285,13 +342,15 @@ export default function ConversationStudio({ onBusyChange }) {
     setReceived("");
     setIntent("");
     setInstruction("");
+    setSuggestedFrom(null);
+    pickedRef.current = [];
     setError(null);
     setQuestion(null);
     setCopied(false);
   };
 
   const handleReset = () => {
-    const snapshot = { received, intent, instruction, session, versions };
+    const snapshot = { received, intent, instruction, session, versions, suggestedFrom, picked: pickedRef.current };
     clearAll();
     if (snapshot.session || snapshot.received.trim() || snapshot.intent.trim()) {
       toast("Conversation cleared", {
@@ -302,6 +361,8 @@ export default function ConversationStudio({ onBusyChange }) {
             setReceived(snapshot.received);
             setIntent(snapshot.intent);
             setInstruction(snapshot.instruction);
+            setSuggestedFrom(snapshot.suggestedFrom);
+            pickedRef.current = snapshot.picked;
             setSession(snapshot.session);
             setVersions(snapshot.versions);
           },
@@ -347,6 +408,8 @@ export default function ConversationStudio({ onBusyChange }) {
   // becomes "what the user asked for" without the user choosing it.
   const handleSuggestion = (suggestion) => {
     setInstruction(suggestion);
+    setSuggestedFrom(suggestion.trim());
+    pickedRef.current = [...new Set([...pickedRef.current, suggestion.trim()])];
     instructionRef.current?.focus();
   };
 
@@ -355,6 +418,7 @@ export default function ConversationStudio({ onBusyChange }) {
   const aiNotes = session?.warnings.filter((warning) => warning.source !== "check") ?? [];
   const userFacts = session?.facts.filter((fact) => fact.source === "user").map((fact) => fact.text) ?? [];
   const senderFacts = session?.facts.filter((fact) => fact.source === "sender").map((fact) => fact.text) ?? [];
+  const constraintGroups = groupConstraints(session?.constraints, session?.constraintKinds);
   const suggestions = session
     ? [...new Set([...(session.suggestions || []), ...DEFAULT_SUGGESTIONS])]
         .filter((s) => !session.turns.some((turn) => turn.instruction.toLowerCase() === s.toLowerCase()))
@@ -608,7 +672,7 @@ export default function ConversationStudio({ onBusyChange }) {
                     className="cs-textarea cs-textarea-instruction"
                     rows={2}
                     value={instruction}
-                    onChange={(e) => setInstruction(e.target.value)}
+                    onChange={(e) => handleInstructionChange(e.target.value)}
                     onKeyDown={handleInstructionKey}
                     maxLength={LIMITS.instruction}
                     placeholder='Tell me what to change, e.g. "Do not mention the incidence rate"'
@@ -622,7 +686,7 @@ export default function ConversationStudio({ onBusyChange }) {
                     label="Refinement instruction"
                     studio="conversation"
                     value={instruction}
-                    onChange={setInstruction}
+                    onChange={handleInstructionChange}
                     maxLength={LIMITS.instruction}
                     disabled={Boolean(busy)}
                     commitmentSensitive
@@ -647,6 +711,12 @@ export default function ConversationStudio({ onBusyChange }) {
                   Enter applies the change, Shift+Enter adds a line. Your facts and constraints stay in force
                   unless you change them.
                 </p>
+                {suggestedFrom && instruction.trim() !== suggestedFrom && (
+                  <p className="cs-hint" role="status" data-testid="cs-suggestion-hint">
+                    This started from an AI suggestion. It can change the style, but it does not commit you to
+                    anything or lift a limit. To do that, clear the box and write it yourself.
+                  </p>
+                )}
               </form>
 
               {error?.action === "refine" && (
@@ -713,7 +783,9 @@ export default function ConversationStudio({ onBusyChange }) {
                 What every version of the reply is held to. It changes only when you say so.
               </p>
               <BulletGroup label="Facts from you" items={userFacts} empty="None yet." />
-              <BulletGroup label="Your constraints" items={session.constraints} empty="None yet." />
+              <BulletGroup label="Your constraints" items={constraintGroups.limits} empty="None yet." />
+              <BulletGroup label="Commitments you made" items={constraintGroups.commitments} />
+              <BulletGroup label="Style and length" items={constraintGroups.style} />
               <BulletGroup label="Stated by the sender" items={senderFacts} />
               <LedgerChanges changes={session.changes} />
             </Section>

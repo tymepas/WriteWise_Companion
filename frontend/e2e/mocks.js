@@ -25,6 +25,7 @@ const conversationInitial = {
     { text: "The sender asked for completion by Friday", source: "sender" },
   ],
   constraints: ["Do not commit to Friday", "Request an extension until Monday"],
+  constraint_kinds: ["content", "content"],
   ledger_changes: [],
   warnings: [{ message: "The sender may ask for a firm Monday commitment.", source: "model" }],
   suggestions: ["Make it shorter"],
@@ -39,9 +40,35 @@ const conversationRefined = {
   reply: SHORT_REPLY,
   commentary: "Shortened the reply.",
   constraints: [...conversationInitial.constraints, "Keep the reply short"],
+  constraint_kinds: ["content", "content", "length"],
   ledger_changes: [{ action: "added", kind: "constraint", before: "", after: "Keep the reply short" }],
   warnings: [],
   suggestions: ["Make it more diplomatic"],
+};
+
+// "Actually, provide a detailed explanation" after "Make it shorter": the server replaced the preference.
+const conversationOverridden = {
+  ...conversationRefined,
+  reply: INITIAL_REPLY,
+  commentary: "Expanded the reply, as you asked.",
+  constraints: [...conversationInitial.constraints, "Give a detailed reply"],
+  ledger_changes: [{
+    action: "updated", kind: "constraint", before: "Keep the reply short", after: "Give a detailed reply",
+  }],
+};
+
+// A style change that made a short reply longer: the server adds a note and leaves the reply alone.
+const conversationGrew = {
+  ...conversationRefined,
+  reply: `${SHORT_REPLY} We would be very grateful for your patience and understanding.`,
+  constraints: [...conversationRefined.constraints, "Use a diplomatic tone"],
+  constraint_kinds: [...conversationRefined.constraint_kinds, "tone"],
+  ledger_changes: [{ action: "added", kind: "constraint", before: "", after: "Use a diplomatic tone" }],
+  warnings: [{
+    message: "You asked to keep the reply short, and it has grown from 20 to 30 words. Nothing was cut. " +
+      "Ask for a shorter version if this is too long.",
+    source: "check",
+  }],
 };
 
 const generateResult = {
@@ -116,6 +143,7 @@ const cleanupAmbiguous = {
 };
 
 module.exports = {
-  INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, generateResult,
+  INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, conversationOverridden, conversationGrew,
+  generateResult,
   dictationStatus, TRANSCRIPTS, cleanupResult, cleanupRisky, cleanupAmbiguous, stageALive,
 };

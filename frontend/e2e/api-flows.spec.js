@@ -35,6 +35,122 @@ test("Conversation Studio: loading, first draft, refinement and undo", async ({ 
   await expect(page.getByTestId("cs-reply-text")).toHaveText(mocks.INITIAL_REPLY);
 });
 
+test("Conversation Studio: lasting preferences are grouped, kept, replaced on request, and undone", async ({ page }) => {
+  const requests = [];
+  const answers = [mocks.conversationInitial, mocks.conversationRefined, mocks.conversationGrew, mocks.conversationOverridden];
+  await page.route("**/api/conversation/turn", (route) => {
+    requests.push(route.request().postDataJSON());
+    return respond(route, { json: answers[requests.length - 1] });
+  });
+  await page.goto("/");
+  await page.getByTestId("studio-conversation").click();
+  await page.getByTestId("cs-example-btn").click();
+  await page.getByTestId("cs-generate-btn").click();
+  const ledger = page.getByTestId("cs-ledger");
+  await expect(ledger).toContainText("Do not commit to Friday");
+  // No empty groups: they appear only when there is something to show.
+  await expect(ledger).not.toContainText("Style and length");
+  await expect(ledger).not.toContainText("Commitments you made");
+
+  const refine = async (text) => {
+    await page.getByTestId("cs-instruction-input").fill(text);
+    await page.getByTestId("cs-refine-btn").click();
+    await expect(page.getByTestId("cs-history").getByRole("listitem").last()).toHaveText(text);
+  };
+  const style = ledger.locator(".cs-group", { hasText: "Style and length" });
+
+  await refine("Make it shorter");
+  await expect(style.getByRole("listitem")).toHaveText(["Keep the reply short"]);
+
+  await refine("Make it more diplomatic");
+  await expect(style.getByRole("listitem")).toHaveText(["Keep the reply short", "Use a diplomatic tone"]);
+  await expect(page.getByTestId("cs-reply-text")).toHaveText(mocks.conversationGrew.reply);
+  await expect(page.getByTestId("cs-check-warnings")).toContainText("grown from 20 to 30 words");
+  // The ledger goes back as plain constraints; the groups are for display only.
+  expect(requests[2].constraints).toEqual(mocks.conversationRefined.constraints);
+  expect(requests[2]).not.toHaveProperty("constraint_kinds");
+  expect(requests).toHaveLength(3);
+
+  await refine("Actually, provide a detailed explanation");
+  await expect(style.getByRole("listitem")).toHaveText(["Give a detailed reply"]);
+  await expect(page.getByTestId("cs-ledger-changes")).toContainText("Updated constraint");
+
+  await page.getByTestId("cs-undo-btn").click();
+  await expect(style.getByRole("listitem")).toHaveText(["Keep the reply short", "Use a diplomatic tone"]);
+});
+
+test("Conversation Studio: a picked suggestion is marked, and instructions older than ten turns still reach the server", async ({ page }) => {
+  const requests = [];
+  await page.route("**/api/conversation/turn", (route) => {
+    requests.push(route.request().postDataJSON());
+    return respond(route, { json: requests.length === 1 ? mocks.conversationInitial : mocks.conversationRefined });
+  });
+  await page.goto("/");
+  await page.getByTestId("studio-conversation").click();
+  await page.getByTestId("cs-example-btn").click();
+  await page.getByTestId("cs-generate-btn").click();
+  const apply = async (count) => {
+    await page.getByTestId("cs-refine-btn").click();
+    await expect(page.getByTestId("cs-history").getByRole("listitem")).toHaveCount(count);
+  };
+  await page.getByRole("button", { name: "Make it shorter" }).first().click();
+  await apply(1);
+  expect(requests[1]).toMatchObject({ instruction: "Make it shorter", suggested_text: "Make it shorter" });
+
+  for (let n = 2; n <= 12; n += 1) {
+    await page.getByTestId("cs-instruction-input").fill(n === 2 ? "Confirm we will finish by Monday" : `Change ${n}`);
+    await apply(n);
+  }
+  const last = requests[requests.length - 1];
+  expect(last).not.toHaveProperty("suggested_text");
+  expect(last.history).toHaveLength(10);
+  expect(last.earlier_instructions).toEqual([{ instruction: "Make it shorter", suggested_text: "Make it shorter" }]);
+  expect(last.history[0].instruction).toBe("Confirm we will finish by Monday");
+  expect(last.earlier_instructions_omitted).toBe(false);
+});
+
+test("Conversation Studio: real edits keep a suggestion marked; clearing the box starts the user's own instruction", async ({ page }) => {
+  const chip = "Offer to share the full dataset.";
+  const requests = [];
+  await page.route("**/api/conversation/turn", (route) => {
+    requests.push(route.request().postDataJSON());
+    return respond(route, { json: { ...mocks.conversationInitial, suggestions: [chip] } });
+  });
+  await page.goto("/");
+  await page.getByTestId("studio-conversation").click();
+  await page.getByTestId("cs-example-btn").click();
+  await page.getByTestId("cs-generate-btn").click();
+  const box = page.getByTestId("cs-instruction-input");
+  const apply = async () => {
+    const before = requests.length;
+    await page.getByTestId("cs-refine-btn").click();
+    await expect.poll(() => requests.length).toBe(before + 1);
+    await expect(box).toHaveValue("");
+    return requests[before];
+  };
+
+  // Keystrokes: delete the full stop, then change the first letter.
+  await page.getByRole("button", { name: chip }).click();
+  await box.press("End");
+  await box.press("Backspace");
+  await box.press("Home");
+  await box.press("Delete");
+  await box.pressSequentially("o");
+  await expect(page.getByTestId("cs-suggestion-hint")).toBeVisible();
+  expect(await apply()).toMatchObject({ instruction: "offer to share the full dataset", suggested_text: chip });
+
+  // Deleting everything and undoing it brings the AI's text back, and the mark with it.
+  await box.fill(""); // the applied chip is no longer offered, so paste it back
+  await box.fill(chip);
+  await box.press("End");
+  await box.press("Backspace");
+  expect(await apply()).toMatchObject({ suggested_text: chip });
+
+  await box.pressSequentially("Confirm we will share the approved dataset.");
+  await expect(page.getByTestId("cs-suggestion-hint")).toHaveCount(0);
+  expect(await apply()).not.toHaveProperty("suggested_text");
+});
+
 test("Conversation Studio: copy, then reset and undo the reset", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.route("**/api/conversation/turn", (route) => respond(route, { json: mocks.conversationInitial }));

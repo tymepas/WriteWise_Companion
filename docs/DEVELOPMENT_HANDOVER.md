@@ -4,6 +4,11 @@ Written at the end of Phase 3.7 (16 Dec 2026) so a new session can start Phase 4
 onboarding audit. Everything here was checked against the code at the time of writing. Where it disagrees with
 the code you find, trust the code and say so.
 
+**Update (Phase 4A and 4B, 16 Dec 2026):** Conversation Studio's instruction preservation, ledger reliability and prompt
+were improved; implemented, mock-tested and evaluated live with 28 requests; conditionally accepted by the owner. Read
+[PHASE_4_CONVERSATION_QUALITY.md](PHASE_4_CONVERSATION_QUALITY.md) before working on Conversation Studio, starting with
+"Who can authorise a commitment" (Phase 4A.1), "Suggestions stay suggestions" (4A.3) and "Live evaluation results".
+
 ## A. Product overview
 
 WriteWise AI is a writing and communication companion. It differs from a general chatbot in that it is built
@@ -54,7 +59,7 @@ Endpoints:
 |---|---|---|
 | `GET /api/` | `server.py` | health |
 | `POST /api/generate` | `server.py` | Writing Studio; OpenAI Responses API, JSON mode, own client (90 s, 1 retry), `OPENAI_MODEL` |
-| `POST /api/conversation/turn` | `conversation_studio.py` | first draft and every refinement; client sends the whole session each turn (`received_message`, `intent`, `facts`, `constraints`, `current_draft`, `history`, `instruction`); unknown fields rejected |
+| `POST /api/conversation/turn` | `conversation_studio.py` | first draft and every refinement; client sends the whole session each turn (`received_message`, `intent`, `facts`, `constraints`, `current_draft`, `history`, `instruction`, and since Phase 4A.1 the optional `earlier_instructions`, `earlier_instructions_omitted`, `suggested_text`); unknown fields rejected |
 | `GET /api/dictation/status` | `dictation.py` | booleans and limits only: `available` (transcription), `cleanup_available`, `mock` |
 | `POST /api/dictation/transcribe` | `dictation.py` + `transcription_provider.py` | raw audio body, 3 MB cap, OpenAI audio transcriptions, 0 retries, `OPENAI_TRANSCRIPTION_MODEL` |
 | `POST /api/dictation/cleanup` | `dictation.py` + `transcript_cleanup.py` | `{"transcript"}` (max 5,000 chars) to proposed cleanup plus `risk_flags` |
@@ -84,13 +89,17 @@ content. No fallback to another model or provider.
 Old `ANTHROPIC_*` and `DICTATION_CLEANUP_MODEL` are ignored; startup logs their names only.
 
 **Context ledger** (`conversation_studio.merge_ledger`): the server merges the model's facts and constraints
-with the ones the client sent; an item may only change or disappear through a declared `ledger_changes`
-entry, otherwise the server keeps it and warns. Facts carry `source: user | sender`.
+with the ones the client sent. Since Phase 4A a change needs the user's instruction behind it
+(`conversation_instructions.supports_change`): a declared change alone is not enough, and clear lasting instructions are
+recorded by the server if the model forgets. Facts carry `source: user | sender`; the response adds
+`constraint_kinds` for display.
 
 **Commitment safeguards** (`conversation_studio.commitment_warnings`, English pattern checks): flags
 deadlines, guarantees, money, approvals, follow-ups and "already done" claims in the reply that the user's own
 words (intent, instructions, user facts, constraints) do not support; a sender's deadline never counts as the
-user's. Plus prompt-injection detection on the received message and `safe_suggestions` filtering.
+user's. Since Phase 4A, reassurance wording ("reassure them...") does not authorise a promise. Since Phase 4A.1 (`conversation_authority.py`)
+only the user's own instructions count, read in order with the latest deciding; the ledger never does, and neither does an AI suggestion,
+edited or not (Phase 4A.3). Plus prompt-injection detection on the received message and `safe_suggestions` filtering.
 Warnings carry `source: "check"` (deterministic) or `"model"` (AI note).
 
 **Dictation processing:** browser `MediaRecorder` (90 s, 3 MB), one session app-wide, mandatory editable
@@ -115,15 +124,19 @@ call no provider. The frontend preview (`npm run preview:mock`, port 4180) serve
 | Phase 3 | OpenAI-only runtime: `openai_structured.py`, Conversation Studio and cleanup migrated, Anthropic SDK removed, privacy wording updated |
 | Phase 3.6 | Capped live evaluation: 10 `gpt-6.1-terra` turns and 10 `gpt-6-luna` cleanups, 0 failures, 0 retries, about $0.0174; Writing Studio permanent OpenAI notice |
 | Phase 3.7 | Evidence reconciliation, product-quality findings, one safeguard regression test, this handover, checkpoint |
+| Phase 4A and 4B | Lasting instructions, ledger authority, length guide and notes, two commitment fixes, new prompt, ledger groups in the interface. Mock-tested only; live evaluation prepared, not run |
+| Phase 4A.1 | Commitment authorisation from the user's words only, withdrawal and replacement, bounded older instructions, suggestion marking. Mock-tested |
+| Phase 4A.3 | Suggestions stay marked through edits; 28-request live evaluation on `gpt-6.1-terra`: 23 new-code turns with 19 pass, 4 conditional, 0 fail; about $0.061 |
+| Phase 4A.4 | After the evaluation, mock-tested only: facts are labelled by what the user states, two ledger entries grouped correctly; evidence reconciled; checkpoint commit `feat(conversation): improve context intelligence and commitment safeguards` |
 
 ## E. Verification evidence
 
-| Check | Result (Phase 3.7) |
-|---|---|
-| Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped |
-| Frontend Jest | 236 passed |
-| Playwright (Edge, mocked `/api`, production build) | 83 passed |
-| Production build | compiles |
+| Check | Phase 3.7 | Phase 4A and 4B |
+|---|---|---|
+| Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped | 901 passed, 78 skipped, 1 expected failure (H11, Phase 4D) |
+| Frontend Jest | 236 passed | 257 passed |
+| Playwright (Edge, mocked `/api`, production build) | 83 passed | 86 passed |
+| Production build | compiles | compiles |
 
 Live evidence (labelled by provider, never relabel): `docs/live-validation/` (Claude, Build Day),
 `docs/dictation-evaluation/stage-a-results-2026-12-16.json` and `stage-b-results-2026-12-16.json` (OpenAI
@@ -170,7 +183,16 @@ Paid use needs the owner's approval first (see I).
 - Paid application testing requires explicit approval, with request caps and a cost ceiling.
 - Git commits, pushes, merges and deployments require explicit approval.
 
-## G. Phase 4 priorities (not started)
+## G. Phase 4 priorities
+
+Status: items 1 to 5 are **implemented and mock-tested** (4A and 4B) and were evaluated
+live in one small batch. Item 6: who can authorise a commitment was corrected in Phase 4A.1; wider detection is Phase 4D. Items 7 and 8 are Phase 4C, not started.
+Correction to item 4: CS-06 did list the 70 and 150 overlap, so the uncertainties were not empty in every turn.
+The table is kept as written in Phase 3.7.
+
+**Phase 4D also has a high-priority reliability objective, required before production:** a fact the AI assumed, stated by neither the
+sender nor the user, can be shown as the user's. It authorises no commitment, but it must not be presented as verified
+(see "Phase 4A.4" in [PHASE_4_CONVERSATION_QUALITY.md](PHASE_4_CONVERSATION_QUALITY.md)). Not started.
 
 Observed live examples are in `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json` (ids below).
 

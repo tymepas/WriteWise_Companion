@@ -276,13 +276,16 @@ def test_fact_dropped_without_a_declared_change_is_restored(client, fake):
     r = refine(client, fake, "Make it shorter", facts=FACTS[1:])
     data = r.json()
     assert data["facts"] == FACTS
-    assert data["ledger_changes"] == []
+    # The dropped fact is not a change. The one entry is the user's own lasting instruction (Phase 4A).
+    assert data["ledger_changes"] == [
+        {"action": "added", "kind": "constraint", "before": "", "after": "Keep the reply short"}
+    ]
     assert any("Kept 1 fact" in m for m in check_messages(r))
 
 
 def test_constraint_dropped_without_a_declared_change_is_restored(client, fake):
     r = refine(client, fake, "Make it more diplomatic", **{"constraints": ["Request an extension until Monday"]})
-    assert r.json()["constraints"] == CONSTRAINTS
+    assert r.json()["constraints"] == CONSTRAINTS + ["Use a diplomatic tone"]  # the tone is recorded since Phase 4A
     assert any("Kept 1 constraint" in m for m in check_messages(r))
 
 
@@ -435,12 +438,19 @@ def test_deadline_only_the_sender_mentioned_is_attributed_to_the_sender(client, 
     assert any("comes from the sender's message" in m for m in check_messages(r))
 
 
-def test_commitment_given_many_turns_ago_still_counts_through_the_ledger(client, fake):
-    # The instruction has left the bounded history, but the user's fact is still in the ledger.
+def test_commitment_given_many_turns_ago_still_counts_through_the_users_own_instruction(client, fake):
+    # The instruction has left the history sent to the model. Since Phase 4A.1 it counts because the browser
+    # still sends the instruction itself; the ledger entry alone no longer does.
     facts = FACTS + [{"text": "We will share another update tomorrow", "source": "user"}]
     draft = GOOD_REPLY.replace("\n\nBest regards,", "\n\nWe will share another update tomorrow.\n\nBest regards,")
-    r = refine(client, fake, "Make it more diplomatic", draft=draft, ledger_facts=facts, reply=draft, facts=facts)
+    fake.result = model_turn(initial=False, reply=draft, facts=facts)
+    body = dict(received_message=RECEIVED, intent=INTENT, facts=facts, constraints=CONSTRAINTS, current_draft=draft,
+                instruction="Make it more diplomatic")
+    r = post(client, **body, earlier_instructions=[
+        {"instruction": "Add that we will share another update tomorrow"}])
     assert check_messages(r) == []
+    r = post(client, **body, earlier_instructions=[])
+    assert any("share another update tomorrow" in m and "not based on anything you wrote" in m for m in check_messages(r))
 
 
 def test_model_warnings_are_kept_separate_from_checks(client, fake):

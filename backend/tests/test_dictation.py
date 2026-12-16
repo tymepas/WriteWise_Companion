@@ -915,12 +915,13 @@ def test_local_normalisation_keeps_meaningful_words():
     assert transcript_cleanup.normalize_whitespace(text) == "actually no, not Friday. Maybe approximately 70,\n\nwe cannot."
 
 
-def test_a_contradictory_dictated_intent_would_authorise_a_promise():
+def test_a_contradictory_dictated_intent_could_authorise_a_promise():
     """Why the dictation review must not let an unresolved conflict through (Phase 2.3).
 
-    Conversation Studio's commitment check accepts any promise the user's own words support. With the
-    Stage A transcript as the intent, a reply promising Friday raises no warning; with the conflict
-    resolved, the same reply is flagged. The check itself is unchanged; this only pins the behaviour.
+    Conversation Studio's commitment check follows the latest clear statement (since Phase 4A.1; before,
+    any supporting statement was enough). The Stage A transcript, whose refusal comes last, is therefore
+    flagged now. The same contradiction the other way round still authorises Friday, so the dictation
+    review must keep blocking it.
     """
     import conversation_studio
     sender = "Can you confirm you will finish the remaining interviews by Friday?"
@@ -928,7 +929,9 @@ def test_a_contradictory_dictated_intent_would_authorise_a_promise():
     contradictory = ("We will finish this by Friday. I know it. We cannot commit to the Friday. So because request "
                      "an extension until Monday, please do not guarantee completion by Monday.")
     resolved = "We cannot commit to Friday. Please request an extension until Monday, but do not guarantee Monday."
-    assert conversation_studio.commitment_warnings(reply, [contradictory], sender) == []
+    reversed_order = "We cannot commit to the Friday. I know it. We will finish this by Friday."
+    assert any("Friday" in w for w in conversation_studio.commitment_warnings(reply, [contradictory], sender))
+    assert conversation_studio.commitment_warnings(reply, [reversed_order], sender) == []
     assert any("Friday" in w for w in conversation_studio.commitment_warnings(reply, [resolved], sender))
 
 

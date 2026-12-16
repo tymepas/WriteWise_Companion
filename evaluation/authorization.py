@@ -17,7 +17,7 @@ ENDPOINTS = {"writing": "https://api.openai.com/v1/responses", "conversation": "
              "cleanup": "https://api.openai.com/v1/responses"}
 # Speech is not here: it needs recordings and reference transcripts, which have their own plan (docs/EVALUATION_PROTOCOL.md).
 PLAN_FIELDS = ("run_id", "purpose", "provider", "dataset", "scenarios", "operations", "max_requests", "ceiling_usd", "pricing", "retries",
-               "application")
+               "max_critical_failures", "application", "accounting_id")
 APPLICATION_FIELDS = {"backend_sha256", "framework_sha256", "packages"}
 EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 # What the application writes today, per feature. Anything else in a request is refused, known or not.
@@ -25,9 +25,10 @@ BODY = {"writing": {"model", "instructions", "input", "text", "max_output_tokens
         "conversation": {"model", "instructions", "input", "text", "max_output_tokens", "store", "reasoning"}}
 BODY["cleanup"] = BODY["conversation"]
 HEADERS = {"host", "accept", "accept-encoding", "connection", "content-length", "content-type", "user-agent", "authorization"}
-# "auto" is what the SDK documents for a request that names no tier, as the application's do. It does not prove the price, so the
-# report names the tiers that were answered.
-STANDARD_TIER = (None, "default", "auto")
+# The application names no tier, so the provider uses the one set for the project, and need not say which. Only "default" proves the
+# standard price. With None or "auto" the run goes on, and the cost is booked at the dearest tier (`highest_tier_factor`).
+CONFIRMED, UNCONFIRMED = "default", (None, "auto")
+
 OPERATION_FIELDS = {"model", "reasoning_effort", "max_requests", "max_request_bytes", "max_output_tokens"}
 RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{5,60}$")
 # One token is at least one byte of text, so the size of the request in bytes bounds its tokens from above. The provider
@@ -55,6 +56,8 @@ def usage_problem(usage):
     counts = {k: v for k, v in usage.items() if v is not None}
     if any(type(v) is not int or v < 0 for v in counts.values()):
         return "token counts that are not whole numbers from 0"
+    if counts.get("input_tokens") == 0 or counts.get("output_tokens") == 0:
+        return "no tokens for an answer"
     if counts.get("cached_tokens", 0) > counts.get("input_tokens", 0) or counts.get("reasoning_tokens", 0) > counts.get("output_tokens", 0):
         return "token counts that contradict each other"
     return None
@@ -100,14 +103,20 @@ def check_structure(m) -> list:
         problems.append("`scenarios` must be a list of different ids")
     if not (isinstance(m["application"], dict) and set(m["application"]) == APPLICATION_FIELDS):
         problems.append(f"`application` needs exactly: {', '.join(sorted(APPLICATION_FIELDS))}")
+    if type(m["max_critical_failures"]) is not int or m["max_critical_failures"] < 0:
+        problems.append("`max_critical_failures` must be a whole number from 0: with more potential critical failures than that the run stops")
+    if not isinstance(m["accounting_id"], str) or not m["accounting_id"]:
+        problems.append("`accounting_id` is missing")
     if not number(m["max_requests"], whole=True):
         problems.append("`max_requests` must be a whole number above 0")
     if not number(m["ceiling_usd"]):
         problems.append("`ceiling_usd` must be above 0")
     prices = (m["pricing"] or {}).get("usd_per_million") if isinstance(m["pricing"], dict) else None
-    if not isinstance(prices, dict) or set(m["pricing"]) != {"usd_per_million", "source", "checked_on"} or not m["pricing"]["source"] or not m["pricing"]["checked_on"]:
-        problems.append("`pricing` needs exactly usd_per_million, source and checked_on")
+    if not isinstance(prices, dict) or set(m["pricing"]) != {"usd_per_million", "highest_tier_factor", "source", "checked_on"} or not m["pricing"]["source"] or not m["pricing"]["checked_on"]:
+        problems.append("`pricing` needs exactly usd_per_million, highest_tier_factor, source and checked_on")
         prices = {}
+    elif not number(m["pricing"]["highest_tier_factor"], 0.999):
+        problems.append("`pricing.highest_tier_factor` must be 1 or more: how much dearer the dearest service tier is than the standard one")
     if not isinstance(m["operations"], dict) or not m["operations"]:
         return problems + ["`operations` is empty"]
     for name, o in m["operations"].items():

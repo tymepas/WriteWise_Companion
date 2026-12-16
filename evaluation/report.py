@@ -122,6 +122,8 @@ def markdown(report) -> str:
              f"- Dataset: {d['name']} {d['version']} ({d['split']}), `{(d['sha256'] or 'several files')[:16]}`", f"- Models configured: {_cell(a['models'])}; reasoning effort {a['reasoning_effort']}",
              f"- Requests: {r['answered_locally']} answered locally, **{r['sent_to_a_provider']} sent to a provider**, {r['unexpected_network_attempts']} unexpected network attempts"]
     lines += [f"- {name.capitalize()}: {_cell(report[name])}" for name in ("authorization", "ledger", "recording") if report.get(name)] + [""]
+    if report.get("potential_critical_failures"):
+        lines += ["> **A person has to read these answers before they count as anything.** Failed checks of meaning, not confirmed errors: " + _cell(report["potential_critical_failures"]), ""]
     missing = [f"{x['id']} ({x['status']})" for x in report["results"] if x.get("status") != "run"]
     if missing and report["mode"] != "replay" or report.get("recording") and missing:
         lines += [f"> **{len(missing)} of {len(report['results'])} selected scenarios gave no result:** {', '.join(missing)}. They are in no rate below.", ""]

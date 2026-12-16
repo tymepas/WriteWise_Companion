@@ -2,15 +2,16 @@
 import argparse
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import time
 from collections import Counter
 from pathlib import Path
 
-from evaluation import application, authorization, datasets, history, metrics, network, performance, report, review
+from evaluation import accounting, application, authorization, datasets, history, metrics, network, performance, report, review
 from evaluation.accounting import Ledger, Refused, read_lines
-from evaluation.common import LOCAL, REPO, EvaluationError, digest, file_digest, load_json, write_json
+from evaluation.common import LOCAL, REPO, EvaluationError, digest, file_digest, load_json, parse_json, write_json
 
 RUNS = LOCAL / "runs"
 
@@ -40,10 +41,15 @@ async def execute(gate, data, chosen, *, backend, commit, limits=None, live_key=
         for n, s in enumerate(chosen):
             try:
                 results.append(await runner.run(s))
+                if gate.mode == "live":
+                    hold_for_review(gate, results[-1], data["split"])
             except (Refused, EvaluationError, network.NetworkDenied) as e:
                 if gate.mode != "live":
                     raise
                 # What was paid for is kept. The rest is listed as not run, never as a result.
+                if results and results[-1]["id"] == s["id"]:  # it has its result; the checks of that result ended the run
+                    results += [{"id": x["id"], "kind": x["kind"], "status": "not run"} for x in chosen[n + 1:]]
+                    break
                 asked = [{k: v for k, v in x.items() if k not in ("request", "provider_ms")} for x in gate.of_scenario.get(s["id"], [])]
                 results.append({"id": s["id"], "kind": s["kind"], "status": "stopped", "why": str(e), "steps": [{"exchanges": asked}]})
                 results += [{"id": x["id"], "kind": x["kind"], "status": "not run"} for x in chosen[n + 1:]]
@@ -52,14 +58,38 @@ async def execute(gate, data, chosen, *, backend, commit, limits=None, live_key=
                         results=results, summary=metrics.summarise(results, gate.mode), gate=gate, escapes=network.escapes, selection=[s["id"] for s in chosen] if len(chosen) < len(data["scenarios"]) else "all")
 
 
+def potential_critical_failure(result):
+    """The critical checks that an answer did not meet, or None. A word list cannot decide whether the meaning has changed, so this is
+    a reason to stop and read, not a finding."""
+    failed = [f"{name} {detail}".strip() for t in result["checks"] for name, severity, ok, detail in t["text"] + t["application"] if severity == "critical" and not ok]
+    return "; ".join(failed) or ("the application could not use the answer" if result["verdicts"]["model"] == "fail" else None)
+
+
+def review_list(split, ledger) -> dict:
+    """For the report and the reason of a stop. The details quote the case, which must not happen for a private set."""
+    return {i: "see the recording" if split == "held-out" else why for i, why in ledger.to_review().items()}
+
+
+def hold_for_review(gate, result, split):
+    """Notes the outcome before anything else is sent, and stops when the approval allows no more of them."""
+    try:
+        gate.ledger.judge(result["id"], potential_critical_failure(result))
+    except OSError as e:
+        gate.stop(f"the ledger cannot be written ({type(e).__name__})")
+    open_cases, allowed = review_list(split, gate.ledger), gate.manifest["max_critical_failures"]
+    if len(open_cases) > allowed:
+        gate.stop(f"{len(open_cases)} potential critical failure(s), {allowed} allowed. A person has to read: " + "; ".join(f"{i} ({why})" for i, why in open_cases.items()))
+
+
 def recording(path, data) -> tuple:
     """The answers of an authorised live run, as accounting.py wrote them, and where they come from. They have to belong to this
     dataset and to one run, hold each request once, and match the digests in the ledger beside them."""
-    path = Path(path)
+    path, models = Path(path), Counter()
     try:
-        rows = read_lines(path)
+        text = path.read_text(encoding="utf-8")
+        rows, torn = [parse_json(line) for line in text.split("\n")[:-1]], not text.endswith("\n")
         settled = {(r["scenario"], r["step"]): r["answer_sha256"] for r in read_lines(path.with_name(path.name.replace(".recording.jsonl", ".jsonl"))) if r["event"] == "settled" and "answer_sha256" in r}
-        found, left_out, seen, runs = {}, {}, set(), {(r["run_id"], r["plan_sha256"], r["dataset_sha256"]) for r in rows}
+        found, left_out, seen, runs = {}, {"the last line": "incomplete"} if torn else {}, set(), {(r["run_id"], r["plan_sha256"], r["dataset_sha256"]) for r in rows}
         assert path.name.endswith(".recording.jsonl") and len(runs) == 1, "it does not come from one run"
         for r in rows:
             key = r["scenario"], r["step"]
@@ -72,12 +102,22 @@ def recording(path, data) -> tuple:
             if r["http_status"] != 200:
                 left_out[f"{key[0]} step {key[1]}"] = f"the provider had answered HTTP {r['http_status']}"
                 continue
+            try:
+                body = json.loads(r["response"])
+                assert isinstance(body, dict)
+            except (ValueError, AssertionError):
+                left_out[f"{key[0]} step {key[1]}"] = "the provider's answer cannot be read"
+                continue
+            if not authorization.is_model(body.get("model"), r["approved_model"]) or body.get("service_tier") not in (authorization.CONFIRMED, *authorization.UNCONFIRMED):
+                left_out[f"{key[0]} step {key[1]}"] = f"the provider had answered with {body.get('model')}, tier {body.get('service_tier')}, which was not approved"
+                continue
+            models[str(body.get("model"))] += 1
             found[key] = [{"$provider": "recorded", "response": r["response"]}]
         run_id, plan, dataset = runs.pop()
         assert dataset == digest(data), "it was made with another dataset or version"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, AssertionError) as e:
         raise EvaluationError(f"{path.name} cannot be used as a recording of a live run: {e or type(e).__name__}")
-    return found, {"file": path.name, "sha256": file_digest(path), "run_id": run_id, "plan_sha256": plan, "not_replayed": left_out}
+    return found, {"file": path.name, "sha256": file_digest(path), "run_id": run_id, "plan_sha256": plan, "answered_by": dict(models), "not_replayed": left_out}
 
 
 async def replay(batches, *, backend, commit):
@@ -196,19 +236,36 @@ def run_live(args, data, chosen, commit):
         from dotenv import dotenv_values
 
         from evaluation.provider import Gate
-        key = (dotenv_values(REPO / "backend" / ".env").get("OPENAI_API_KEY") or "").strip()
+        settings = dotenv_values(REPO / "backend" / ".env")
+        check_models(manifest, settings)
+        key = (settings.get("OPENAI_API_KEY") or "").strip()
         if not key:
             raise Refused("backend/.env has no OPENAI_API_KEY.")
+        if len(ledger.to_review()) > manifest["max_critical_failures"]:
+            raise Refused(f"Before anything else is sent a person has to read: {', '.join(ledger.to_review())}. Replay the recording to see the answers.")
+        chosen.sort(key=lambda s: manifest["scenarios"].index(s["id"]))  # sent in the order of the approved plan
         left = [s for s in chosen if not any(i == s["id"] for i, _ in ledger.attempts)]
         gate = Gate("live", manifest=manifest, ledger=ledger, live_transport=httpx2.AsyncHTTPTransport(retries=0, trust_env=False), key=key)
         limits = {op: o["max_output_tokens"] for op, o in manifest["operations"].items()}
         result = asyncio.run(execute(gate, data, left, backend=None, commit=commit, limits=limits, live_key=key))
         ledger.close("stopped: " + gate.stopped if gate.stopped else "complete")
         add_missing(result, chosen, "sent before the interruption; replay the recording to see it")
-        result.update(authorization={"run_id": manifest["run_id"], "plan_sha256": manifest["plan_sha256"]}, ledger={**ledger.totals(), "remaining": ledger.remaining()}, ended_early=gate.stopped)
+        result.update(authorization={"run_id": manifest["run_id"], "plan_sha256": manifest["plan_sha256"]}, ledger={**ledger.totals(), "remaining": ledger.remaining()}, potential_critical_failures=review_list(data["split"], ledger), ended_early=gate.stopped)
         return result
     finally:
         ledger.release()
+
+
+MODEL_SETTINGS = {"writing": "OPENAI_MODEL", "conversation": "OPENAI_CONVERSATION_MODEL", "cleanup": "OPENAI_DICTATION_CLEANUP_MODEL"}
+
+
+def check_models(manifest, settings):
+    """The batch has to evaluate the model the application really uses: environment before backend/.env, as in server.py."""
+    for operation, o in manifest["operations"].items():
+        name = MODEL_SETTINGS[operation]
+        configured = os.environ.get(name, settings.get(name)) or (application.MODELS["writing"] if operation == "writing" else None)
+        if configured and configured != o["model"]:
+            raise Refused(f"{name} is set to {configured}, but the approval is for {o['model']}.")
 
 
 def note_exposure(name, sha, mode):
@@ -268,6 +325,14 @@ def cmd_plan(args):
     draft = {k: v for k, v in plan.items() if k in authorization.PLAN_FIELDS}
     draft["dataset"] = {"name": data["dataset"], "version": data["version"], "sha256": digest(data)}
     draft["application"] = application.identity(REPO / "backend")
+    try:
+        draft["accounting_id"] = accounting.store_id()
+        used = dict(accounting.used_runs()).get(draft["run_id"])
+    except Refused as e:
+        if args.write:
+            raise
+        print(f"Note: {e}")
+        draft["accounting_id"], used = "none yet", None
     problems = authorization.check_structure(draft)
     if problems:
         raise EvaluationError("The plan is not complete: " + "; ".join(problems))
@@ -282,7 +347,8 @@ def cmd_plan(args):
               f"${p['input']}/${p['cached_input']}/${p['output']} per million; worst case ${most:.4f}")
         if n > o["max_requests"]:
             raise EvaluationError(f"{op}: the scenarios need {n} requests, more than the limit.")
-    print(f"Worst case together ${ceiling:.4f}; the run stops before ${draft['ceiling_usd']:.2f} could be exceeded. Prices: {draft['pricing']['source']}, {draft['pricing']['checked_on']}.")
+    print(f"Each request is reserved at {draft['pricing']['highest_tier_factor']} times these prices, because the provider's service tier is not known beforehand. Stops with more than {draft['max_critical_failures']} potential critical failure(s)." + (f" THIS RUN ID HAS BEEN USED: {used}" if used else ""))
+    print(f"Worst case together ${ceiling:.4f} at these prices; the run stops before ${draft['ceiling_usd']:.2f} could be exceeded. Prices: {draft['pricing']['source']}, {draft['pricing']['checked_on']}.")
     draft["plan_sha256"] = authorization.plan_digest(draft)
     draft["approval"] = {"approved": False, "approved_by": "", "expires_at": "", "plan_sha256": ""}
     if args.write:
@@ -292,6 +358,20 @@ def cmd_plan(args):
         write_json(path, draft)
         print(f"Form written to {path}. It authorises nothing until the owner fills in `approval`.")
     print("Nothing was sent.")
+    return 0
+
+
+def cmd_ledger(args):
+    """Where used runs are remembered. Shared by every checkout of this user on this computer."""
+    network.seal()
+    if args.init:
+        accounting.create_store()
+        print(f"Created {accounting.STORE}. Keep it: without it, approvals cannot be used.")
+        return 0
+    runs = accounting.used_runs()
+    print(f"{accounting.STORE}: {len(runs)} run(s)")
+    for name, known in runs:
+        print(f"  {name}: {known}")
     return 0
 
 
@@ -334,7 +414,7 @@ def parser():
     c.add_argument("--scenario", action="append", help="repeat for several")
     c.add_argument("--feature", choices=("conversation", "writing", "cleanup"))
     c.add_argument("--evidence", action="append", choices=tuple(history.SOURCES), help="for replay; all by default")
-    c.add_argument("--recording", help="for replay: the recorded answers of a live run (evaluation/local/ledger/RUN.recording.jsonl), with --dataset")
+    c.add_argument("--recording", help="for replay: the recorded answers of a live run (.writewise-evaluation/RUN.recording.jsonl in the user folder), with --dataset")
     c.add_argument("--backend", help="another copy of the backend folder, to compare versions")
     c.add_argument("--out")
     c.add_argument("--authorization", help="live only: the file written by the owner")
@@ -343,6 +423,8 @@ def parser():
     c = add("free", cmd_free, "everything that costs nothing: all datasets, all recorded evidence, timing")
     c.add_argument("--backend")
     c.add_argument("--out", help="folder for the results")
+    c = add("ledger", cmd_ledger, "show which live runs have been used on this computer")
+    c.add_argument("--init", action="store_true", help="create the accounting store, once per computer")
     c = add("report", cmd_report, "show a result file in readable form")
     c.add_argument("file")
     c = add("compare", cmd_compare, "compare two result files of the same dataset")

@@ -46,7 +46,10 @@ class Gate:
     def stop(self, why):
         self.stopped = self.stopped or why
         if self.ledger:
-            self.ledger.close("stopped: " + why)
+            try:
+                self.ledger.close("stopped: " + why)
+            except OSError:
+                pass  # a ledger that cannot be written has no "closed" line and stays open with every request it knows; this run is over anyway
         raise Refused(why)
 
     async def handle(self, client_name, request):
@@ -81,7 +84,8 @@ class Gate:
     async def _send(self, scenario, step, operation, request, raw, url, exchange):
         try:
             authorization.check_request(self.manifest, operation, request.method, url, raw, request.headers, self._key)
-            worst = authorization.worst_case(self.manifest, operation, len(raw))
+            # At the dearest tier, for every request: that one answer came from the standard tier does not prove the next one will.
+            worst = authorization.worst_case(self.manifest, operation, len(raw)) * self.manifest["pricing"]["highest_tier_factor"]
             self.ledger.reserve(scenario, step, operation, worst)
         except Exception as e:
             self.stop(str(e) if isinstance(e, Refused) else f"{scenario}: the request could not be checked ({type(e).__name__})")
@@ -93,11 +97,16 @@ class Gate:
                 response = await self.live_transport.handle_async_request(request)
                 data = await response.aread()
             exchange["latency_ms"] = int((time.perf_counter() - started) * 1000)
+            exchange["response_text"] = data.decode("utf-8", "replace")  # kept here in case the recording cannot be written
             self.ledger.record(scenario, step, operation, data, response.status_code)
+            del exchange["response_text"]
             problem = self._read(scenario, step, operation, response, data, worst, exchange)
         except BaseException as e:
             # Whatever went wrong after sending: the request counts, at its worst case, and nothing follows it.
-            self.ledger.settle(scenario, step, outcome=f"unknown: {type(e).__name__}")
+            try:
+                self.ledger.settle(scenario, step, outcome=f"unknown: {type(e).__name__}", problem="the outcome of a request is not known")
+            except OSError:
+                pass  # it was reserved, and without a settled line it counts at its worst case
             self.stop(f"{scenario}: no usable answer from the provider ({type(e).__name__}); the request stays counted at its worst case")
         if problem:
             self.stop(f"{scenario}: {problem}")
@@ -111,24 +120,30 @@ class Gate:
             body = None
         if not isinstance(body, dict):
             body = {}
-        usage = usage_of(body)
-        approved = authorization.is_model(body.get("model"), self.manifest["operations"][operation]["model"]) and body.get("service_tier") in authorization.STANDARD_TIER
+        usage, tier, o = usage_of(body), body.get("service_tier"), self.manifest["operations"][operation]
+        ours = authorization.is_model(body.get("model"), o["model"])
         # Another model or tier has another price, so its cost is not known.
-        cost = authorization.actual_cost(self.manifest, operation, usage) if approved else None
-        exchange.update(http_status=response.status_code, usage=usage, cost_usd=cost, provider_model=body.get("model"), service_tier=body.get("service_tier"), raw_answer=answer_text(body))
-        self.ledger.settle(scenario, step, outcome=f"http {response.status_code}", latency_ms=exchange["latency_ms"], cost_usd=cost, service_tier=body.get("service_tier"),
-                           request_id=response.headers.get("x-request-id"), answer_sha256=authorization.answer_sha256(data.decode("utf-8", "replace").encode("utf-8")), **usage)
+        standard = authorization.actual_cost(self.manifest, operation, usage) if ours and (tier == authorization.CONFIRMED or tier in authorization.UNCONFIRMED) else None
+        factor = 1 if tier == authorization.CONFIRMED else self.manifest["pricing"]["highest_tier_factor"]
+        cost = None if standard is None else round(standard * factor, 6)
+        bound = authorization.worst_case(self.manifest, operation, exchange["request_bytes"])
+        problem = None
         if response.status_code != 200:
-            return f"the provider answered HTTP {response.status_code}"
-        if not authorization.is_model(body.get("model"), self.manifest["operations"][operation]["model"]):
-            return f"the provider answered with another model ({body.get('model')})"
-        if body.get("service_tier") not in authorization.STANDARD_TIER:
-            return f"the provider used the service tier {body.get('service_tier')!r}, whose price was not approved"
-        if authorization.usage_problem(usage):
-            return f"the provider reported {authorization.usage_problem(usage)}; the worst case stays counted"
-        if cost is not None and cost > worst:
-            return f"the request cost ${cost:.4f}, more than the worst case of ${worst:.4f} that was worked out, so the limit cannot be relied on"
-        return None
+            problem = f"the provider answered HTTP {response.status_code}"
+        elif not ours:
+            problem = f"the provider answered with another model ({body.get('model')})"
+        elif tier != authorization.CONFIRMED and tier not in authorization.UNCONFIRMED:
+            problem = f"the provider used the service tier {tier!r}, whose price was not approved"
+        elif authorization.usage_problem(usage):
+            problem = f"the provider reported {authorization.usage_problem(usage)}; the worst case stays counted"
+        elif cost is None:
+            problem = "the provider reported no token counts, so the cost is not known; the worst case stays counted"
+        elif standard > bound:
+            problem = f"the request cost ${standard:.4f}, more than the worst case of ${bound:.4f} that was worked out, so the limit cannot be relied on"
+        exchange.update(http_status=response.status_code, usage=usage, cost_usd=cost, provider_model=body.get("model"), service_tier=tier, raw_answer=answer_text(body))
+        self.ledger.settle(scenario, step, outcome=f"http {response.status_code}", latency_ms=exchange["latency_ms"], cost_usd=cost, service_tier=tier, problem=problem,
+                           request_id=response.headers.get("x-request-id"), answer_sha256=authorization.answer_sha256(data.decode("utf-8", "replace").encode("utf-8")), **usage)
+        return problem
 
 
 class EvaluationTransport(httpx2.AsyncBaseTransport):

@@ -24,6 +24,7 @@ IMPORTS = {"re", "dataclasses", "typing", "json", "logging", "os", "time", "coll
            "fastapi", "fastapi.responses", "fastapi.exceptions", "starlette.middleware.cors", "pydantic", "dotenv"}
 # Modules of which only these names may be taken.
 ONLY = {"dotenv": {"load_dotenv"}, "urllib.parse": {"urlsplit"}, "os": set(), "logging": set()}
+MODULES = {"os", "sys", "subprocess", "socket", "importlib", "builtins", "ctypes", "shutil"}  # not to be reached through the names of other modules
 ERRORS = {"APIConnectionError", "APIStatusError", "APITimeoutError", "AuthenticationError", "BadRequestError", "NotFoundError", "PermissionDeniedError", "RateLimitError",
           "UnprocessableEntityError"}
 PLACEHOLDER_KEY = "evaluation-placeholder-not-a-key"
@@ -64,6 +65,10 @@ def scan(backend: Path) -> list:
                     found.append(f"{at(node)} imports {node.module}")
                 elif node.module in ONLY:
                     found += [f"{at(node)} imports {a.name} from {node.module}" for a in node.names if a.name not in ONLY[node.module] or a.asname]
+                else:
+                    found += [f"{at(node)} imports {a.name} from {node.module}" for a in node.names if a.name in MODULES]
+            elif isinstance(node, ast.Attribute) and node.attr in MODULES:
+                found.append(f"{at(node)} reaches {node.attr} through another module")
             elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.attr not in {"openai": ERRORS, "os": {"environ"}}.get(node.value.id, {node.attr}):
                 found.append(f"{at(node)} uses {node.value.id}.{node.attr}")
             elif isinstance(node, ast.Call):

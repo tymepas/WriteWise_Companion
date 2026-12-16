@@ -127,7 +127,7 @@ def performance(results, mode) -> dict:
     return {"mode": mode, "application_ms": distribution([s["application_ms"] for s in steps]),
             "application_ms_means": "time in the application on this computer without the provider; not what a user waits",
             "provider_latency_ms": distribution([e.get("latency_ms") for e in live]) if live else "not measured (no provider was called)",
-            "provider_requests": len(live), "service_tiers_answered": dict(Counter(str(e.get("service_tier")) for e in live)) if live else None, "tokens": {k: total(k) for k in ("input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens")} if live else None,
+            "provider_requests": len(live), "price_not_confirmed_by_the_service_tier": sum(e.get("service_tier") != "default" for e in live) if live else None, "service_tiers_answered": dict(Counter(str(e.get("service_tier")) for e in live)) if live else None, "tokens": {k: total(k) for k in ("input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens")} if live else None,
             "estimated_cost_usd": round(sum(e["worst_usd"] if e["cost_usd"] is None else e["cost_usd"] for e in live), 6) if live else 0,
             "requests_without_a_reported_cost (counted at their worst case)": sum(e["cost_usd"] is None for e in live)}
 

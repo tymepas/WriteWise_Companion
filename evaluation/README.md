@@ -23,10 +23,13 @@ does nothing without a file written by the owner.
 .\.venv\Scripts\python.exe -m evaluation report evaluation/local/a.json
 
 # the recorded answers of an approved live run, once more and free
-.\.venv\Scripts\python.exe -m evaluation run --mode replay --dataset writing-dev --recording evaluation/local/ledger/RUN.recording.jsonl
+.\.venv\Scripts\python.exe -m evaluation run --mode replay --dataset writing-dev --recording "$HOME\.writewise-evaluation\RUN.recording.jsonl"
 
 # see what a proposed paid batch would send and cost, without sending it
-.\.venv\Scripts\python.exe -m evaluation plan evaluation/plans/phase-5-writing.json
+.\.venv\Scripts\python.exe -m evaluation plan evaluation/plans/phase-5-writing-1a.json
+
+# which live runs have been used on this computer, from any checkout
+.\.venv\Scripts\python.exe -m evaluation ledger
 ```
 
 A missing or misspelled mode ends with an error. No command asks a question.
@@ -42,6 +45,7 @@ A missing or misspelled mode ends with an error. No command asks a question.
 | `history.py` | evidence of earlier phases and its replay |
 | `report.py`, `review.py`, `performance.py` | reports and comparisons, blind human review, timing of the checks |
 | `plans/`, `examples/` | proposed live batches and file forms. None of them authorises anything |
-| `local/` | results, ledgers, approvals, private datasets, review keys. Ignored by Git |
+| `local/` | results, approvals, private datasets, review keys. Ignored by Git |
+| `.writewise-evaluation` in the user's folder | ledgers and recordings of live runs, shared by all checkouts. Created by the owner with `ledger --init` |
 
-Read next: [framework and safety](../docs/EVALUATION_FRAMEWORK.md), [datasets](../docs/EVALUATION_DATASETS.md), [protocol](../docs/EVALUATION_PROTOCOL.md), [results](../docs/PHASE_5_EVALUATION_REPORT.md), [first live batch](../docs/phase-5-evaluation/live-batch-1-writing.md), [review package for the owner](../docs/phase-5-evaluation/owner-review.md).
+Read next: [framework and safety](../docs/EVALUATION_FRAMEWORK.md), [datasets](../docs/EVALUATION_DATASETS.md), [protocol](../docs/EVALUATION_PROTOCOL.md), [results](../docs/PHASE_5_EVALUATION_REPORT.md), [first live batches](../docs/phase-5-evaluation/live-batch-1a-1b.md), [review package for the owner](../docs/phase-5-evaluation/owner-review.md).

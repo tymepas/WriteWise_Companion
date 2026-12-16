@@ -82,10 +82,18 @@ def _audit(event, args):
         _refuse(f"child process ({event})")
     elif event in _FILES and args and isinstance(args[0], (str, bytes)):
         name = os.fsdecode(args[0]).replace("/", "\\")
-        if name.startswith("\\\\") and (name[2:4] not in ("?\\", ".\\") or name[4:8].upper() == "UNC\\"):
+        if name.startswith("\\\\") and (name[2:4] not in ("?\\", ".\\") or name[4:8].upper() == "UNC\\") or name.startswith("\\??\\") or "GLOBALROOT" in name.upper():
             _refuse(f"network share ({name})")
-        if name.endswith(".env") and _state["sealed"] and os.path.normcase(os.path.abspath(name)) == _SECRET:
+        if _state["sealed"] and _is_secret(name):
             _refuse("backend/.env, which holds the real key")
+
+
+def _is_secret(name) -> bool:
+    """Whatever it is called: Windows knows one file under many names."""
+    try:
+        return os.path.samefile(name, _SECRET)
+    except (OSError, ValueError):
+        return os.path.normcase(os.path.abspath(name)) == _SECRET
 
 
 def _guard_resolver():

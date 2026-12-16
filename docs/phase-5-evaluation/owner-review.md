@@ -9,7 +9,7 @@ Nothing here is decided, scored or validated. Everything marked "proposed" was w
 | [3](#3-your-private-test-set) | a test set the developers never see | a few hours, can be shared out |
 | [4](#4-release-criteria) | decide the release criteria | about 30 minutes |
 
-The first live batch has its own page: [live-batch-1-writing.md](live-batch-1-writing.md).
+The first live batches have their own page: [live-batch-1a-1b.md](live-batch-1a-1b.md). After batch 1A you read its three answers, whatever the checks say.
 
 This page is tracked by Git. To keep your answers to yourself, fill in a copy: `Copy-Item docs/phase-5-evaluation/owner-review.md evaluation/local/owner-review-filled.md`.
 

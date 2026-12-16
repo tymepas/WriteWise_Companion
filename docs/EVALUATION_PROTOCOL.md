@@ -20,6 +20,8 @@ No warning is not proof that a reply is safe. A seeded defect in Writing Studio 
 **Three kinds of judgement, never mixed:** exact checks (figures, required and forbidden content, length, ledger); people (natural, suitable, useful, complete); an AI judge. The last is not built. If it ever is, it needs its own
 approval, its disagreement with people must be shown, and a judge of the same model family shares the generator's blind spots.
 
+**A failed critical check of a live answer is a potential failure** until a person has read it. The batch stops when there are more than its approval allows.
+
 **Verdicts:** `fail` if a critical check fails (meaning, figure, promise), `conditional pass` if only a quality check does, else `pass`. The application and the model get separate verdicts. A well-written text that changes a fact fails.
 
 **Length:** the 20% tolerance applies where the user had asked for a short reply and the instruction adds nothing. Added content may make a reply longer.
@@ -50,7 +52,8 @@ With two result files it shows pairs, unlabelled, in random and balanced order. 
 | | |
 |---|---|
 | Proposed release criteria with reasons, none approved | [owner-review.md](phase-5-evaluation/owner-review.md#4-release-criteria) |
-| Live batch 1, Writing Studio: 23 requests, ceiling $0.75, not approved | [live-batch-1-writing.md](phase-5-evaluation/live-batch-1-writing.md) |
+| Live batches 1A (3 requests, $0.60) and 1B (20 requests, provisionally $1.00), Writing Studio, not approved | [live-batch-1a-1b.md](phase-5-evaluation/live-batch-1a-1b.md) |
+| The first plan for all 23, historical | [live-batch-1-writing.md](phase-5-evaluation/live-batch-1-writing.md) |
 
 Later, each with its own approval:
 

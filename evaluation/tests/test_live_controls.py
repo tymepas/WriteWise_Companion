@@ -13,6 +13,7 @@ from evaluation.accounting import Ledger, Refused, read_lines
 from evaluation.application import MODELS, PLACEHOLDER_KEY, Application
 from evaluation.common import LOCAL, REPO, digest, load_json
 from evaluation.provider import Gate
+from evaluation.tests.conftest import STORE_ID
 from evaluation.runner import Runner
 
 WRITE = {"mode": "grammar", "input": "She have a cat."}
@@ -20,7 +21,7 @@ CODE = {"backend_sha256": "c" * 64, "framework_sha256": "f" * 64, "packages": {"
 
 
 class FakeProvider(httpx2.AsyncBaseTransport):
-    def __init__(self, *, status=200, model=None, error=None, usage=True, tier=None, raw=None, text=None):
+    def __init__(self, *, status=200, model=None, error=None, usage=True, tier="default", raw=None, text=None):
         self.status, self.model, self.error, self.usage, self.tier, self.raw, self.text, self.requests = status, model, error, usage, tier, raw, text, []
 
     async def handle_async_request(self, request):
@@ -49,8 +50,8 @@ DATA = {"dataset": "tiny", "version": "1.0.0", "scenarios": [{"id": "a"}, {"id":
 def manifest(**changes):
     m = {"run_id": "test-run-001", "purpose": "test", "provider": "openai", "dataset": {"name": "tiny", "version": "1.0.0", "sha256": digest(DATA)}, "scenarios": ["a", "b"],
          "operations": {"writing": {"model": MODELS["writing"], "reasoning_effort": None, "max_requests": 2, "max_request_bytes": 20000, "max_output_tokens": 800}},
-         "max_requests": 2, "ceiling_usd": 1.0, "retries": 0, "application": CODE,
-         "pricing": {"usd_per_million": {MODELS["writing"]: {"input": 1.0, "cached_input": 0.1, "output": 10.0}}, "source": "invented for this test", "checked_on": "2026-12-16"}}
+         "max_requests": 2, "ceiling_usd": 1.0, "retries": 0, "max_critical_failures": 0, "accounting_id": STORE_ID, "application": CODE,
+         "pricing": {"usd_per_million": {MODELS["writing"]: {"input": 1.0, "cached_input": 0.1, "output": 10.0}}, "highest_tier_factor": 2, "source": "invented for this test", "checked_on": "2026-12-16"}}
     m.update(changes)
     m["plan_sha256"] = authorization.plan_digest(m)
     m["approval"] = {"approved": True, "approved_by": "nobody, this is a test", "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(), "plan_sha256": m["plan_sha256"]}
@@ -103,7 +104,8 @@ def operation(**changes):
     (approval(approved=False), "not been approved"), (approval(approved="yes"), "not been approved"), (approval(approved_by=""), "not been approved"), (approval(expires_at=None), "not been approved"),
     (approval(expires_at="2026-01-01T00:00:00+00:00"), "expired"), (approval(expires_at="soon"), "time zone"), (approval(expires_at="2099-01-01T00:00:00"), "time zone"),
     (approval(plan_sha256="0" * 64), "digest does not match"), ({**manifest(), "example": True}, "example"),
-    (manifest(retries=1), "`retries` must be 0"), (manifest(retries=False), "`retries` must be 0"), (manifest(provider="anthropic"), "not one the application uses"),
+    (manifest(retries=1), "`retries` must be 0"), (manifest(max_critical_failures=-1), "max_critical_failures"), (manifest(max_critical_failures=True), "max_critical_failures"), (manifest(max_critical_failures=None), "max_critical_failures"), (without("max_critical_failures"), "malformed"), (without("accounting_id"), "malformed"),
+    (changed_after_approval("accounting_id", "another-store"), "digest does not match"), (changed_after_approval("max_critical_failures", 9), "digest does not match"), (manifest(retries=False), "`retries` must be 0"), (manifest(provider="anthropic"), "not one the application uses"),
     (manifest(scenarios=["a", "b", "c"]), "scenarios are not the approved ones"), (manifest(operations={"transcription": {}}), "cannot be authorised"),
     (manifest(ceiling_usd=0), "above 0"), (manifest(ceiling_usd=True), "above 0"), (manifest(max_requests="2"), "whole number"), (operation(max_output_tokens=-1), "whole number"),
     (operation(model="gpt-unpriced"), "no valid price"), (operation(reasoning_effort=0), "reasoning_effort"), (operation(reasoning_effort="huge"), "reasoning_effort"),
@@ -157,7 +159,7 @@ def test_authorisations_stay_out_of_the_repository():
 def live(tmp_path, m=None, provider=None, resume=False):
     m = m or manifest()
     provider = provider or FakeProvider()
-    ledger = Ledger(m, resume=resume, directory=tmp_path / "ledger")
+    ledger = Ledger(m, resume=resume)
     return Gate("live", manifest=m, ledger=ledger, live_transport=provider, key=PLACEHOLDER_KEY), ledger, provider
 
 
@@ -201,14 +203,14 @@ def test_a_failed_request_counts_once_is_never_repeated_and_ends_the_run(tmp_pat
     assert ledger.closed.startswith("stopped")
     ledger.release()
     with pytest.raises(Refused, match="already been used"):
-        Ledger(gate.manifest, resume=True, directory=tmp_path / "ledger")
+        Ledger(gate.manifest, resume=True)
 
 
 @pytest.mark.parametrize("provider, why", [
     ({"model": "gpt-something-else"}, "another model"), ({"model": MODELS["writing"] + "-pro"}, "another model"), ({"model": MODELS["writing"] + "x"}, "another model"), ({"tier": "priority"}, "service tier"),
     ({"usage": {"input_tokens_details": {"cached_tokens": 10 ** 9}}}, "contradict"), ({"usage": {"output_tokens": -5}}, "whole numbers"), ({"usage": {"output_tokens": "100"}}, "whole numbers"),
-    ({"usage": {"output_tokens": 10 ** 6}}, "more than the worst case"), ({"raw": b"[1, 2]"}, "another model"), ({"raw": b"<html>"}, "another model"), ({"raw": b'{"output": [null]}'}, "no usable answer"),
-], ids=["other model", "longer name", "similar name", "tier", "cached above input", "negative", "text", "dearer than possible", "list", "no JSON", "null item"])
+    ({"usage": {"output_tokens": 10 ** 6}}, "more than the worst case"), ({"usage": False}, "no token counts"), ({"raw": b"[1, 2]"}, "another model"), ({"raw": b"<html>"}, "another model"), ({"raw": b'{"output": [null]}'}, "no usable answer"),
+], ids=["other model", "longer name", "similar name", "tier", "cached above input", "negative", "text", "dearer than possible", "no usage", "list", "no JSON", "null item"])
 def test_an_answer_that_does_not_fit_the_plan_ends_the_run(tmp_path, provider, why):
     """None of them may raise what is left to spend, and what arrived is kept."""
     gate, ledger, fake = live(tmp_path, provider=FakeProvider(**provider))
@@ -375,12 +377,12 @@ def test_the_worst_case_is_not_below_what_a_request_can_cost():
     """Bytes bound tokens from above, also for scripts where a character is several bytes."""
     assert authorization.worst_case(manifest(), "writing", 5000) == ((5000 + 1000) * 1.0 + 800 * 10.0) / 1e6
     assert authorization.worst_case(priced(cache_write=1.25), "writing", 5000) == ((5000 + 1000) * 1.25 + 800 * 10.0) / 1e6
-    usage = {"input_tokens": 1000, "cached_tokens": 0, "output_tokens": 0}
-    assert authorization.actual_cost(priced(cache_write=1.25), "writing", usage) == 0.00125 and authorization.actual_cost(manifest(), "writing", usage) == 0.001
+    usage = {"input_tokens": 1000, "cached_tokens": 0, "output_tokens": 100}
+    assert authorization.actual_cost(priced(cache_write=1.25), "writing", usage) == 0.00225 and authorization.actual_cost(manifest(), "writing", usage) == 0.002
 
 
 def test_no_second_request_while_one_is_in_flight(tmp_path):
-    ledger = Ledger(manifest(), directory=tmp_path)
+    ledger = Ledger(manifest())
     ledger.reserve("a", 1, "writing", 0.01)
     with pytest.raises(Refused, match="in flight"):
         ledger.reserve("b", 1, "writing", 0.01)
@@ -390,12 +392,13 @@ def test_no_second_request_while_one_is_in_flight(tmp_path):
 # ---------- Restarts ----------
 
 def test_a_crash_resets_nothing(tmp_path):
-    ledger = Ledger(manifest(), directory=tmp_path)
-    ledger.reserve("a", 1, "writing", 0.4)  # sent, and then the process died
+    ledger = Ledger(manifest())
+    ledger.reserve("a", 1, "writing", 0.4)
+    ledger.settle("a", 1, outcome="http 200")  # no cost known; and then the process died
     ledger.release()
     with pytest.raises(Refused, match="interrupted after 1 request"):
-        Ledger(manifest(), directory=tmp_path)
-    again = Ledger(manifest(), resume=True, directory=tmp_path)
+        Ledger(manifest())
+    again = Ledger(manifest(), resume=True)
     assert again.count() == 1 and again.spent() == 0.4
     with pytest.raises(Refused, match="already been sent once"):
         again.reserve("a", 1, "writing", 0.01)
@@ -407,44 +410,53 @@ def test_a_crash_resets_nothing(tmp_path):
     again.release()
     for resume in (False, True):
         with pytest.raises(Refused, match="already been used"):
-            Ledger(manifest(), resume=resume, directory=tmp_path)
+            Ledger(manifest(), resume=resume)
+
+
+def test_a_request_whose_outcome_is_not_known_ends_the_run_also_after_a_crash():
+    ledger = Ledger(manifest())
+    ledger.reserve("a", 1, "writing", 0.4)  # perhaps sent, and then the process died
+    ledger.release()
+    for resume in (False, True):
+        with pytest.raises(Refused, match="already been used .stopped: the outcome of a is not known"):
+            Ledger(manifest(), resume=resume)
 
 
 def test_a_run_id_cannot_be_reused_for_another_plan(tmp_path):
-    Ledger(manifest(), directory=tmp_path).release()
+    Ledger(manifest()).release()
     with pytest.raises(Refused, match="different plan"):
-        Ledger(manifest(ceiling_usd=0.5), resume=True, directory=tmp_path)
+        Ledger(manifest(ceiling_usd=0.5), resume=True)
 
 
 def test_a_damaged_ledger_allows_nothing(tmp_path):
-    ledger = Ledger(manifest(), directory=tmp_path)
+    ledger = Ledger(manifest())
     ledger.reserve("a", 1, "writing", 0.1)
     ledger.release()
     text = ledger.path.read_text(encoding="utf-8")
     for damaged in (text[:-20], text[:-1], "", "not json\n"):
         ledger.path.write_text(damaged, encoding="utf-8")
         with pytest.raises(Refused, match="damaged"):
-            Ledger(manifest(), resume=True, directory=tmp_path)
+            Ledger(manifest(), resume=True)
 
 
 def test_a_missing_ledger_is_not_a_fresh_start(tmp_path):
-    ledger = Ledger(manifest(), directory=tmp_path)
+    ledger = Ledger(manifest())
     ledger.reserve("a", 1, "writing", 0.1)
     ledger.record("a", 1, "writing", b"{}")
     ledger.release()
     text = ledger.path.read_text(encoding="utf-8")
     ledger.path.unlink()
     with pytest.raises(Refused, match="ledger is missing"):
-        Ledger(manifest(), directory=tmp_path)
+        Ledger(manifest())
     ledger.path.write_text(text.split("\n")[0] + "\n", encoding="utf-8")  # its last lines cut off, but the answer is there
     with pytest.raises(Refused, match="damaged"):
-        Ledger(manifest(), resume=True, directory=tmp_path)
+        Ledger(manifest(), resume=True)
 
 
 def test_every_line_is_forced_to_the_disk(tmp_path, monkeypatch):
     forced, real = [], os.fsync
     monkeypatch.setattr(os, "fsync", lambda fd: forced.append(fd) or real(fd))
-    ledger = Ledger(manifest(), directory=tmp_path)
+    ledger = Ledger(manifest())
     ledger.reserve("a", 1, "writing", 0.1)
     ledger.record("a", 1, "writing", b"{}")
     ledger.settle("a", 1, outcome="http 200")
@@ -452,10 +464,177 @@ def test_every_line_is_forced_to_the_disk(tmp_path, monkeypatch):
     ledger.release()
 
 
+# ---------- The store that every checkout shares ----------
+
+def test_the_store_is_the_users_not_the_checkouts(tmp_path):
+    source = (REPO / "evaluation" / "accounting.py").read_text(encoding="utf-8")
+    assert 'STORE = Path.home() / ".writewise-evaluation"' in source and "environ" not in source and "REPO" not in source and "LOCAL" not in source.replace("%LOCALAPPDATA%", "")
+    with pytest.raises(TypeError):
+        Ledger(manifest(), directory=tmp_path)  # there is no way to ask for another place
+
+
+def test_without_a_store_nothing_is_sent(store):
+    marker = store / "store.json"
+    text = marker.read_text(encoding="utf-8")
+    for damaged in (None, "", "{}", '{"store_id": 5}', "not json"):
+        marker.unlink(missing_ok=True)
+        if damaged is not None:
+            marker.write_text(damaged, encoding="utf-8")
+        with pytest.raises(Refused, match="missing or damaged"):
+            Ledger(manifest())
+    marker.write_text(text, encoding="utf-8")
+    Ledger(manifest()).release()
+
+
+def test_a_store_is_never_created_over_another_one(store, monkeypatch):
+    from evaluation import accounting
+    with pytest.raises(Refused, match="exists already"):
+        accounting.create_store()
+    monkeypatch.setattr(accounting, "STORE", store.parent / "new" / "store")
+    first = accounting.create_store()
+    assert len(first) == 32 and accounting.store_id() == first != STORE_ID
+    with pytest.raises(Refused, match="another accounting store"):
+        Ledger(manifest())
+
+
+def test_a_store_that_cannot_be_written_refuses(store, monkeypatch):
+    real = open
+
+    def read_only(path, mode="r", *args, **kwargs):
+        if str(path).startswith(str(store)) and mode != "r":
+            raise PermissionError("read-only")
+        return real(path, mode, *args, **kwargs)
+    monkeypatch.setattr("builtins.open", read_only)
+    with pytest.raises(Refused, match="cannot be written"):
+        Ledger(manifest())
+
+
+@pytest.mark.parametrize("failing, requests", [("reserved", 0), ("settled", 1)])
+def test_a_ledger_that_fails_during_the_run_ends_it(tmp_path, monkeypatch, failing, requests):
+    gate, ledger, provider = live(tmp_path)
+    append = ledger._append
+
+    def full(record):
+        if record["event"] in (failing, "closed"):
+            raise OSError("disk full")
+        append(record)
+    monkeypatch.setattr(ledger, "_append", full)
+    with pytest.raises(Exception, match="could not be checked|no usable answer|stopped"):
+        asyncio.run(generate(gate, ("a", 1), ("b", 1)))
+    assert len(provider.requests) == requests and gate.stopped
+    ledger.release()
+    assert ledger.count() == requests and ledger.spent() == sum(a["worst_usd"] for a in ledger.attempts.values())
+    if requests:  # what was sent is still known afterwards, and nothing can follow it
+        assert sum(line["event"] == "reserved" for line in read_lines(ledger.path)) == 1
+        with pytest.raises(Refused, match="outcome of a is not known"):
+            Ledger(gate.manifest, resume=True)
+
+
+def refused(result, why):
+    assert result["exit"] == 2 and why in result["error"] and result.get("sent", []) == [], result
+
+
+def test_an_approval_used_in_one_checkout_is_used_in_every_checkout(checkouts):
+    """checkouts_probe.py: the real commands in two copies of the repository, with a fake provider."""
+    assert "error" not in checkouts, checkouts.get("error")
+    refused(checkouts["no store"], "ledger --init")
+    assert checkouts["init"]["exit"] == 0
+    refused(checkouts["init again, other checkout"], "exists already")
+    first = checkouts["1a in a"]
+    assert first["exit"] == 0 and first["sent"] == ["W5-07", "W5-01", "W5-19"] and first["report"]["ledger"]["ended"] == "complete"
+    # Another path and name for the approval, another place for the result, and --resume change nothing.
+    for again in ("1a again in a", "1a again in b", "1a again in b, resumed"):
+        refused(checkouts[again], "already been used")
+    refused(checkouts["approval of another store"], "another accounting store")
+    refused(checkouts["store damaged"], "missing or damaged")
+    assert checkouts["left in the checkouts"] == []
+
+
+def test_two_checkouts_cannot_run_one_approval_at_once(checkouts):
+    refused(checkouts["at once, in b"], "already in progress")
+    assert checkouts["at once, in a"]["exit"] == 0
+
+
+def test_the_second_batch_has_its_own_approval_and_its_own_count(checkouts):
+    refused(checkouts["1b with the approval of 1a"], "not the approved ones")
+    crashed, resumed = checkouts["1b in a, crash after the fifth"], checkouts["1b in b, resumed"]
+    assert crashed["exit"] == 9 and len(crashed["sent"]) == 5
+    refused(checkouts["1b in b, not resumed"], "interrupted after 5 request")
+    assert resumed["exit"] == 0 and len(resumed["sent"]) == 15 and not set(resumed["sent"]) & set(crashed["sent"])
+    ledger = resumed["report"]["ledger"]
+    assert ledger["requests"] == 20 and ledger["of_which_at_worst_case"] == 0 and ledger["remaining"]["requests"] == 0
+    assert resumed["report"]["to_review"] == {} and len(resumed["report"]["statuses"]) == 20
+    refused(checkouts["1b in a afterwards"], "already been used")
+
+
+@pytest.mark.parametrize("fault, sent, why", [
+    ("damaged W5-01", 2, "1 potential critical failure(s), 0 allowed. A person has to read: W5-01"), ("damaged W5-07", 1, "W5-07 (no_new_numbers ['15800']; numbers ['18,500'])"), ("damaged W5-19", 3, "W5-19 (include"),
+    ("priority", 1, "service tier 'priority'"), ("provider down", 1, "HTTP 503"), ("no usage", 1, "no token counts"), ("zero usage", 1, "no tokens for an answer"), ("other model answers", 1, "another model (gpt-other)")])
+def test_the_smoke_batch_stops(checkouts, fault, sent, why):
+    r = checkouts[fault]
+    assert r["exit"] == 1 and len(r["sent"]) == sent and why in r["error"] and r["escapes"] == []
+    assert r["report"]["ledger"]["ended"].startswith("stopped") and list(r["report"]["statuses"].values()).count("not run") == 3 - sent
+    assert r["report"]["to_review"]
+
+
+def test_a_fault_of_style_is_recorded_and_stops_nothing(checkouts):
+    r = checkouts["style W5-01"]
+    assert r["exit"] == 0 and len(r["sent"]) == 3 and r["report"]["to_review"] == {}
+
+
+def test_after_a_crash_nothing_follows_an_unknown_outcome(checkouts):
+    assert checkouts["crash at 2"]["exit"] == 9
+    refused(checkouts["after the crash, resumed"], "the outcome of W5-01 is not known")
+
+
+@pytest.mark.parametrize("fault, sent", [("crash at 5", 5), ("ledger full after sending", 1)])
+def test_after_sending_a_lost_ledger_line_lets_nothing_follow(checkouts, fault, sent):
+    """1B allows potential critical failures, so only this rule stands between a lost line and more requests."""
+    first = checkouts[f"1b, {fault}"]
+    assert first["exit"] in (1, 9) and len(first["sent"]) == sent == checkouts[f"1b, {fault}, reserved"]  # each one had been counted before it was sent
+    refused(checkouts[f"1b, {fault}, resumed in b"], "is not known")
+
+
+def test_the_ceiling_holds_whatever_the_projects_service_tier_is(checkouts):
+    """The provider need not name the tier it used. Every request is reserved at the dearest one, and booked at it unless the answer says otherwise."""
+    confirmed = checkouts["1a in a"]["report"]["ledger"]
+    for fault in ("tier not named", "tier auto"):
+        r = checkouts[fault]
+        assert r["exit"] == 0 and len(r["sent"]) == 3 and r["report"]["ledger"]["charged_usd"] == round(2 * confirmed["charged_usd"], 6)
+    # With the longest answers possible, 1A finishes under its ceiling of $0.60 at either price. Under the $0.27 first proposed it would have stopped.
+    for fault, cost in (("longest answers", 0.22425), ("longest answers, tier not named", 0.4485)):
+        longest = checkouts[fault]
+        assert longest["exit"] == 0 and len(longest["sent"]) == 3 and longest["report"]["ledger"]["charged_usd"] == pytest.approx(cost) and cost < 0.6
+    small = checkouts["longest answers, ceiling of 0.27"]
+    assert small["exit"] == 1 and len(small["sent"]) == 2 and "exceed the ceiling of $0.27" in small["error"]
+    # A tier nobody approved is booked at the dearest worst case, and it ends the run.
+    assert checkouts["priority"]["report"]["ledger"]["charged_usd"] == pytest.approx(2 * (5047 + 1000) * 2.5e-6 + 2 * 6000 * 12e-6, abs=0.002)
+
+
+def test_a_reason_to_stop_survives_a_ledger_that_cannot_be_closed(checkouts):
+    assert checkouts["ledger full after priority"]["exit"] == 1 and len(checkouts["ledger full after priority"]["sent"]) == 1
+    refused(checkouts["after the full ledger, resumed"], "service tier 'priority'")
+
+
+def test_a_replay_does_not_count_the_answer_of_another_model(checkouts):
+    changed = checkouts["longest answers, priority at the second"]
+    assert changed["exit"] == 1 and len(changed["sent"]) == 2 and changed["report"]["ledger"]["charged_usd"] <= 0.6
+    r = checkouts["its replay"]
+    assert r["exit"] == 2 and "no complete scenario" in r["error"]
+
+
+def test_an_answer_nobody_checked_is_read_before_anything_follows(checkouts):
+    refused(checkouts["unread, resumed"], "a person has to read: W5-07")
+
+
+def test_the_approved_model_has_to_be_the_one_in_use(checkouts):
+    refused(checkouts["other model configured"], "OPENAI_MODEL is set to gpt-other")
+
+
 def test_one_batch_runs_once_at_a_time(tmp_path):
-    first = Ledger(manifest(), directory=tmp_path)
+    first = Ledger(manifest())
     with pytest.raises(Refused, match="already in progress"):
-        Ledger(manifest(), resume=True, directory=tmp_path)
+        Ledger(manifest(), resume=True)
     first.release()
 
 

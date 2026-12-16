@@ -1,5 +1,7 @@
 # Live batch 1: Writing Studio (proposed, not authorised)
 
+> **Historical, kept as it was planned on 17 Dec 2026.** It was never approved or run and can no longer be: it has been split into [batches 1A and 1B](live-batch-1a-1b.md). Commands, limits and costs below are out of date.
+
 **Status: prepared only. Nothing has been sent, the $0.75 ceiling has not been approved, and no approval file exists.** Plan: [phase-5-writing.json](../../evaluation/plans/phase-5-writing.json).
 
 **Question:** does Writing Studio keep facts, figures, negations and conditions in every mode, and would the owner send its texts? It has never been evaluated, and it has no check of the meaning after the model.

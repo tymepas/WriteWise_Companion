@@ -193,7 +193,7 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | P5-09 | Product quality | Cleanup notes depend on the model (3 of 5) | Phase 4C | prompt | Live batch, then a prompt variant |
 | P5-10 | Known limit | Hindi and Hinglish words give no permission and support no fact | C5-081, 082; F5-053 | all checks | Decide on languages before production |
 | P5-11 | Unverified | Final Phase 4 code with a real model; Writing Studio quality; speech | none | | live plan |
-| P5-12 | Minor, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
+| P5-12 | Production privacy requirement, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
 
 **Nothing is classed as a confirmed critical blocker,** because nobody's words were silently changed in what was measured. P5-01 to P5-05 should be settled before production, and P5-05 could become critical once measured.
 Recommended order: live batch 1 for Writing Studio (P5-05), then P5-01, P5-02 and P5-06 together, each with new cases.
@@ -230,11 +230,35 @@ Confirmed on top of it: empty organisation and project headers would have gone o
 **Tests that protected nothing.** The reviewer removed 46 protections one by one; 17 removals went unnoticed. After the corrections 57 were removed one by one, and every removal is noticed. The live path now also runs once for real, with real sockets, against a server on this computer.
 
 **Second pass.** The reviewer checked the corrections: 23 of the 25 findings fixed, the source scan partly, and the reuse of an approval in a second checkout left as documented. It also ran the 23 planned requests against a local stand-in for OpenAI, found nine smaller things, and these were corrected too. The two that mattered:
-a harmless value of the service tier could have ended the paid batch at its first request, and the proposed ceiling may stop it early (see [live batch 1](phase-5-evaluation/live-batch-1-writing.md#cost)). Nobody has reviewed this last round of corrections except through its tests.
+a harmless value of the service tier could have ended the paid batch at its first request, and the proposed ceiling may stop it early (see the [first plan](phase-5-evaluation/live-batch-1-writing.md#cost)). These nine were reviewed on their own later (next section).
 
 **Known limitations of the framework** are listed in [EVALUATION_FRAMEWORK.md](EVALUATION_FRAMEWORK.md#known-limitations). The number of passing tests does not remove them.
 
 **Still not proven:** the encrypted connection to the real provider, including its certificate check, and that its answers look as expected. Only a paid request can show that.
+
+## Safety gate before the first live request
+
+17 Dec 2026, still without any provider request. Plan and commands: [live batches 1A and 1B](phase-5-evaluation/live-batch-1a-1b.md).
+
+- **One accounting store for all checkouts** of a user on a computer ([design](EVALUATION_FRAMEWORK.md#the-accounting-store)). Tried with two copies of the repository and the real commands: used, running and interrupted approvals are refused from the other copy, and nothing is counted anew.
+- **Batch 1 is split:** three smoke requests, then the other 20, each with its own run id, approval, count and ceiling.
+- **A potential critical failure now stops a batch,** and so do missing token counts. Before, both were only recorded.
+- **Every request is reserved at the price of the dearest service tier,** because the application names none and OpenAI need not say which one it used.
+
+**Independent review** by another AI agent that had seen none of this: of the nine corrections nobody had reviewed, seven hold, and the service tier and the source scan needed more. Ten findings in all; the ones that mattered:
+
+| Found | Now |
+|---|---|
+| With a project set to the Fast tier, the bill could have been twice what was booked, above the ceiling | reserved and booked at twice the price unless the answer names the standard tier |
+| 16 wrong answers to the three smoke scenarios pass every check | not corrected, because word lists cannot do it: the owner reads all three answers before 1B |
+| A replay could count the answer of another model for the approved one | left out and named |
+| Critical checks of cleanup and conversation answers did not stop a batch | they do |
+| A reason to stop was lost if the last line of the ledger could not be written | kept with the request |
+| Token counts of zero were booked as free | unknown cost, run ends |
+
+**Corrected before the commit:** the ceiling of batch 1A went from $0.27 to $0.60. Because every request is reserved at twice the price, $0.27 could have stopped a valid batch before its third request. And a request whose outcome is not known now ends a run also after a crash; before, batch 1B could have been resumed by hand.
+
+The review also confirmed that no probe got a fourth, an uncounted or an unapproved request out. A second look found four more small things. They and the two changes above were tested but not reviewed again. Removing each of 14 new protections makes a test fail.
 
 ## Measured, and how
 
@@ -253,13 +277,13 @@ a harmless value of the service tier could have ended the paid batch at its firs
 | Suite | Before | Now |
 |---|---|---|
 | Backend | 1,650 passed, 78 live tests skipped | the same |
-| Evaluation framework (new) | | 330 passed |
+| Evaluation framework (new) | | 377 passed |
 | Jest | 290 | 290 |
 | Playwright | 96 | 96 |
 | Integrated workflows | 9 | 9 |
-| **Together** | 2,045 | **2,375 passed, 0 failed, 0 expected failures** |
+| **Together** | 2,045 | **2,422 passed, 0 failed, 0 expected failures** |
 
-All run again on 17 Dec 2026, after the last change. All use fake providers; the 78 live tests of the backend stay skipped. The production build compiles. The difference is the new suite; no existing test was changed. `pytest backend evaluation` works in either order.
+Backend and evaluation were run again after the last change on 17 Dec 2026; the three frontend suites ran earlier that day, and nothing they test has changed since. All use fake providers; the 78 live tests of the backend stay skipped. The production build compiles. The difference is the new suite; no existing test was changed. `pytest backend evaluation` works in either order.
 
 ## Handover to Phase 6 (integration into the original WriteWise)
 

@@ -30,6 +30,7 @@
  "max_requests": 15,
  "ceiling_usd": 0.3,
  "retries": 0,
+ "max_critical_failures": 2,
  "pricing": {
   "usd_per_million": {
    "gpt-6.1-terra": {
@@ -39,6 +40,7 @@
     "cache_write": 1.25
    }
   },
+  "highest_tier_factor": 2,
   "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
   "checked_on": "2026-12-16"
  }

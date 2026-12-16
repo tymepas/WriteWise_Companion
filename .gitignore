@@ -82,5 +82,6 @@ credentials.json
 *.key
 .credentials
 
-# Evaluation: authorisations, request ledgers, private datasets, review keys and generated results
+# Evaluation: authorisations, private datasets, review keys and generated results
 /evaluation/local/
+.writewise-evaluation/

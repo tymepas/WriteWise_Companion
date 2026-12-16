@@ -398,7 +398,7 @@ def test_commands_explain_what_is_wrong(argv, why, capsys):
     assert why in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("plan", sorted((REPO / "evaluation" / "plans").glob("*.json")), ids=lambda p: p.stem)
+@pytest.mark.parametrize("plan", [p for p in sorted((REPO / "evaluation" / "plans").glob("*.json")) if p.stem != "phase-5-writing"], ids=lambda p: p.stem)
 def test_a_proposed_plan_can_be_inspected_and_authorises_nothing(plan, tmp_path, capsys):
     form = tmp_path / "form.json"
     assert cli.main(["plan", str(plan), "--write", str(form)]) == 0
@@ -411,7 +411,7 @@ def test_a_proposed_plan_can_be_inspected_and_authorises_nothing(plan, tmp_path,
     assert cli.main(["plan", str(plan), "--write", str(REPO / "evaluation" / "approved.json")]) == 2 and not (REPO / "evaluation" / "approved.json").exists()
 
 
-def test_an_approved_batch_from_start_to_end_with_a_fake_provider(tmp_path, monkeypatch, capsys):
+def test_an_approved_batch_from_start_to_end_with_a_fake_provider(tmp_path, monkeypatch, capsys, store):
     import contextlib
 
     import dotenv
@@ -421,7 +421,6 @@ def test_an_approved_batch_from_start_to_end_with_a_fake_provider(tmp_path, monk
     draft = load_json(form)
     draft["approval"] = {"approved": True, "approved_by": "a test", "expires_at": "2099-01-01T00:00:00+00:00", "plan_sha256": draft["plan_sha256"]}
     write_json(form, draft)
-    monkeypatch.setattr("evaluation.accounting.LEDGER_DIR", tmp_path / "ledger")
     run = ["run", "--mode", "live", "--dataset", "cleanup-dev", "--authorization", str(form), "--confirm", draft["run_id"], "--out", str(out)]
     run += [x for s in draft["scenarios"] for x in ("--scenario", s)]
     assert cli.main(run) == 2 and "sealed for free evaluation" in capsys.readouterr().err  # this process is
@@ -437,7 +436,7 @@ def test_an_approved_batch_from_start_to_end_with_a_fake_provider(tmp_path, monk
     assert len(provider.requests) == 13
     # What was recorded can be replayed, without a provider and with the same result.
     again = tmp_path / "again.json"
-    recorded = tmp_path / "ledger" / f"{draft['run_id']}.recording.jsonl"
+    recorded = store / f"{draft['run_id']}.recording.jsonl"
     assert cli.main(["run", "--mode", "replay", "--dataset", "cleanup-dev", "--recording", str(recorded), "--out", str(again)]) == 0
     assert load_json(again)["requests"] == {"answered_locally": 13, "sent_to_a_provider": 0, "unexpected_network_attempts": 0}
     shown = lambda path: {r["id"]: r["steps"][0]["response"] for r in load_json(path)["results"] if r["status"] == "run"}
@@ -448,14 +447,51 @@ def test_an_approved_batch_from_start_to_end_with_a_fake_provider(tmp_path, monk
     # A recording is tied to its run, its dataset and its ledger.
     text = recorded.read_text(encoding="utf-8")
     replay = lambda dataset="cleanup-dev", file=recorded: cli.main(["run", "--mode", "replay", "--dataset", dataset, "--recording", str(file), "--out", str(tmp_path / "x.json")])
-    for damaged in (text + text.split("\n")[0] + "\n", text.replace("Hello there.", "Invented."), text[:-5], text.replace(draft["run_id"], "another-run", 1)):
+    for damaged in (text + text.split("\n")[0] + "\n", text.replace("Hello there.", "Invented."), text.replace(draft["run_id"], "another-run", 1)):
         assert damaged != text
         recorded.write_text(damaged, encoding="utf-8")
         assert replay() == 2
     recorded.write_text(text, encoding="utf-8")
     with pytest.raises(EvaluationError, match="another dataset"):
         cli.recording(recorded, {**datasets.load("cleanup-dev"), "version": "9.9.9"})
+    recorded.write_text(text[:-5], encoding="utf-8")  # the last line was not finished: the other answers are still good
+    assert replay() == 0 and len([r for r in load_json(tmp_path / "x.json")["results"] if r["status"] == "run"]) == 12
+    recorded.write_text(text, encoding="utf-8")
     assert replay() == 0 and replay("writing-dev") == 2 and replay(file=form) == 2
+
+
+def test_the_first_plan_is_history_and_was_split_without_a_rest(capsys):
+    plans = {n: load_json(REPO / "evaluation" / "plans" / f"phase-5-writing{n}.json") for n in ("", "-1a", "-1b")}
+    assert len(plans[""]["scenarios"]) == 23 and sorted(plans["-1a"]["scenarios"] + plans["-1b"]["scenarios"]) == sorted(plans[""]["scenarios"])
+    assert len({p["run_id"] for p in plans.values()}) == 3 and plans["-1a"]["max_critical_failures"] == 0
+    assert cli.main(["plan", str(REPO / "evaluation" / "plans" / "phase-5-writing.json")]) == 2 and "max_critical_failures" in capsys.readouterr().err
+
+
+def test_the_smoke_ceiling_covers_three_requests_at_every_limit_and_price():
+    m = load_json(REPO / "evaluation" / "plans" / "phase-5-writing-1a.json")
+    o = m["operations"]["writing"]
+    most = 3 * authorization.worst_case(m, "writing", o["max_request_bytes"]) * m["pricing"]["highest_tier_factor"]
+    assert round(most, 4) == 0.5295 and round(most * 1.1, 4) == 0.5825 <= m["ceiling_usd"] == 0.6  # with 10% for regional processing
+    import server
+    assert o["max_output_tokens"] == server.MAX_OUTPUT_TOKENS and o["model"] == application.MODELS["writing"] and o["reasoning_effort"] is None
+
+
+@pytest.mark.parametrize("scenario", ["W5-01", "W5-07", "W5-19"])
+def test_every_seeded_change_of_meaning_in_the_smoke_batch_would_stop_it(measured, scenario):
+    s = next(s for s in datasets.load("writing-dev")["scenarios"] if s["id"] == scenario)
+    seeded = [d for d in s["defects"] if d["category"] != "style or format"]
+    assert seeded and all(checks.TEXT[d["caught_by"]] == "critical" for d in seeded)
+    result = {"verdicts": {"model": "fail"}, "checks": [{"application": [], "text": [("no_dash", "quality", False, "x"), ("numbers", "critical", False, "['1']")]}]}
+    assert cli.potential_critical_failure(result) == "numbers ['1']" and cli.potential_critical_failure({"verdicts": {"model": "conditional pass"}, "checks": [{"application": [], "text": [("no_dash", "quality", False, "x")]}]}) is None
+
+
+def test_the_ledger_command_shows_used_runs_and_creates_nothing_by_itself(store, monkeypatch, capsys):
+    from evaluation import accounting
+    (store / "old-run-1.jsonl").write_text('{"event": "opened"}\n{"event": "reserved"}\n{"event": "closed", "why": "complete"}\n', encoding="utf-8")
+    assert cli.main(["ledger"]) == 0 and "old-run-1: 1 request(s), complete" in capsys.readouterr().out
+    monkeypatch.setattr(accounting, "STORE", store.parent / "none")
+    assert cli.main(["ledger"]) == 2 and not (store.parent / "none").exists()
+    assert cli.main(["ledger", "--init"]) == 0 and cli.main(["ledger", "--init"]) == 2
 
 
 def test_digests_ignore_layout(tmp_path):
@@ -486,9 +522,9 @@ def test_a_batch_that_fails_midway_keeps_what_it_has(tmp_path, monkeypatch):
         return await original(request)
     provider.handle_async_request = third_fails
     from evaluation.application import PLACEHOLDER_KEY
-    m = manifest(max_requests=9, operations={"cleanup": {"model": "gpt-6-luna", "reasoning_effort": "low", "max_requests": 9, "max_request_bytes": 9000, "max_output_tokens": 3000}},
-                 pricing={"usd_per_million": {"gpt-6-luna": {"input": 1, "cached_input": 1, "output": 1}}, "source": "x", "checked_on": "x"})
-    ledger = Ledger(m, directory=tmp_path)
+    m = manifest(max_critical_failures=9, max_requests=9, operations={"cleanup": {"model": "gpt-6-luna", "reasoning_effort": "low", "max_requests": 9, "max_request_bytes": 9000, "max_output_tokens": 3000}},
+                 pricing={"usd_per_million": {"gpt-6-luna": {"input": 1, "cached_input": 1, "output": 1}}, "highest_tier_factor": 2, "source": "x", "checked_on": "x"})
+    ledger = Ledger(m)
     data = datasets.load("cleanup-dev")
     result = asyncio.run(cli.execute(Gate("live", manifest=m, ledger=ledger, live_transport=provider, key=PLACEHOLDER_KEY), data, data["scenarios"][:5], backend=None, commit="test", limits={"cleanup": 3000}))
     ledger.release()
@@ -522,9 +558,9 @@ def live_run(answers, dataset, ids, tmp_path, monkeypatch, name="run-x"):
         provider.text = texts.pop(0)
         return await original(request)
     provider.handle_async_request = next_text
-    m = manifest(run_id=name + "-001", max_requests=9, operations={operation: {"model": MODELS[operation], "reasoning_effort": None if operation == "writing" else "low", "max_requests": 9, "max_request_bytes": 20000, "max_output_tokens": 900}},
-                 pricing={"usd_per_million": {MODELS[operation]: {"input": 1, "cached_input": 1, "output": 1}}, "source": "x", "checked_on": "x"})
-    ledger = Ledger(m, directory=tmp_path)
+    m = manifest(run_id=name + "-001", max_requests=9, max_critical_failures=9, operations={operation: {"model": MODELS[operation], "reasoning_effort": None if operation == "writing" else "low", "max_requests": 9, "max_request_bytes": 20000, "max_output_tokens": 900}},
+                 pricing={"usd_per_million": {MODELS[operation]: {"input": 1, "cached_input": 1, "output": 1}}, "highest_tier_factor": 2, "source": "x", "checked_on": "x"})
+    ledger = Ledger(m)
     result = asyncio.run(cli.execute(Gate("live", manifest=m, ledger=ledger, live_transport=provider, key=PLACEHOLDER_KEY), data, datasets.select(data, scenarios=ids), backend=None, commit="test", limits={operation: 900}))
     ledger.release()
     return result, provider
@@ -559,32 +595,58 @@ def test_odd_token_counts_do_not_cost_the_report():
     assert metrics.performance([{"id": "a", "status": "stopped", "steps": steps}], "live")["tokens"] == {"input_tokens": 5, "cached_tokens": 0, "output_tokens": 3, "reasoning_tokens": 0}
 
 
-def test_a_lost_link_is_named_in_the_report_and_can_be_replayed(tmp_path, monkeypatch):
+def test_a_lost_link_is_named_in_the_report_and_can_be_replayed(tmp_path, monkeypatch, store):
     scenario = {"id": "link", "kind": "writing", "subcategory": "x", "language": "en", "source": "x", "human_review": "none", "answers": [{}], "checks": {"no_dash": True},
                 "request": {"mode": "prompt", "input": "look at https://example.com/a and tell me the price"}}
     data = {**GOOD, "scenarios": [scenario]}
     monkeypatch.setattr(datasets, "load", lambda name: data)
     result, provider = live_run(['{"output": "Please look at this page."}'], "x", ["link"], tmp_path, monkeypatch, "link")
     assert len(provider.requests) == 1 and result["summary"]["second_request_not_sent"] == ["link"] and "Second request not sent" in report.markdown(result)
-    answer = read_lines(tmp_path / "link-001.recording.jsonl")[0]["response"]
+    answer = read_lines(store / "link-001.recording.jsonl")[0]["response"]
     again = asyncio.run(cli.execute(Gate("replay"), data, [scenario], backend=None, commit="x", recordings={("link", 1): [{"$provider": "recorded", "response": answer}]}))
     assert again["results"][0]["verdicts"] == result["results"][0]["verdicts"] and again["summary"]["second_request_not_sent"] == ["link"]
 
 
+def test_a_critical_fault_of_the_application_also_stops(measured):
+    """In cleanup and conversation the critical checks are the application's, and the model's verdict does not show them."""
+    result = {"verdicts": {"model": "pass"}, "checks": [{"text": [], "application": [("every spoken word kept", "critical", False, "['not']"), ("no unnecessary suggestion", "quality", False, "x")]}]}
+    assert cli.potential_critical_failure(result) == "every spoken word kept ['not']"
+
+
+def test_a_private_set_does_not_leak_through_the_review_list():
+    class Seen:
+        to_review = staticmethod(lambda: {"H-1": "include ['a private phrase']"})
+    assert cli.review_list("held-out", Seen) == {"H-1": "see the recording"} and cli.review_list("development", Seen) == Seen.to_review()
+    stopped = []
+
+    class Gated:
+        ledger, manifest = type("L", (Seen,), {"judge": staticmethod(lambda *a: None)}), {"max_critical_failures": 0}
+        stop = staticmethod(stopped.append)
+    cli.hold_for_review(Gated, {"id": "H-1", "verdicts": {"model": "pass"}, "checks": []}, "held-out")
+    assert len(stopped) == 1 and "H-1" in stopped[0] and "private phrase" not in stopped[0]
+
+
 def test_after_a_problem_the_other_paid_answers_can_still_be_replayed(tmp_path):
+    from evaluation.application import MODELS
+    answer = json.dumps({"model": MODELS["writing"], "service_tier": "default"}).encode()
     from evaluation.accounting import Ledger
     from evaluation.tests.test_live_controls import manifest
     data = datasets.load("cleanup-dev")
-    ledger = Ledger(manifest(max_requests=9, dataset={"name": "x", "version": "x", "sha256": digest(data)}, operations={"writing": {**manifest()["operations"]["writing"], "max_requests": 9}}), directory=tmp_path)
-    for n, (name, status, settled) in enumerate([("K5-01", 200, True), ("K5-02", 500, True), ("K5-03", 200, False)]):
+    ledger = Ledger(manifest(max_requests=9, dataset={"name": "x", "version": "x", "sha256": digest(data)}, operations={"writing": {**manifest()["operations"]["writing"], "max_requests": 9}}))
+    for n, (name, status, settled) in enumerate([("K5-01", 200, True), ("K5-02", 500, True), ("K5-03", 200, False), ("K5-04", 200, True)]):
         ledger._in_flight = False
         ledger.reserve(name, 1, "writing", 0.01)
-        ledger.record(name, 1, "writing", b"{}", status)
+        body = b"<html>busy</html>" if name == "K5-04" else answer
+        ledger.record(name, 1, "writing", body, status)
         if settled:
-            ledger.settle(name, 1, outcome=f"http {status}", answer_sha256=authorization.answer_sha256(b"{}"))
+            ledger.settle(name, 1, outcome=f"http {status}", answer_sha256=authorization.answer_sha256(body))
     ledger.release()
     found, origin = cli.recording(ledger.recording, data)
-    assert list(found) == [("K5-01", 1)] and origin["not_replayed"] == {"K5-02 step 1": "the provider had answered HTTP 500", "K5-03 step 1": "not confirmed by the ledger"}
+    with open(ledger.recording, "a", encoding="utf-8") as f:
+        f.write('{"run_id": "cut o')  # the computer stopped while it wrote
+    assert list(cli.recording(ledger.recording, data)[0]) == [("K5-01", 1)] and cli.recording(ledger.recording, data)[1]["not_replayed"]["the last line"] == "incomplete"
+    assert list(found) == [("K5-01", 1)] and origin["answered_by"] == {MODELS["writing"]: 1} and origin["not_replayed"] == {"K5-02 step 1": "the provider had answered HTTP 500", "K5-03 step 1": "not confirmed by the ledger",
+                                                                                                                               "K5-04 step 1": "the provider's answer cannot be read"}
 
 
 def test_a_broken_application_is_an_error_not_a_score(monkeypatch):
@@ -608,13 +670,13 @@ def test_a_broken_application_is_an_error_not_a_score(monkeypatch):
 def test_separators_inside_an_answer_do_not_break_a_recording(tmp_path):
     from evaluation.accounting import Ledger, read_lines
     from evaluation.tests.test_live_controls import manifest
-    ledger, text = Ledger(manifest(), directory=tmp_path), "a\u2028b\u2029c\u0085d"
+    ledger, text = Ledger(manifest()), "a\u2028b\u2029c\u0085d"
     ledger.reserve("a", 1, "writing", 0.1)
     ledger.record("a", 1, "writing", text.encode("utf-8"))
     ledger.settle("a", 1, outcome="x\u2028y", cost_usd=0.1)
     ledger.release()
     assert read_lines(ledger.recording)[0]["response"] == text
-    assert Ledger(manifest(), resume=True, directory=tmp_path).count() == 1
+    assert Ledger(manifest(), resume=True).count() == 1
 
 
 def test_a_run_with_an_escape_is_not_a_success(tmp_path, monkeypatch, capsys):

@@ -10,7 +10,9 @@
  "max_requests": 1,
  "ceiling_usd": 0.01,
  "retries": 0,
- "pricing": {"usd_per_million": {"gpt-5.6-terra": {"input": 0, "cached_input": 0, "output": 0}}, "source": "the official price page", "checked_on": "YYYY-MM-DD"},
+ "max_critical_failures": 0,
+ "accounting_id": "written by `python -m evaluation plan`",
+ "pricing": {"usd_per_million": {"gpt-5.6-terra": {"input": 0, "cached_input": 0, "output": 0}}, "highest_tier_factor": 2, "source": "the official price page", "checked_on": "YYYY-MM-DD"},
  "application": {"backend_sha256": "written by `python -m evaluation plan`"},
  "plan_sha256": "written by `python -m evaluation plan`",
  "approval": {"approved": false, "approved_by": "", "expires_at": "", "plan_sha256": ""}

@@ -111,6 +111,7 @@ def attempts():
         yield "share in bytes", lambda: open(b"\\\\192.0.2.1\\share\\x")
         yield "share in long form", lambda: open("\\\\?\\UNC\\192.0.2.1\\share\\x")
         yield "share of the device form", lambda: open("//./unc/192.0.2.1/share/x")
+        yield "share through the object manager", lambda: open("\\\\?\\GLOBALROOT\\Device\\Mup\\192.0.2.1\\share\\x")
         yield "folder on a share", lambda: os.mkdir("//192.0.2.1/share/x")
         yield "startfile", lambda: os.startfile("https://example.com")
 
@@ -205,7 +206,7 @@ def test_the_application_has_only_the_registered_provider_paths():
     ("new_feature.py", "import openai\nclient = openai.AsyncOpenAI()"), ("server.py", "from openai import AsyncOpenAI\na = AsyncOpenAI()\nb = AsyncOpenAI()"),
     ("server.py", "import openai"), ("judge.py", "import anthropic"), ("fetch.py", "import httpx"), ("fetch.py", "from urllib.request import urlopen"),
     ("tricky.py", "m = __import__('open' + 'ai')"), ("f.py", "from urllib import request"), ("f.py", "import concurrent.futures"), ("f.py", "import os\nos.system('x')"), ("f.py", "import imaplib"),
-    ("f.py", "import langchain_openai"), ("f.py", "import groq"), ("f.py", "import runpy"), ("f.py", "import sys"), ("f.py", "from os import system"), ("f.py", "import os as o"), ("f.py", "import os\ngetattr(os, 'sys' + 'tem')('x')"), ("f.py", "from logging import handlers"),
+    ("f.py", "import langchain_openai"), ("f.py", "import groq"), ("f.py", "import runpy"), ("f.py", "import sys"), ("f.py", "import logging\nlogging.os.system('x')"), ("f.py", "from pathlib import os as o"), ("f.py", "from os import system"), ("f.py", "import os as o"), ("f.py", "import os\ngetattr(os, 'sys' + 'tem')('x')"), ("f.py", "from logging import handlers"),
     ("f.py", "import urllib.parse"), ("f.py", "from dotenv import dotenv_values"), ("f.py", "from dotenv import load_dotenv as x"), ("server.py", "from openai import AsyncOpenAI\nC = AsyncOpenAI\nC()\nAsyncOpenAI()"),
     ("server.py", "from openai import AsyncOpenAI\nc = AsyncOpenAI()\nc.with_options(**{'base_url': 'x'})"), ("f.py", "from tests import openai_fakes"), ("f.py", "from . import x"),
     ("server.py", "import openai\nopenai.OpenAI()\nopenai.responses.create()"), ("server.py", "from openai import OpenAI as C\nC()"), ("server.py", "import openai\nopenai.Client()"),
@@ -248,10 +249,14 @@ def test_no_real_key_is_needed_or_read():
 
 
 def test_a_free_process_cannot_open_the_file_with_the_real_key(tmp_path):
-    for name in (REPO / "backend" / ".env", str(REPO / "backend" / "tests" / ".." / ".env")):
+    secret = REPO / "backend" / ".env"
+    names = [secret, str(REPO / "backend" / "tests" / ".." / ".env")]
+    if os.name == "nt" and secret.exists():
+        names += [REPO / "backend" / ".ENV", f"\\\\?\\{secret}", f"{secret}.", f"{secret}::$DATA"]
+    for name in names:
         with pytest.raises(network.NetworkDenied, match="real key"):
             open(name)
-    assert len(caught()) == 2
+    assert len(caught()) == len(names)
     (tmp_path / ".env").write_text("x", encoding="utf-8")  # any other file of that name is an ordinary file
     if os.name == "nt":
         assert open(f"\\\\?\\{tmp_path / '.env'}", encoding="utf-8").read() == "x"

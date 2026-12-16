@@ -13,7 +13,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
-from evaluation import application, authorization, network  # noqa: E402
+from evaluation import accounting, application, authorization, network  # noqa: E402
 from evaluation.accounting import Ledger  # noqa: E402
 from evaluation.provider import Gate  # noqa: E402
 
@@ -77,11 +77,13 @@ async def main():
     import openai
     url = f"http://localhost:{port}/v1"
     authorization.ENDPOINTS["writing"] = url + "/responses"
-    m = {"run_id": "window-probe", "plan_sha256": "x", "dataset": {"sha256": "x"}, "max_requests": 2, "ceiling_usd": 1.0, "approval": {"expires_at": "2099-01-01T00:00:00+00:00"},
+    m = {"run_id": "window-probe", "plan_sha256": "x", "dataset": {"sha256": "x"}, "max_requests": 2, "ceiling_usd": 1.0, "max_critical_failures": 0, "approval": {"expires_at": "2099-01-01T00:00:00+00:00"},
          "operations": {"writing": {"model": application.MODELS["writing"], "reasoning_effort": None, "max_requests": 2, "max_request_bytes": 20000, "max_output_tokens": 800}},
-         "pricing": {"usd_per_million": {application.MODELS["writing"]: {"input": 1.0, "cached_input": 1.0, "output": 1.0}}}}
+         "pricing": {"highest_tier_factor": 1, "usd_per_million": {application.MODELS["writing"]: {"input": 1.0, "cached_input": 1.0, "output": 1.0}}}}
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        ledger, transport = Ledger(m, directory=Path(folder)), httpx2.AsyncHTTPTransport(retries=0, trust_env=False)
+        accounting.STORE = Path(folder) / "store"
+        m["accounting_id"] = accounting.create_store()
+        ledger, transport = Ledger(m), httpx2.AsyncHTTPTransport(retries=0, trust_env=False)
         gate = Gate("live", manifest=m, ledger=ledger, live_transport=transport, key=application.PLACEHOLDER_KEY)
         application.NOWHERE = url
         with application.Application(gate, limits={"writing": 800}) as app:

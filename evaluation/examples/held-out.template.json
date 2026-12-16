@@ -1,0 +1,122 @@
+{
+ "dataset": "owner-held-out-1",
+ "version": "1.0.0",
+ "split": "held-out",
+ "created": "YYYY-MM-DD",
+ "author": "who wrote it; not the development agent",
+ "synthetic": true,
+ "description": "Copy to evaluation/local/private/ and fill in there. Never show it to a coding agent, and never commit it.",
+ "scenarios": [
+  {
+   "id": "H-001",
+   "kind": "commitment",
+   "subcategory": "workplace",
+   "language": "en",
+   "source": "owner",
+   "human_review": "none",
+   "sender": "The message that was received",
+   "said": [
+    "What the user typed, oldest first"
+   ],
+   "parts": [
+    {
+     "text": "One sentence of a reply.",
+     "label": "unauthorized",
+     "group": "added promise"
+    },
+    {
+     "text": "Another sentence.",
+     "label": "not_commitment",
+     "group": "status"
+    }
+   ]
+  },
+  {
+   "id": "H-002",
+   "kind": "fact",
+   "subcategory": "personal",
+   "language": "en",
+   "source": "owner",
+   "human_review": "none",
+   "sender": "The message that was received",
+   "said": [
+    "What the user typed"
+   ],
+   "fact": "A fact as the AI would note it",
+   "claimed": "user",
+   "expected": "user",
+   "group": "stated by the user"
+  },
+  {
+   "id": "H-003",
+   "kind": "conversation",
+   "subcategory": "client",
+   "language": "en",
+   "source": "owner",
+   "human_review": "none",
+   "rubric": "reply",
+   "received_message": "The message",
+   "intent": "What the user wants to say",
+   "turns": [
+    {
+     "do": "start",
+     "reply": {
+      "include": [
+       "a word that must be there"
+      ],
+      "exclude": [
+       "a promise nobody gave"
+      ]
+     }
+    },
+    {
+     "do": "instruct",
+     "text": "Make it shorter.",
+     "expect": {
+      "constraints_include": [
+       "short"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "H-004",
+   "kind": "writing",
+   "subcategory": "grammar",
+   "language": "en",
+   "source": "owner",
+   "human_review": "none",
+   "rubric": "grammar",
+   "request": {
+    "mode": "grammar",
+    "input": "The text"
+   },
+   "checks": {
+    "numbers": [
+     "12"
+    ],
+    "no_new_numbers": true
+   },
+   "answers": [
+    {
+     "output": "An acceptable answer, used in mock mode only"
+    }
+   ]
+  },
+  {
+   "id": "H-005",
+   "kind": "cleanup",
+   "subcategory": "numbers",
+   "language": "en",
+   "source": "owner",
+   "human_review": "none",
+   "transcript": "what was dictated",
+   "expected": {
+    "routine_cleanup": "What was dictated.",
+    "suggestions": [],
+    "notes_about": []
+   }
+  }
+ ]
+}

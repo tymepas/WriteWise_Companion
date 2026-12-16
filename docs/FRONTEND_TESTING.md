@@ -114,6 +114,8 @@ npm run test:integrated # both features with the real backend and fake providers
 
 The browser tests serve `build/` with `e2e/serve-build.js` (Node only, port 4173 or `E2E_PORT`). They use the installed Microsoft Edge by default (`channel: "msedge"`), so no browser download is needed. To use Chrome, set `PLAYWRIGHT_CHANNEL=chrome`. To use Playwright's own Chromium, run `npx playwright install chromium`, then set `PLAYWRIGHT_CHANNEL=` (empty).
 
+The evaluation framework (`evaluation/`, Phase 5) tests the backend only. Accepting, rejecting and reversing corrections, manual edits and late answers are covered here, not there.
+
 ## How provider access is prevented
 
 - **Jest:** `axios` is replaced with a mock whose `post` rejects by default.

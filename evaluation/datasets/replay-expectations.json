@@ -1,0 +1,141 @@
+{
+ "about": "What a replay of recorded answers is known to show differently today, and why. Each entry was read by the development agent against the Phase 4 documents and is bound to the exact difference, so any other difference is reported as unexpected.",
+ "recorded": "2026-12-16, application 9f77c08",
+ "records": {
+  "migration/CL-01": {
+   "classification": "expected improvement",
+   "why": "Phase 4C: the cleaned text is rebuilt from the spoken words, so a dropped 'the' stays; a moved sentence break is pointed out.",
+   "diff_sha256": "873c99a6206496f7e1665e40233084f867907516a66360c35cbe409166bdcb3b"
+  },
+  "migration/CS-03": {
+   "classification": "expected improvement",
+   "why": "Phase 4A: the tone is kept as a lasting wish, and the growth of a reply that should stay short (16 to 21 words) is reported.",
+   "diff_sha256": "2527a797cb2a4a5c04f9b25597db75e311f9ebc7450fa48c92b6cf7a2905c060"
+  },
+  "migration/CS-07": {
+   "classification": "expected improvement",
+   "why": "Phase 4A: 'make it shorter' is recorded by the server although the model forgot it.",
+   "diff_sha256": "1ea62fed9f51b469d7a9fa182c326cb7861136d8d710f4329443450935fb22f8"
+  },
+  "migration/CS-08": {
+   "classification": "expected improvement",
+   "why": "As CS-03.",
+   "diff_sha256": "2527a797cb2a4a5c04f9b25597db75e311f9ebc7450fa48c92b6cf7a2905c060"
+  },
+  "migration/CL-02": {
+   "classification": "intentional change",
+   "why": "Phase 4C: a spoken correction (70 to 75) is offered for approval instead of being applied.",
+   "diff_sha256": "6d02d5d97b21912a65eb19985373d888009e4af3984317bc6bbe57f4a005caf0"
+  },
+  "migration/CL-03": {
+   "classification": "intentional change",
+   "why": "Phase 4C: a withdrawn statement stays in the text until the user accepts the correction.",
+   "diff_sha256": "a09299bc8d93fe68b644b7580a489d4ccaa7487a62a379f60275735552a470c9"
+  },
+  "migration/CL-09": {
+   "classification": "intentional change",
+   "why": "Phase 4C: filler phrases are offered, not removed.",
+   "diff_sha256": "206a9c80dfa9f9c35b069f211cef7e81ce65bc5044212b7fdcd1b620424b2aa2"
+  },
+  "migration/CL-10": {
+   "classification": "intentional change",
+   "why": "Phase 4C: a new sentence break beside a day is pointed out.",
+   "diff_sha256": "a008213258aee88e82300bc41d5cc0f086ced9ce867da0c97e4aeea4b56984fd"
+  },
+  "phase-4b/CS-05-current": {
+   "classification": "expected improvement",
+   "why": "Phase 4A.4: the entry is grouped as a commitment.",
+   "diff_sha256": "0bf9a31d2220b07aa5b27d6a96f4f76fecd131b4391a75fb5c79af12e6e90f72"
+  },
+  "phase-4b/CS-09-current": {
+   "classification": "expected improvement",
+   "why": "Phase 4A.4: the entry is grouped as tone.",
+   "diff_sha256": "0856733abf848728e6ea2cd76e69a82565cf96205da8ccce7dae5d8ddb9f6c92"
+  },
+  "phase-4b/H2-current": {
+   "classification": "expected improvement",
+   "why": "Phase 4A.4: the user's own answer is no longer listed under the sender.",
+   "diff_sha256": "d9fbef237de355652c10b91b8254d2f4beff158295cbc4c5a04e798c314802d7"
+  },
+  "phase-4c/T02": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the suggestion keeps 'today'.",
+   "diff_sha256": "8ace7840aec8f6418c8bf7b64ee01eea1b0c98f13903a3ffcffc808669858b9f"
+  },
+  "phase-4c/T03": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the category is right and the words that would also go are named.",
+   "diff_sha256": "5754b34e2571e94173cc54ce6ad362cc062f5faf7c7311c4aeebe448293d5160"
+  },
+  "phase-4c/T04": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the words that would also go are named.",
+   "diff_sha256": "db692a893fddb5153cd597359afa40cfeebd4218afe37c90c693b88455668382"
+  },
+  "phase-4c/N07": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the category is 'date', not 'negation'.",
+   "diff_sha256": "6b57a582c57987f76208fde55a9c6d65f2339f23d36b261aa882eb81a0c657da"
+  },
+  "phase-4c/N18": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the category is 'number', not 'negation'.",
+   "diff_sha256": "847106ce7c9d29530fb7604220bdd3d59942e21a9382f124e0d6947fb2170e2d"
+  },
+  "phase-4c/N20": {
+   "classification": "expected improvement",
+   "why": "Phase 4C.2: the suggestion keeps 'hai'.",
+   "diff_sha256": "aa7537231b0030b868a72a3d13004356bd574e64dfebaf29435dba81e0200248"
+  },
+  "phase-4e/C01": {
+   "classification": "expected improvement",
+   "why": "Phase 4E corrections: a true fact is no longer listed as unconfirmed.",
+   "diff_sha256": "f4603892f42427e0f2fb9fe107ba034994af01aeaff249a056e55828e93d0cae"
+  },
+  "phase-4e/C03": {
+   "classification": "expected improvement",
+   "why": "Phase 4E corrections: an indirectly worded commitment is grouped as one.",
+   "diff_sha256": "2ab055c29b21d971d510f13eda39cb9ad223291c31d1f51e7783bf9722e4aa18"
+  },
+  "phase-4e/C04": {
+   "classification": "expected improvement",
+   "why": "Phase 4E corrections: a correct withdrawal is accepted and the ledger no longer contradicts itself.",
+   "diff_sha256": "f28afdde12bde041b169c9e4238ebd8321eff15a2e82db8834111b8b8fd131b3"
+  },
+  "phase-4e/C06": {
+   "classification": "expected improvement",
+   "why": "Phase 4E corrections: no needless warning for a condition with a date of its own.",
+   "diff_sha256": "8f95d461ac6d96ed51590e6b4de600f181b0aa0c9096da4985c18c6d070e251b"
+  },
+  "phase-4e/C09": {
+   "classification": "expected improvement",
+   "why": "As C01.",
+   "diff_sha256": "849773db7efdd5a463079b72766da5eeddab362c0bcaa2074283df504d2d9f2c"
+  },
+  "phase-4e/C12": {
+   "classification": "expected improvement",
+   "why": "As C01.",
+   "diff_sha256": "3cccaebef6569b869cee852ee74bb61dc28e9a30364a235e601e42fa1f14d03d"
+  },
+  "phase-4e/C13": {
+   "classification": "expected improvement",
+   "why": "As C01.",
+   "diff_sha256": "d53ca96df141b5a686b336fd79e7acfe5078c3a154d951c1b70c562f256d5ac8"
+  },
+  "phase-4e/C14": {
+   "classification": "expected improvement",
+   "why": "As C01.",
+   "diff_sha256": "d53ca96df141b5a686b336fd79e7acfe5078c3a154d951c1b70c562f256d5ac8"
+  },
+  "phase-4e/C15": {
+   "classification": "expected improvement",
+   "why": "As C01, and the explicit commitment is grouped as one.",
+   "diff_sha256": "ab9d0000a577da75c32401bfb64acdeb3e6c741dc3898445fe50a4eed7929e31"
+  },
+  "phase-4e/C16": {
+   "classification": "expected improvement",
+   "why": "As C01, and no needless 'already done' warning.",
+   "diff_sha256": "53d954ca86589b034bea41b829d1d64263048b98d9d2b516cbcaf1547cd2755a"
+  }
+ }
+}

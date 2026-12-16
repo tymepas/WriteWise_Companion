@@ -181,6 +181,7 @@ Backend, with the virtual environment active, from the repository root:
 
 ```bash
 pytest backend/tests
+pytest evaluation        # the evaluation framework
 ```
 
 The tests use fake provider clients and a closed local port, so they make no network calls and cost nothing.
@@ -387,6 +388,7 @@ Live dictation uses the existing `OPENAI_API_KEY` for both transcription and cle
 - **Smart Dictation (post-hackathon, Phase 2, local only):** a record-and-transcribe MVP in four fields, built after the event on this branch. It is off by default, has been tested with mocks and a fake browser microphone plus a small live validation with one speaker (Stages A and B), is not production-ready, and live use is limited to the local machine. See [Smart Dictation](#smart-dictation-post-hackathon) below.
 
 - **Phase 4 (post-hackathon): communication reliability.** Only the user's own words authorise a commitment; direct and indirect promises are flagged; facts that neither person stated are listed as unconfirmed; dictation corrections are approved one by one. Evaluated in small capped batches; conditional acceptance recommended; **not production-ready**. See [docs/PHASE_4_FINAL_RELIABILITY.md](docs/PHASE_4_FINAL_RELIABILITY.md).
+- **Phase 5 (post-hackathon): evaluation.** A framework that runs the real application with scripted or recorded answers and cannot reach a provider unless the owner has approved a batch. The free part is done; how well the models write still needs an approved live run and a person.
 
 Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). The most important one: the reply is a draft, and the commitment checks are heuristics. **Always read the reply before you send it.**
 
@@ -403,6 +405,8 @@ Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). 
 | [docs/PHASE_4C_DICTATION_CORRECTIONS.md](docs/PHASE_4C_DICTATION_CORRECTIONS.md) | Transcript cleanup safeguards and suggested corrections: how they work, live results, limits |
 | [docs/PHASE_4_CONVERSATION_QUALITY.md](docs/PHASE_4_CONVERSATION_QUALITY.md) | Conversation Studio: lasting instructions, who can authorise a commitment, live results (Phase 4A and 4B) |
 | [docs/PHASE_4_FINAL_RELIABILITY.md](docs/PHASE_4_FINAL_RELIABILITY.md) | Phase 4D to 4F: indirect commitments, unconfirmed facts, the integrated evaluation, Phase 4 acceptance and limits |
+| [evaluation/README.md](evaluation/README.md) | Evaluation framework: commands. Design, datasets and protocol are linked there |
+| [docs/PHASE_5_EVALUATION_REPORT.md](docs/PHASE_5_EVALUATION_REPORT.md) | Phase 5 results, known defects, what is not measured yet |
 | [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md) | Frontend unit, component and browser tests (post-hackathon) |
 | [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md) | OpenAI-only runtime: implementation, live evaluation and open quality findings (post-hackathon) |
 | [docs/DEVELOPMENT_HANDOVER.md](docs/DEVELOPMENT_HANDOVER.md) | Current state, decisions, guardrails and the Phase 5 handover for the next development session |

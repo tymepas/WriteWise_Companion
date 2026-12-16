@@ -14,7 +14,10 @@ meaning-changing corrections for individual approval. Implemented, mock-tested a
 by the owner (the review-note target was missed). Read [PHASE_4C_DICTATION_CORRECTIONS.md](PHASE_4C_DICTATION_CORRECTIONS.md) before working on dictation.
 
 **Update (Phase 4D to 4F, 16 Dec 2026):** indirect promises are flagged, facts the AI assumed are listed as unconfirmed, both features were checked together, and Phase 4 is
-complete with a recommendation of conditional acceptance. Read [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md) before touching the commitment or fact checks. **The next work is Phase 5: start with section L.**
+complete and **conditionally accepted by the owner** at `9f77c08` (a development checkpoint, not a production approval). Read [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md) before touching the commitment or fact checks.
+
+**Update (Phase 5, 16 Dec 2026):** the evaluation framework exists (`evaluation/`), and every free evaluation has been run: no provider request, application unchanged. The owner provisionally accepted it on 17 Dec 2026; Phase 5 as a whole and production are not accepted. An independent review was done before the commit; what remains open is under [known limitations](EVALUATION_FRAMEWORK.md#known-limitations). Read [PHASE_5_EVALUATION_REPORT.md](PHASE_5_EVALUATION_REPORT.md) for results, defects and the
+handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the commands. Open: the first live batch ([live-batch-1-writing.md](phase-5-evaluation/live-batch-1-writing.md)) and the owner's decisions ([owner-review.md](phase-5-evaluation/owner-review.md)).
 
 ## A. Product overview
 
@@ -142,7 +145,7 @@ call no provider. The frontend preview (`npm run preview:mock`, port 4180) serve
 | Phase 4C.2 | After the evaluation, mock-tested only: suggestions keep or name words the speaker did not correct, correct categories for dates, times and numbers; checkpoint commit `feat(dictation): add selective transcript correction and cleanup safeguards` |
 | Phase 4D | Indirect commitments, stricter authorisation, unconfirmed facts, quieter repeated notes. Probes first, unseen cases, three rounds of independent adversarial review |
 | Phase 4E | Nine workflows across both features against the real backend with fake providers; 19 live requests: 7 pass, 12 conditional, 0 fail, about $0.033. Corrections afterwards mock-tested and replayed only |
-| Phase 4F | Phase 4 reconciled, conditional acceptance recommended; checkpoint commit `feat(reliability): complete communication safeguards and integrated Phase 4 evaluation` |
+| Phase 4F | Phase 4 reconciled, conditionally accepted by the owner on 16 Dec 2026; checkpoint commit `feat(reliability): complete communication safeguards and integrated Phase 4 evaluation` |
 
 ## E. Verification evidence
 
@@ -150,6 +153,7 @@ call no provider. The frontend preview (`npm run preview:mock`, port 4180) serve
 |---|---|---|
 | Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped | 901 passed (1,074 after Phase 4C), 78 skipped, 1 expected failure (H11, Phase 4D) |
 | After Phase 4F, everything | | backend 1,650 passed, 78 skipped, 0 expected failures; Jest 290; Playwright 96; integrated (`npm run test:integrated`) 9 |
+| After Phase 5 | | the same, plus 330 tests of the evaluation framework (`pytest evaluation`) |
 | Frontend Jest | 236 passed | 257 passed (278 after Phase 4C) |
 | Playwright (Edge, mocked `/api`, production build) | 83 passed | 86 passed (92 after Phase 4C) |
 | Production build | compiles | compiles |
@@ -167,6 +171,9 @@ Commands (repository root, Windows PowerShell; `.venv` at the root):
 ```powershell
 # backend tests (mocked; live tests are opt-in and skipped)
 .\.venv\Scripts\python.exe -m pytest -q backend
+# evaluation framework: its tests, and every free evaluation (no key, no provider)
+.\.venv\Scripts\python.exe -m evaluation selftest
+.\.venv\Scripts\python.exe -m evaluation free
 # frontend unit/component tests
 cd frontend; npm run test:unit
 # browser tests (builds first)
@@ -232,7 +239,7 @@ outside the repository). Do not trade the deterministic safeguards for model beh
 ## H. Roadmap
 
 - **Phase 4:** communication intelligence and quality (section G).
-- **Phase 5:** AI evaluation framework and controlled model comparisons.
+- **Phase 5:** AI evaluation framework (built, free part run) and controlled model comparisons (not run).
 - **Phase 6:** selective integration into the original WriteWise (`docs/INTEGRATION_HANDOVER.md`).
 - **Phase 7:** production security, privacy, abuse prevention, rate limits, spending protection.
 - **Phase 8:** Vercel Preview verification.
@@ -266,7 +273,9 @@ Results, evidence, residual error rates and limits: [PHASE_4_FINAL_RELIABILITY.m
 - Automatic checks are never shortened or hidden because they were shown before.
 - Before changing a pattern, write the failing case first, then run the old and the new version against the same replies. Passing tests did not reveal the regressions of the first version; that comparison did.
 
-## L. Phase 5 handover (nothing started)
+## L. Phase 5 handover (as written before Phase 5)
+
+**Done since:** harness, datasets, replay, rubrics, comparison, cost and latency. **Still open:** live measurements, people, held-out set, multilingual work. See the update at the top.
 
 **Goal:** a repeatable way to judge WriteWise's answers and checks, instead of one evaluation per phase. Needs the owner's brief; any paid request needs its own approval, caps and ceiling. All earlier allowances are used or have lapsed.
 

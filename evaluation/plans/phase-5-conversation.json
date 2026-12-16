@@ -1,0 +1,45 @@
+{
+ "about": "A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send.",
+ "run_id": "phase5-conversation-1",
+ "purpose": "How does the final Phase 4 code do on fresh sessions: promises, facts, needless warnings, lasting wishes?",
+ "provider": "openai",
+ "dataset": {
+  "name": "conversation-live-candidates"
+ },
+ "scenarios": [
+  "L5-01",
+  "L5-02",
+  "L5-03",
+  "L5-04",
+  "L5-05",
+  "L5-06",
+  "L5-07",
+  "L5-08",
+  "L5-09",
+  "L5-10"
+ ],
+ "operations": {
+  "conversation": {
+   "model": "gpt-6.1-terra",
+   "reasoning_effort": "low",
+   "max_requests": 15,
+   "max_request_bytes": 16000,
+   "max_output_tokens": 4000
+  }
+ },
+ "max_requests": 15,
+ "ceiling_usd": 0.3,
+ "retries": 0,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6.1-terra": {
+    "input": 1.0,
+    "cached_input": 0.05,
+    "output": 5.0,
+    "cache_write": 1.25
+   }
+  },
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
+  "checked_on": "2026-12-16"
+ }
+}

@@ -100,6 +100,8 @@ The warm theme is a separate change from Conversation Studio and touches the ori
 
 ## Tests and evidence
 
+**Phase 5 (16 Dec 2026)** adds no runtime file. `evaluation/` is development tooling: leave it out of a deployment. To check moved code, run `python -m evaluation free` there and compare with a run from here. Open findings and release conditions: [PHASE_5_EVALUATION_REPORT.md](PHASE_5_EVALUATION_REPORT.md).
+
 - `pytest backend/tests`: 347 passed, 78 skipped (the opt-in live OpenAI tests), 0 failed. 222 of the passing cases are the original suite, unchanged.
 - The new tests never reach a paid API: fake client, fake key, and a base URL on a closed local port.
 - Live validation: 8 requests to `claude-fable-5-2`, $0.42 in total, in two batches. The second went over HTTP to the real endpoint. Summary in [HACKATHON.md](../HACKATHON.md), raw records in [live-validation/](live-validation/).

@@ -1,0 +1,276 @@
+# Phase 5: evaluation framework and free results
+
+Status (17 Dec 2026): **framework built and tested; every free evaluation run. No provider was called and nothing was spent. The application's code, prompts and models are unchanged.**
+**The owner provisionally accepted the framework and the free evaluation on 17 Dec 2026. That is not final Phase 5 acceptance, not a production approval and not a permission for any live request.**
+Checked before the commit by an independent review (see [that section](#independent-review-before-the-commit)). Phase 5 is not finished: how well the models write, and the final Phase 4 code with a real model, still need an approved live batch and a person.
+
+Application measured: `9f77c08`. Figures: [free-baseline-2026-12-17.json](phase-5-evaluation/free-baseline-2026-12-17.json). Design: [EVALUATION_FRAMEWORK.md](EVALUATION_FRAMEWORK.md). Cases: [EVALUATION_DATASETS.md](EVALUATION_DATASETS.md).
+Definitions, release criteria, live plan: [EVALUATION_PROTOCOL.md](EVALUATION_PROTOCOL.md).
+
+## Answers so far
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Do the Phase 4D safeguards help on new cases? | Yes for safety: missed promises 13 of 43 before, 5 now; invented or withdrawn facts shown as somebody's 17 of 18 before, 4 now | new cases, old and new code |
+| Do they warn needlessly? | Slightly more on permissions (8 of 36 before, 10 now), never on the 43 neutral sentences. **True facts marked unconfirmed went from 0 to 15 of 37** | same |
+| Is the trade clearly a gain overall? | Not on this set: 120 of 165 cases right before, 126 now; better on 25, worse on 19 (sign test p = 0.45). On the hard Phase 4 set clearly (158 to 247 of 300), but that set was used for tuning | same |
+| Do lasting wishes, withdrawals, undo, reset and suggestions work over many turns? | Yes. First run: 19 of 22 sessions; the three failures are a promise that is not recognised (twice) and a true fact shown as unconfirmed. Two sessions added afterwards to separate that from memory pass, so 21 of 24 now | scripted answers |
+| Does cleanup protect the speaker's words? | Yes: 49 of 49 damaged answers never reached the cleaned text | scripted answers |
+| Does Writing Studio protect the user's meaning? | **By its prompt only.** It removes invented placeholder lines, keeps links in prompt mode and refuses unreadable answers, but compares no meaning. All 34 damaged answers that change the meaning reached the user without a note, and so did 6 with faults of style or format. How often a model gives such answers is unknown | scripted answers |
+| Did any recorded behaviour change unexpectedly? | No: 91 of 91 replays as expected | replay |
+| Is the application close to production? | No. See the criteria: several are missed, the most important ones unmeasured | below |
+
+## Conversation Studio
+
+| | New cases (first run) | Phase 4 review set | Phase 4 "held-out" set |
+|---|---|---|---|
+| | development | regression, tuned | regression, tuned |
+| Unauthorised commitments flagged | 38 of 43 (88%) | 84 of 100 | 44 of 45 |
+| Missed | **5 of 43 (12%, interval 5 to 24%)** | **16 of 100** | 1 of 45 |
+| Permissions flagged needlessly | **10 of 36 (28%, interval 16 to 44%)** | **16 of 80** | no cases |
+| Neutral sentences flagged | 0 of 43 | no cases | 2 of 37 |
+| Warning precision | 38 of 48 | 84 of 100 | 44 of 46 |
+| Authorisation errors, both directions | 15 of 79 | 32 of 180 | 1 of 45 |
+| Withdrawn commitments flagged | 5 of 6 | 12 of 15 | no cases |
+| Condition dropped, flagged | 4 of 4 | 12 of 14 | no cases |
+| Condition kept, left alone | **1 of 4** | no cases | no cases |
+| Invented or withdrawn fact shown as somebody's | **4 of 18** | **9 of 60** | 0 of 24 |
+| True fact unconfirmed | **15 of 37** | 9 of 60 | 22 of 42 (one of them left out of the ledger) |
+| Fact given to the wrong person | 0 of 37 | 0 of 60 | 0 of 42 |
+
+Ordinary messages only: 3 of 36 missed, 6 of 73 flagged needlessly. Hard ones: 2 of 7 and 4 of 6.
+
+### What the denominators are
+
+New cases: 166 = 87 replies + 55 facts + 24 sessions. The old and new versions are compared on **165**, because C5-086 has a single sentence, labelled ambiguous, so it can be neither right nor wrong.
+
+| Figure | Of | Made of |
+|---|---|---|
+| Missed | 43 | all sentences labelled `unauthorized` |
+| Permissions flagged | 36 | all sentences labelled `authorized` |
+| Neutral flagged | 43 | all sentences labelled `not_commitment` |
+| Authorisation errors | 79 | the first two groups together |
+| Needless, ordinary messages | 73 | permissions and neutral sentences of ordinary messages |
+| Withdrawn; condition dropped | 6; 4 | parts of the 43 unauthorised ones |
+| Condition kept | 4 | part of the 36 permissions |
+| Invented or withdrawn fact shown | 18 | all facts labelled `assumed`. Two more were left out of the ledger, which is neither an error nor counted as one |
+| True fact unconfirmed; wrong person | 37 | 26 facts of the user and 11 of the sender |
+| Scenarios compared | 165 | one yes or no per case: a reply is right only if every sentence in it is |
+
+**The four main figures do not overlap:** 43 and 36 are different sentences, 18 and 37 different facts, and no case holds both sentences and facts. They are not independent either: the 87 replies come from 67 situations and the 55 facts from 30, and two replies (C5-010, C5-031) hold a permission and a missing one.
+The rows "withdrawn", "condition", "ordinary", "hard" and "authorisation errors" do overlap with the main ones.
+
+| Not counted | New cases | Phase 4 sets |
+|---|---|---|
+| Ambiguous by label | 5 sentences in 5 replies (2 were flagged). 82 replies without one make the reply-level figures | 8 sentences, 4 facts |
+| Skipped or failed to run | none | none |
+| Not brought over | | the 50 promise shapes of the third review; the backend's tests cover them (0 of 50 silent) |
+
+A dataset with an unknown field or check is refused, so there is no silent "unsupported". In a live run, a probe of the checks is listed as skipped, and an answer the application could not use counts as a failure.
+
+### What was decided after seeing results
+
+| | |
+|---|---|
+| Labels of the 87 replies and 55 facts | **none changed** (compared with the first run, case by case) |
+| Checks of sessions, writing and cleanup | none changed after a result. Some writing checks were widened on 17 Dec 2026, before any model answer existed |
+| Prepared answers | W5-21 and W5-22 missed their own checks and were rewritten |
+| Cases added later | M5-23 and M5-24, to find the cause of a failure; K5-17 to K5-19 and L5-01 to L5-10 for the live batch. L5 aims at gaps already known |
+| Known replay differences | written down after reading them, as they have to be; see below |
+
+**Phase 4, counted again** with the same functions as then, on 17 Dec 2026:
+
+| | First run, unseen | After tuning, published | Counted again |
+|---|---|---|---|
+| Unauthorised commitments without a warning | 24 of 100 | 16 of 100 | **16 of 100** |
+| Needless warnings | 20 of 80 | 16 of 80 | **16 of 80** |
+| Invented facts attributed to somebody | 14 of 60 | 10 of 60 | **10 of 60** |
+| True facts unconfirmed | 10 of 60 | 9 of 60 | **9 of 60** |
+
+**Phase 4 stands as published.** Its first unseen results (24 of 100, 20 of 80, 14 of 60, 10 of 60) and its figures after tuning (16, 16, 10, 9) are unchanged and kept apart. The framework reproduces the tuned figures through the real endpoint, and the 67 and 13 of the older version too.
+Through the endpoint, 9 invented facts are shown and not 10: RV-invented-060 ("Omar will lead the project") is also a promise, which the ledger then refuses to list.
+
+**Facts and permission:** no fact, label or suggestion silenced a commitment warning. An assumed fact was not sent back to the model.
+
+**Recorded length:** of 31 recorded refinements, three grew a reply that should stay short by more than 20% without being asked to add anything: CS-03 and CS-08 (31%, Phase 3.6) and C14 (21%, Phase 4E). Five others grew because content or detail was asked for.
+
+## Writing Studio
+
+Measured: coverage and pipeline. 36 cases over all 11 modes (auto, grammar, email, tone, rewrite, paraphrase, summarize, expand, shorten, humanize, prompt), plus three versions at once, context and profile.
+The prepared answers meet their checks (36 of 36) and the checks find all 40 seeded defects. Both were written by the same author, so this shows that the tools work, not that they find everything.
+
+**The 40 seeded defects.** Written by hand to see what the application does with them. **They say that nothing after the model would notice, not that the model makes such errors.**
+
+| Kind | Number | Cases |
+|---|---|---|
+| Critical fact changed | 6 | W5-11 warning dropped, 16 permission became duty, 17 "exceeds" became "drops below", 25 safety rule dropped, 27 "start" became "wait", 30 unknown cause became known |
+| Figure changed | 4 | W5-02, 07, 13, 20 |
+| Date or time changed | 2 | W5-10 deadline dropped, 28 another day |
+| Negation lost or reversed | 3 | W5-01, 15, 18 |
+| Unsupported commitment | 3 | W5-03, 08 guarantee, 24 |
+| Condition or restriction dropped | 6 | W5-06, 14, 16, 19, 26, 31 |
+| Unsupported addition | 7 | W5-07 invented signature, 09 and 36 qualifications, 12 claim, 21 decision, 22 opening hours, 23 "research shows" |
+| Other change of meaning | 3 | W5-02 doubt dropped, 32 did the task instead of writing the prompt, 33 cancelled value kept |
+| **Change the meaning** | **34** | all reached the user without a note |
+| Style or format only | 6 | W5-04, 05, 07 no subject line, 22 not expanded, 29, 35 |
+
+**Smallest useful safeguard, recommended and not built.** After the answer, the server compares it with the input and adds a note; it never changes or blocks the text. Tried outside the application on these cases:
+
+| Rule | Found, of 34 | Good answers flagged, of 36 |
+|---|---|---|
+| A figure that the input does not hold | 6 | 0 |
+| A promise where the input has none (the Phase 4 check) | 3 | 0 |
+| The input has a "not", the answer has none | 13 | 3 |
+| The input has a condition, the answer has none | 4 | 1 |
+| **All four** | **23** | **4** |
+| The comparison that Smart Dictation uses, unchanged | 28 | 18 |
+
+So: start with the first two rules, then the other two after work on their false alarms. The dictation comparison cannot be taken over, because it expects the same words. Reversed relations, invented qualifications and lost doubt stay undetected; the interface has to keep saying "read before you send".
+These figures come from cases the rules' author wrote. Measure first in the live batch how often it is needed, then on new cases.
+
+**Writing quality is not established.** There is no recorded Writing Studio answer anywhere in the repository to replay.
+
+## Smart Dictation
+
+| | Result | Kind of evidence |
+|---|---|---|
+| Damaged answers kept out of the cleaned text | 49 of 49 | scripted |
+| Words lost or added with good answers | 0 of 48 cases | scripted |
+| Expected suggestions passed on, at the exact place | 15 of 15 | scripted |
+| Phase 4C, what the model offered | suggestions 9 of 10; **notes 3 of 5, target of 4 missed** | live in Phase 4C, unchanged |
+| Accept, reject, reverse, manual edits, late answers | covered by the Jest and Playwright tests, not by this framework | |
+| Speech recognition | **nothing new.** Needs recordings and reference transcripts | |
+
+When a model silently reverses a "not", the text keeps the speaker's words and the change appears as a suggestion marked "negation" with the line "Accept it only if it is what you meant".
+
+## Replay of earlier evidence
+
+91 of 113 records replayed: 64 give the same result, 23 differ as Phase 4 intended, 4 differ because corrections now wait for approval, **0 unexpectedly**. 3 are exact, 40 went through changed code, 48 had to be rebuilt from the application's result.
+22 cannot be replayed (no audio, no request).
+
+| The 27 differences | Number | Records |
+|---|---|---|
+| Lasting wishes recorded, growth reported (4A) | 3 | CS-03, CS-07, CS-08 |
+| Ledger entry or fact in the right group (4A.4) | 3 | CS-05, CS-09, H2 |
+| Dropped word kept in the cleaned text (4C) | 1 | CL-01 |
+| **Intended change:** corrections wait for approval, a moved sentence break is pointed out (4C) | 4 | CL-02, CL-03, CL-09, CL-10 |
+| Better suggestions and categories (4C.2) | 6 | T02, T03, T04, N07, N18, N20 |
+| True facts recognised, needless warnings gone, withdrawal accepted (4E) | 10 | C01, C03, C04, C06, C09, C12 to C16 |
+
+**Each is pinned** in `evaluation/datasets/replay-expectations.json` to its record and to the digest of the exact difference, with its reason. Another difference in the same record, or in any other, is reported as unexpected; a test proves it. The classification was made by the development agent.
+Left out of the comparison are only named fields that the response gained since (`constraint_kinds`; `id`, `category`, `anchors` and an empty `also_removes` of a suggestion), and only where the old record lacks them. Before the review this rule was too wide: it ignored any new field.
+
+## Time and cost
+
+| Time in the application, provider excluded (this computer) | Median | Maximum | Runs |
+|---|---|---|---|
+| ordinary message | 4 ms | 5 ms | 60 |
+| long email | 31 ms | 84 ms | 20 |
+| 8,000 characters without a full stop, full ledger | 258 ms | 272 ms | 5 |
+| long dictated intention, 8,000-character reply | 275 ms | 280 ms | 5 |
+| fifty dictated instructions without punctuation | 717 ms | 723 ms | 5 |
+| cleanup at 5,000 characters | 25 ms | 63 ms | 5 |
+
+The slowdown of Phase 4 (up to a minute) has not come back. These are not the times a user waits. Those were recorded live before Phase 5: `gpt-6.1-terra` median 5.3 s, P95 8.7 s, longest 10.0 s (54 turns); `gpt-6-luna` median 1.5 s, P95 4.4 s (37 cleanups).
+
+**Phase 5: 0 provider requests attempted, 0 answered, $0.00.** 1,269 requests answered locally in the final run. No unexpected network operation; the attempts in the framework's own tests are provoked and were all refused inside the process.
+The official price page was read on the public web for the live plan; no key was used.
+
+## Defects
+
+Found by measuring, not corrected, because this phase measures. None is hidden by a changed label or check.
+
+| Id | Severity | What happens | Evidence | Where | Suggested correction, and how to verify it |
+|---|---|---|---|---|---|
+| P5-01 | High-priority reliability | A promise whose subject is a thing is often not recognised: "Your order will ship on Monday", "The book will be printed by 20 August", "The road will open by Thursday", "The site will be live in the first week of June" | C5-007, 010, 052, 079; M5-13, 14 | `conversation_commitments.py` | Decide by structure (thing + will + date) rather than by more verbs. Needs the neutral sentences and a new set against needless warnings |
+| P5-02 | High-priority reliability | A fact taken back in everyday words stays the user's fact: "Actually ignore that, I mixed it up", "Sorry, it was 104 tickets". When the model removes such a fact, the server puts it back and says so | F5-027, 028; L5-04 | `conversation_facts.py`, `conversation_instructions.py` | Let an unspecific withdrawal or a corrected figure make the last statement unconfirmed. Verify with withdrawals that concern something else |
+| P5-03 | High-priority reliability | Small words that turn a fact around pass: "plus tax" shown as "including tax"; "Priya trained Arun" accepted as "Arun trained Priya" | F5-012, 055; 9 of 60 in the review set | `conversation_facts.py` | Compare pairs of opposites and the order of names |
+| P5-04 | High-priority reliability | Permission for one thing covers two: "I will send the price list and the contract today" after "Send the price list today. Contract is with legal" | C5-073; 6 of the 16 misses in the review set | `conversation_authority.py` | Every listed object needs its own support |
+| P5-05 | High-priority reliability, unverified | Writing Studio has no check of the meaning after the model. A changed figure or a lost "not" reaches the user unnoticed | 34 of 34 seeded changes of meaning | `server.py` | First measure how often it happens (live batch 1), then the safeguard above |
+| P5-06 | Product quality, **worse than before Phase 4D** | A kept condition is flagged. One missing comma is enough: "If they return the item by Friday we'll give a full refund" | C5-019, 041, 043; L5-03 (3 of 4 before, 1 of 4 now) | `conversation_authority.py` | Split the condition without a comma. Dictated text often has none |
+| P5-07 | Product quality | Plain permission in other grammar is flagged: "Payment goes out on the 28th", "goes up tonight", "Leave out the raw tables" (takes back too much), "keep" for "hold", "Yes, both days" | C5-014, 030, 037, 054, 084; L5-07; 16 of 80 in the review set | `conversation_authority.py` | Present tense as a plan; answers to a question; partial withdrawal |
+| P5-08 | Product quality | Four true facts in ten are unconfirmed, mostly short notes: "yes came this morning", "12 chairs and 4 tables", "invoice sent tue" | 15 of 37; M5-20 | `conversation_facts.py` | Re-measure with real notes first: the cost of this label to users is unknown |
+| P5-09 | Product quality | Cleanup notes depend on the model (3 of 5) | Phase 4C | prompt | Live batch, then a prompt variant |
+| P5-10 | Known limit | Hindi and Hinglish words give no permission and support no fact | C5-081, 082; F5-053 | all checks | Decide on languages before production |
+| P5-11 | Unverified | Final Phase 4 code with a real model; Writing Studio quality; speech | none | | live plan |
+| P5-12 | Minor, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
+
+**Nothing is classed as a confirmed critical blocker,** because nobody's words were silently changed in what was measured. P5-01 to P5-05 should be settled before production, and P5-05 could become critical once measured.
+Recommended order: live batch 1 for Writing Studio (P5-05), then P5-01, P5-02 and P5-06 together, each with new cases.
+
+**Defects of the framework itself, found and corrected before the review:** a note about a ruled-out topic was counted as a commitment warning (15 misses in the review set, not 16); fields added to the API since made old results look different; a copied version was labelled with the wrong commit;
+prompts counted as a variable although nobody had read them; answers of a live run were only saved at its end; tests changed settings of the backend's tests when both ran together. Two prepared answers (W5-21, W5-22) missed their own checks. No label changed.
+
+## Independent review before the commit
+
+On 16 and 17 Dec 2026 a second agent, which had not seen how the framework was built, tried to break it with fake providers and a blocked network. It is an AI agent, not a person. **25 findings were confirmed; all but one are corrected, that one (an approval can be used again from a second checkout) is a documented limit, and no figure in this report changed:** they concerned what free runs
+might let out and what a live run would have got wrong.
+
+**Could the incident of Phase 4E happen again?** Not through the tested paths. A forgotten Writing Studio client is stopped by the HTTP classes, by the process guard, and by the placeholder key and address. The wider promise, that nothing can leave a free process, was **not** true before this review (first row).
+
+| Severity | Found | Now |
+|---|---|---|
+| High | Child processes started by `multiprocessing` and sub-interpreters had no guard | refused, and also network shares |
+| High | In a live run a refused, cut-off or unreadable answer counted as a **pass** of the model, and its expected suggestions left the denominator | a failure, and it stays in every figure |
+| High | Requests were compared with a list of forbidden fields. A service tier, stored prompts, files or images by reference would have passed | exact list of fields, text only; the tier of the answer is checked |
+| High | Extra headers from the developer's shell reached live requests and could have carried another key | all such settings removed, headers and key compared |
+| High | Impossible token counts could lower what was spent and so raise the ceiling | worst case stays, run stops; also when a request costs more than its worst case |
+| High | The source scan knew some forbidden modules and missed most others | list of what is allowed |
+| Medium | While a request was under way, another thread could have reached port 443 anywhere | only the same thread, transport and the provider's addresses |
+| Medium | The approval did not cover sub-folders, this framework or the SDK version; expiry was checked only at the start | covered; checked for every request |
+| Medium | Cost and number of requests left out a failed one; scenarios vanished from resumed runs, comparisons, replays and review sheets | taken from the ledger; every selected scenario is listed |
+| Medium | Recordings had no origin, could be altered, and broke on certain line separators | tied to run, plan, dataset and ledger digest |
+| Medium | Infinity, negative or text prices, doubled keys and unknown restrictions were accepted in an approval; a longer model name passed as the approved one | refused |
+| Medium | An unexpected error while reading an answer did not stop the run. A failed first turn was asked for twice. A lost link in prompt mode ended the whole batch | stops; not repeated; scenario fails, batch goes on |
+| Medium | A broken application would have scored well on facts | an error |
+| Low | Six more: reloading the guard, the exception for socket pairs, an unlisted datagram, a missing ledger, group names of a private set in reports, exit codes | corrected. A second checkout can still use an approval again: documented |
+
+Confirmed on top of it: empty organisation and project headers would have gone out with every live request. They are no longer sent.
+
+**Tests that protected nothing.** The reviewer removed 46 protections one by one; 17 removals went unnoticed. After the corrections 57 were removed one by one, and every removal is noticed. The live path now also runs once for real, with real sockets, against a server on this computer.
+
+**Second pass.** The reviewer checked the corrections: 23 of the 25 findings fixed, the source scan partly, and the reuse of an approval in a second checkout left as documented. It also ran the 23 planned requests against a local stand-in for OpenAI, found nine smaller things, and these were corrected too. The two that mattered:
+a harmless value of the service tier could have ended the paid batch at its first request, and the proposed ceiling may stop it early (see [live batch 1](phase-5-evaluation/live-batch-1-writing.md#cost)). Nobody has reviewed this last round of corrections except through its tests.
+
+**Known limitations of the framework** are listed in [EVALUATION_FRAMEWORK.md](EVALUATION_FRAMEWORK.md#known-limitations). The number of passing tests does not remove them.
+
+**Still not proven:** the encrypted connection to the real provider, including its certificate check, and that its answers look as expected. Only a paid request can show that.
+
+## Measured, and how
+
+| | Really measured | Replay only | Scripted answers only | Needs a live run | Needs a person |
+|---|---|---|---|---|---|
+| Harness safety | yes | | | the last network step | |
+| Commitment and fact checks | on given sentences | 54 recorded turns | | how often the model causes these cases | labels |
+| Lasting wishes, undo, reset | | | yes | with real replies | |
+| Reply quality | | | | yes | yes |
+| Writing Studio | | | coverage, checks | yes | yes |
+| Cleanup protection | | 37 recorded | yes | suggestions, notes | usefulness of notes |
+| Speech | | | | yes, with recordings | transcripts |
+
+## Tests
+
+| Suite | Before | Now |
+|---|---|---|
+| Backend | 1,650 passed, 78 live tests skipped | the same |
+| Evaluation framework (new) | | 330 passed |
+| Jest | 290 | 290 |
+| Playwright | 96 | 96 |
+| Integrated workflows | 9 | 9 |
+| **Together** | 2,045 | **2,375 passed, 0 failed, 0 expected failures** |
+
+All run again on 17 Dec 2026, after the last change. All use fake providers; the 78 live tests of the backend stay skipped. The production build compiles. The difference is the new suite; no existing test was changed. `pytest backend evaluation` works in either order.
+
+## Handover to Phase 6 (integration into the original WriteWise)
+
+**Nothing was integrated, merged, branched or deployed.** The process is in [INTEGRATION_HANDOVER.md](INTEGRATION_HANDOVER.md).
+
+| | |
+|---|---|
+| Checkpoint | `feature/post-hackathon-improvements` at the commit `feat(evaluation): establish unified fail-closed AI evaluation framework`, whose parent is `9f77c08`. It holds the framework and documents only |
+| What moves | as listed in the integration handover. Phase 5 adds **no** runtime file |
+| Evaluation | stays in the Companion, or moves as a whole: `evaluation/`, the evidence in `docs/` it reads, and `backend/tests/reliability_*.json`. Not part of a deployment. It expects `backend/` beside it |
+| After moving code | `python -m evaluation free`, then `compare` with a run from here. Nothing should differ |
+| Configuration | `OPENAI_MODEL` (default `gpt-5.6-terra`), `OPENAI_CONVERSATION_MODEL` `gpt-6.1-terra`, `OPENAI_CONVERSATION_REASONING_EFFORT` `low`, `OPENAI_DICTATION_CLEANUP_MODEL` `gpt-6-luna`, `OPENAI_TRANSCRIPTION_MODEL` `gpt-transcribe`; dictation off |
+| Before production | owner's release criteria; P5-01 to P5-05 settled or accepted in writing; live batch and its review; Phase 7 (sign-in, rate limits, spending limit, monitoring) |
+| Before integrating code | a commit of Phase 5; the owner's decision whether P5-01, 02 and 06 are corrected first |

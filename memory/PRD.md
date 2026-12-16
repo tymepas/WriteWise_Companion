@@ -145,8 +145,10 @@ Received message → user intention → message understanding → suggested repl
 - [ ] Phase 5, from the Phase 4C evaluation: dependable review notes (similar names, tax scope), filler phrases, misheard professional terms, Latin-script Hindi; more multilingual speech evaluation; physical mobile microphones
 - [x] Phase 4D (16 Dec 2026): indirect and third-person promises are flagged (H11 resolved), fewer needless warnings, and facts the AI assumed are listed as unconfirmed (`docs/PHASE_4_FINAL_RELIABILITY.md`)
 - [x] Phase 4E (16 Dec 2026): both features checked together in a browser against the real backend with fake providers; 19 live requests, about $0.033; no mandatory criterion failed; corrections afterwards are mock-tested only
-- [x] Phase 4F (16 Dec 2026): Phase 4 reconciled; **conditional acceptance recommended**, final review by the owner pending
-- [ ] Phase 5: evaluation framework (versioned datasets, replay, rubrics, model comparison, cost and latency, independent human review); see section L of `docs/DEVELOPMENT_HANDOVER.md`
+- [x] Phase 4F (16 Dec 2026): Phase 4 reconciled and **conditionally accepted by the owner** as a development checkpoint (`9f77c08`). Not approved for production; open conditions in `docs/PHASE_4_FINAL_RELIABILITY.md`
+- [x] Phase 5, free part (16 and 17 Dec 2026, provisionally accepted by the owner; not final acceptance of Phase 5): permanent evaluation framework in `evaluation/` with fail-closed provider protection, versioned datasets, replay of 91 recorded answers, comparison, blind review, live authorisation; checked by an independent review. No provider request, $0. Results and defects: `docs/PHASE_5_EVALUATION_REPORT.md`
+- [ ] Phase 5, open: owner's review package (`docs/phase-5-evaluation/owner-review.md`): release criteria, labels, blind review, private held-out set; approval of live batch 1 for Writing Studio (23 requests, proposed ceiling $0.75), then Conversation Studio (15) and cleanup (13)
+- [ ] From the Phase 5 results, before production: promises about things ("your order will ship"), facts taken back in everyday words, reversed details, permission for one of two things, checks for Writing Studio (P5-01 to P5-05); needless warnings on kept conditions (P5-06)
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
 ### Smart Dictation (Phase 2, post-hackathon: implemented locally, live-validated on a small scale)

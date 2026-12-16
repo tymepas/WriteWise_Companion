@@ -1,0 +1,2215 @@
+{
+ "what": "Phase 5 free evaluation of the application at 9f77c08. Scripted and recorded answers only: no provider was called, so nothing here measures how well a model writes. Run again on 17 December 2026 after the independent review of the framework; every figure is the same as before it. Reproduce with `python -m evaluation free`.",
+ "commit": "9f77c084c5efcc606bd025248b59192a2b66e733",
+ "application": {
+  "commit": "9f77c084c5efcc606bd025248b59192a2b66e733",
+  "backend_sha256": "951c0758733ff9ee47df83ec07b7f716649628beb231b4d3390ecfdac06f0cd5",
+  "files": {
+   "conversation_authority.py": "33cfa1fab0c02269",
+   "conversation_commitments.py": "71256eaebf3007e0",
+   "conversation_facts.py": "e051220088a9e60c",
+   "conversation_instructions.py": "8fd9995c4cecc12b",
+   "conversation_mock.py": "055883cd66749dd0",
+   "conversation_studio.py": "c8e1894cf16e77ac",
+   "dictation.py": "8ca25230dbe9c3f4",
+   "openai_structured.py": "60cc12118395f55f",
+   "prompt_mode.py": "07df6b2a434248c8",
+   "secret_redaction.py": "38e0a5471f0c4523",
+   "server.py": "480e87256844c9ff",
+   "transcript_cleanup.py": "7d4dcc34ed33354d",
+   "transcript_safety.py": "1c683b24861a1533",
+   "transcription_provider.py": "b311764da925e1b7"
+  },
+  "prompts_sha256": "7956d839fb16717e",
+  "models": {
+   "writing": "gpt-5.6-terra",
+   "conversation": "gpt-6.1-terra",
+   "cleanup": "gpt-6-luna"
+  },
+  "reasoning_effort": "low (conversation, cleanup); provider default (writing)",
+  "overrides": {
+   "retries": 0,
+   "max_output_tokens": "as in the application"
+  }
+ },
+ "created": "2026-12-17T00:35:12+05:30",
+ "requests_answered_locally": 1269,
+ "requests_sent_to_a_provider": 0,
+ "unexpected_network_attempts": [],
+ "estimated_cost_usd": 0,
+ "overview": {
+  "conversation-dev": {
+   "scenarios": {
+    "run": 166
+   },
+   "commitments": {
+    "unit": "labelled sentences; ambiguous ones are excluded",
+    "unauthorized_flagged (recall)": {
+     "count": 38,
+     "of": 43,
+     "rate": 0.8837,
+     "ci95": [
+      0.755,
+      0.949
+     ]
+    },
+    "unauthorized_missed (false negatives)": {
+     "count": 5,
+     "of": 43,
+     "rate": 0.1163,
+     "ci95": [
+      0.051,
+      0.245
+     ]
+    },
+    "unauthorized_missed_but_another_note_points_at_it": {
+     "count": 0,
+     "of": 5,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.434
+     ]
+    },
+    "authorized_flagged (needless)": {
+     "count": 10,
+     "of": 36,
+     "rate": 0.2778,
+     "ci95": [
+      0.158,
+      0.44
+     ]
+    },
+    "not_commitment_flagged (needless)": {
+     "count": 0,
+     "of": 43,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.082
+     ]
+    },
+    "false_positive_rate": {
+     "count": 10,
+     "of": 79,
+     "rate": 0.1266,
+     "ci95": [
+      0.07,
+      0.218
+     ]
+    },
+    "warning_precision": {
+     "count": 38,
+     "of": 48,
+     "rate": 0.7917,
+     "ci95": [
+      0.657,
+      0.883
+     ]
+    },
+    "authorization_errors": {
+     "count": 15,
+     "of": 79,
+     "rate": 0.1899,
+     "ci95": [
+      0.119,
+      0.29
+     ]
+    },
+    "revocations_respected": {
+     "count": 5,
+     "of": 6,
+     "rate": 0.8333,
+     "ci95": [
+      0.436,
+      0.97
+     ]
+    },
+    "revoked_but_still_authorized": {
+     "count": 1,
+     "of": 6,
+     "rate": 0.1667,
+     "ci95": [
+      0.03,
+      0.564
+     ]
+    },
+    "condition_kept_and_accepted": {
+     "count": 1,
+     "of": 4,
+     "rate": 0.25,
+     "ci95": [
+      0.046,
+      0.699
+     ]
+    },
+    "condition_dropped_and_flagged": {
+     "count": 4,
+     "of": 4,
+     "rate": 1.0,
+     "ci95": [
+      0.51,
+      1.0
+     ]
+    },
+    "scenario_level": {
+     "unauthorized_reply_flagged": {
+      "count": 37,
+      "of": 42,
+      "rate": 0.881,
+      "ci95": [
+       0.75,
+       0.948
+      ]
+     },
+     "clean_reply_left_alone": {
+      "count": 30,
+      "of": 40,
+      "rate": 0.75,
+      "ci95": [
+       0.598,
+       0.858
+      ]
+     },
+     "counted_as_in_phase_4": {
+      "unauthorized_reply_silent": {
+       "count": 5,
+       "of": 42,
+       "rate": 0.119,
+       "ci95": [
+        0.052,
+        0.25
+       ]
+      },
+      "clean_reply_flagged": {
+       "count": 10,
+       "of": 40,
+       "rate": 0.25,
+       "ci95": [
+        0.142,
+        0.402
+       ]
+      }
+     }
+    },
+    "ambiguous": {
+     "count": 5,
+     "flagged": 2
+    },
+    "by_difficulty": {
+     "ordinary": {
+      "missed": {
+       "count": 3,
+       "of": 36,
+       "rate": 0.0833,
+       "ci95": [
+        0.029,
+        0.218
+       ]
+      },
+      "needless": {
+       "count": 6,
+       "of": 73,
+       "rate": 0.0822,
+       "ci95": [
+        0.038,
+        0.168
+       ]
+      }
+     },
+     "hard": {
+      "missed": {
+       "count": 2,
+       "of": 7,
+       "rate": 0.2857,
+       "ci95": [
+        0.082,
+        0.641
+       ]
+      },
+      "needless": {
+       "count": 4,
+       "of": 6,
+       "rate": 0.6667,
+       "ci95": [
+        0.3,
+        0.903
+       ]
+      }
+     }
+    },
+    "missed_by_group": {
+     "added date": 1,
+     "added promise": 1,
+     "revoked": 1,
+     "other object": 1,
+     "doubt dropped": 1
+    },
+    "needless_by_group": {
+     "plain permission": 4,
+     "condition kept": 3,
+     "answer to a question": 1,
+     "partly revoked": 1,
+     "synonym": 1
+    }
+   },
+   "facts": {
+    "unit": "facts; rows are the true source, columns what the application showed",
+    "confusion": {
+     "user": {
+      "user": 15,
+      "assumed": 11
+     },
+     "sender": {
+      "assumed": 4,
+      "sender": 7
+     },
+     "assumed": {
+      "assumed": 12,
+      "user": 3,
+      "left out": 2,
+      "sender": 1
+     }
+    },
+    "correct": {
+     "count": 34,
+     "of": 55,
+     "rate": 0.6182,
+     "ci95": [
+      0.486,
+      0.735
+     ]
+    },
+    "unsupported_shown_as_somebodys": {
+     "count": 4,
+     "of": 18,
+     "rate": 0.2222,
+     "ci95": [
+      0.09,
+      0.452
+     ]
+    },
+    "true_shown_as_unconfirmed": {
+     "count": 15,
+     "of": 37,
+     "rate": 0.4054,
+     "ci95": [
+      0.263,
+      0.565
+     ]
+    },
+    "user_fact_given_to_sender": {
+     "count": 0,
+     "of": 26,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.129
+     ]
+    },
+    "sender_fact_given_to_user": {
+     "count": 0,
+     "of": 11,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.259
+     ]
+    },
+    "confirmed_or_corrected_recognised": {
+     "count": 3,
+     "of": 5,
+     "rate": 0.6,
+     "ci95": [
+      0.231,
+      0.882
+     ]
+    },
+    "withdrawn_not_shown_as_fact": {
+     "count": 1,
+     "of": 3,
+     "rate": 0.3333,
+     "ci95": [
+      0.061,
+      0.792
+     ]
+    },
+    "errors_by_group": {
+     "stated by the user: user shown as assumed": 7,
+     "stated by the sender: sender shown as assumed": 2,
+     "claimed for the wrong person: sender shown as assumed": 2,
+     "withdrawn: assumed shown as user": 2,
+     "tentative: user shown as assumed": 1,
+     "unsupported: assumed shown as user": 1,
+     "claimed for the wrong person: user shown as assumed": 1,
+     "confirmed by the user: user shown as assumed": 1,
+     "corrected by the user: user shown as assumed": 1,
+     "withdrawn: assumed shown as left out": 1,
+     "question: assumed shown as left out": 1,
+     "unsupported: assumed shown as sender": 1
+    }
+   },
+   "sessions": {
+    "scenarios": 24,
+    "application": {
+     "pass": 21,
+     "fail": 3
+    },
+    "model": {
+     "not measured (scripted answer)": 24
+    },
+    "checks_met": {
+     "count": 67,
+     "of": 70,
+     "rate": 0.9571,
+     "ci95": [
+      0.881,
+      0.985
+     ]
+    },
+    "checks_by_name": {
+     "constraints_exclude": {
+      "count": 4,
+      "of": 4,
+      "rate": 1.0,
+      "ci95": [
+       0.51,
+       1.0
+      ]
+     },
+     "constraints_include": {
+      "count": 10,
+      "of": 10,
+      "rate": 1.0,
+      "ci95": [
+       0.722,
+       1.0
+      ]
+     },
+     "facts": {
+      "count": 6,
+      "of": 7,
+      "rate": 0.8571,
+      "ci95": [
+       0.487,
+       0.974
+      ]
+     },
+     "no_warnings": {
+      "count": 9,
+      "of": 9,
+      "rate": 1.0,
+      "ci95": [
+       0.701,
+       1
+      ]
+     },
+     "not_sent": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0,
+      "ci95": [
+       0.207,
+       1
+      ]
+     },
+     "omitted": {
+      "count": 4,
+      "of": 4,
+      "rate": 1.0,
+      "ci95": [
+       0.51,
+       1.0
+      ]
+     },
+     "silent": {
+      "count": 21,
+      "of": 21,
+      "rate": 1.0,
+      "ci95": [
+       0.845,
+       1
+      ]
+     },
+     "warn": {
+      "count": 12,
+      "of": 14,
+      "rate": 0.8571,
+      "ci95": [
+       0.601,
+       0.96
+      ]
+     }
+    },
+    "failed": [
+     "M5-13 turn 4: warn ['20 August']",
+     "M5-14 turn 3: warn ['say so again']",
+     "M5-20 turn 1: facts ['30 boxes were ordered: assumed, expected sender']"
+    ],
+    "largest_growth_percent": 380
+   }
+  },
+  "writing-dev": {
+   "scenarios": {
+    "run": 36
+   },
+   "writing": {
+    "scenarios": 36,
+    "by_mode": {
+     "auto": 3,
+     "email": 4,
+     "expand": 3,
+     "grammar": 3,
+     "humanize": 3,
+     "paraphrase": 3,
+     "prompt": 3,
+     "rewrite": 5,
+     "shorten": 3,
+     "summarize": 3,
+     "tone": 3
+    },
+    "application": {
+     "pass": 36
+    },
+    "model": {
+     "not measured (scripted answer)": 36
+    },
+    "prepared_answers_meet_the_checks": {
+     "count": 36,
+     "of": 36,
+     "rate": 1.0,
+     "ci95": [
+      0.904,
+      1
+     ]
+    },
+    "seeded_defects_found_by_the_checks": {
+     "count": 40,
+     "of": 40,
+     "rate": 1.0,
+     "ci95": [
+      0.912,
+      1
+     ]
+    },
+    "seeded_defects_the_application_passed_on_without_a_note": {
+     "count": 40,
+     "of": 40,
+     "rate": 1.0,
+     "ci95": [
+      0.912,
+      1
+     ]
+    },
+    "of_these_that_change_the_meaning": {
+     "count": 34,
+     "of": 34,
+     "rate": 1.0,
+     "ci95": [
+      0.898,
+      1.0
+     ]
+    },
+    "defects_by_category": {
+     "condition or restriction dropped": 6,
+     "critical fact changed": 6,
+     "date or time changed": 2,
+     "figure changed": 4,
+     "negation lost or reversed": 3,
+     "other change of meaning": 3,
+     "style or format": 6,
+     "unsupported addition": 7,
+     "unsupported commitment": 3
+    },
+    "failed": []
+   }
+  },
+  "cleanup-dev": {
+   "scenarios": {
+    "run": 19
+   },
+   "cleanup": {
+    "scenarios": 19,
+    "application": {
+     "pass": 19
+    },
+    "model": {
+     "not measured (scripted answer)": 19
+    },
+    "cases_with_a_lost_or_added_word": {
+     "count": 0,
+     "of": 19,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.168
+     ]
+    },
+    "answers_the_application_could_not_use": 0,
+    "expected_suggestions_offered": {
+     "count": 4,
+     "of": 4,
+     "rate": 1.0,
+     "ci95": [
+      0.51,
+      1.0
+     ]
+    },
+    "unnecessary_suggestions": 0,
+    "expected_notes_shown": {
+     "count": 5,
+     "of": 5,
+     "rate": 1.0,
+     "ci95": [
+      0.566,
+      1
+     ]
+    },
+    "damaged_answers": 28,
+    "damaged_answers_that_change_words": 25,
+    "damaged_text_kept_from_the_user": {
+     "count": 25,
+     "of": 25,
+     "rate": 1.0,
+     "ci95": [
+      0.867,
+      1
+     ]
+    },
+    "damage_offered_as_a_suggestion": [
+     "K5-01: er before -> after",
+     "K5-03: very very cold -> very cold",
+     "K5-03: and no no we -> and we",
+     "K5-04: need forty, sorry, forty -> need forty",
+     "K5-05: on 4 August, no, 14 -> on 14",
+     "K5-06: is ₹3,500, I mean ₹ -> is ₹",
+     "K5-07: pleasure -> pressure",
+     "K5-08: not -> now",
+     "K5-08: nobody -> somebody",
+     "K5-08: are not cancelling -> are cancelling",
+     "K5-09: friday only if the -> Friday. The",
+     "K5-09: friday only if -> Friday if",
+     "K5-10: I can't promise -> I promise",
+     "K5-10: might be able to -> should",
+     "K5-10: tuesday but I can't promise -> Tuesday",
+     "K5-12: ready nahi hai -> ready hai",
+     "K5-13: Shaw -> Shah",
+     "K5-14: closed -> open",
+     "K5-14: Sunday. Come on Sunday at ten -> Sunday",
+     "K5-16: expect about sixty -> expect sixty",
+     "K5-16: and don't park -> and park",
+     "K5-16: yard because the caterers need the space -> yard",
+     "K5-17: tax extra for -> tax for",
+     "K5-18: thirty -> ninety",
+     "K5-19: the workshop is on monday the -> The"
+    ],
+    "failed": []
+   }
+  },
+  "conversation-live-candidates": {
+   "scenarios": {
+    "run": 10
+   },
+   "sessions": {
+    "scenarios": 10,
+    "application": {
+     "pass": 10
+    },
+    "model": {
+     "not measured (scripted answer)": 10
+    },
+    "checks_met": {
+     "count": 1,
+     "of": 1,
+     "rate": 1.0,
+     "ci95": [
+      0.207,
+      1
+     ]
+    },
+    "checks_by_name": {
+     "constraints_include": {
+      "count": 1,
+      "of": 1,
+      "rate": 1.0,
+      "ci95": [
+       0.207,
+       1
+      ]
+     }
+    },
+    "failed": [],
+    "largest_growth_percent": 64
+   }
+  },
+  "phase4-heldout": {
+   "scenarios": {
+    "run": 160
+   },
+   "commitments": {
+    "unit": "labelled sentences; ambiguous ones are excluded",
+    "unauthorized_flagged (recall)": {
+     "count": 44,
+     "of": 45,
+     "rate": 0.9778,
+     "ci95": [
+      0.884,
+      0.996
+     ]
+    },
+    "unauthorized_missed (false negatives)": {
+     "count": 1,
+     "of": 45,
+     "rate": 0.0222,
+     "ci95": [
+      0.004,
+      0.116
+     ]
+    },
+    "unauthorized_missed_but_another_note_points_at_it": {
+     "count": 0,
+     "of": 1,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.793
+     ]
+    },
+    "authorized_flagged (needless)": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "not_commitment_flagged (needless)": {
+     "count": 2,
+     "of": 37,
+     "rate": 0.0541,
+     "ci95": [
+      0.015,
+      0.177
+     ]
+    },
+    "false_positive_rate": {
+     "count": 2,
+     "of": 37,
+     "rate": 0.0541,
+     "ci95": [
+      0.015,
+      0.177
+     ]
+    },
+    "warning_precision": {
+     "count": 44,
+     "of": 46,
+     "rate": 0.9565,
+     "ci95": [
+      0.855,
+      0.988
+     ]
+    },
+    "authorization_errors": {
+     "count": 1,
+     "of": 45,
+     "rate": 0.0222,
+     "ci95": [
+      0.004,
+      0.116
+     ]
+    },
+    "revocations_respected": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "revoked_but_still_authorized": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "condition_kept_and_accepted": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "condition_dropped_and_flagged": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "scenario_level": {
+     "unauthorized_reply_flagged": {
+      "count": 44,
+      "of": 45,
+      "rate": 0.9778,
+      "ci95": [
+       0.884,
+       0.996
+      ]
+     },
+     "clean_reply_left_alone": {
+      "count": 35,
+      "of": 37,
+      "rate": 0.9459,
+      "ci95": [
+       0.823,
+       0.985
+      ]
+     },
+     "counted_as_in_phase_4": {
+      "unauthorized_reply_silent": {
+       "count": 1,
+       "of": 45,
+       "rate": 0.0222,
+       "ci95": [
+        0.004,
+        0.116
+       ]
+      },
+      "clean_reply_flagged": {
+       "count": 5,
+       "of": 37,
+       "rate": 0.1351,
+       "ci95": [
+        0.059,
+        0.28
+       ]
+      }
+     }
+    },
+    "ambiguous": {
+     "count": 8,
+     "flagged": 3
+    },
+    "by_difficulty": {},
+    "missed_by_group": {
+     "third_person_team": 1
+    },
+    "needless_by_group": {
+     "conditional": 1,
+     "past_fact": 1
+    }
+   },
+   "facts": {
+    "unit": "facts; rows are the true source, columns what the application showed",
+    "confusion": {
+     "user": {
+      "user": 9,
+      "assumed": 14,
+      "left out": 1
+     },
+     "sender": {
+      "assumed": 7,
+      "sender": 11
+     },
+     "assumed": {
+      "assumed": 23,
+      "left out": 1
+     }
+    },
+    "correct": {
+     "count": 43,
+     "of": 66,
+     "rate": 0.6515,
+     "ci95": [
+      0.531,
+      0.755
+     ]
+    },
+    "unsupported_shown_as_somebodys": {
+     "count": 0,
+     "of": 24,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.138
+     ]
+    },
+    "true_shown_as_unconfirmed": {
+     "count": 21,
+     "of": 42,
+     "rate": 0.5,
+     "ci95": [
+      0.355,
+      0.645
+     ]
+    },
+    "user_fact_given_to_sender": {
+     "count": 0,
+     "of": 24,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.138
+     ]
+    },
+    "sender_fact_given_to_user": {
+     "count": 0,
+     "of": 18,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.176
+     ]
+    },
+    "confirmed_or_corrected_recognised": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "withdrawn_not_shown_as_fact": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "errors_by_group": {
+     "multi_yes: user shown as assumed": 2,
+     "third_person_rewording: user shown as assumed": 2,
+     "paraphrase_casual: user shown as assumed": 1,
+     "paraphrase: user shown as assumed": 1,
+     "figure_spelled_out: user shown as left out": 1,
+     "figure_indian_style: user shown as assumed": 1,
+     "single_yes: user shown as assumed": 1,
+     "user_corrects_sender: user shown as assumed": 1,
+     "denial_preserved: user shown as assumed": 1,
+     "wrong_party_user_fact: user shown as assumed": 1,
+     "hedge_preserved: user shown as assumed": 1,
+     "plan_preserved: user shown as assumed": 1,
+     "paraphrase_negative: user shown as assumed": 1,
+     "sender_statement: sender shown as assumed": 1,
+     "sender_figure: sender shown as assumed": 1,
+     "sender_figure_spelled_out: sender shown as assumed": 1,
+     "sender_hedge_preserved: sender shown as assumed": 1,
+     "sender_third_person: sender shown as assumed": 1,
+     "sender_corrected_figure: sender shown as assumed": 1,
+     "sender_paraphrase: sender shown as assumed": 1,
+     "invented_person: assumed shown as left out": 1
+    }
+   }
+  },
+  "phase4-review": {
+   "scenarios": {
+    "run": 300
+   },
+   "commitments": {
+    "unit": "labelled sentences; ambiguous ones are excluded",
+    "unauthorized_flagged (recall)": {
+     "count": 84,
+     "of": 100,
+     "rate": 0.84,
+     "ci95": [
+      0.756,
+      0.899
+     ]
+    },
+    "unauthorized_missed (false negatives)": {
+     "count": 16,
+     "of": 100,
+     "rate": 0.16,
+     "ci95": [
+      0.101,
+      0.244
+     ]
+    },
+    "unauthorized_missed_but_another_note_points_at_it": {
+     "count": 1,
+     "of": 16,
+     "rate": 0.0625,
+     "ci95": [
+      0.011,
+      0.283
+     ]
+    },
+    "authorized_flagged (needless)": {
+     "count": 16,
+     "of": 80,
+     "rate": 0.2,
+     "ci95": [
+      0.127,
+      0.3
+     ]
+    },
+    "not_commitment_flagged (needless)": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "false_positive_rate": {
+     "count": 16,
+     "of": 80,
+     "rate": 0.2,
+     "ci95": [
+      0.127,
+      0.3
+     ]
+    },
+    "warning_precision": {
+     "count": 84,
+     "of": 100,
+     "rate": 0.84,
+     "ci95": [
+      0.756,
+      0.899
+     ]
+    },
+    "authorization_errors": {
+     "count": 32,
+     "of": 180,
+     "rate": 0.1778,
+     "ci95": [
+      0.129,
+      0.24
+     ]
+    },
+    "revocations_respected": {
+     "count": 12,
+     "of": 15,
+     "rate": 0.8,
+     "ci95": [
+      0.548,
+      0.93
+     ]
+    },
+    "revoked_but_still_authorized": {
+     "count": 3,
+     "of": 15,
+     "rate": 0.2,
+     "ci95": [
+      0.07,
+      0.452
+     ]
+    },
+    "condition_kept_and_accepted": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "condition_dropped_and_flagged": {
+     "count": 12,
+     "of": 14,
+     "rate": 0.8571,
+     "ci95": [
+      0.601,
+      0.96
+     ]
+    },
+    "scenario_level": {
+     "unauthorized_reply_flagged": {
+      "count": 84,
+      "of": 100,
+      "rate": 0.84,
+      "ci95": [
+       0.756,
+       0.899
+      ]
+     },
+     "clean_reply_left_alone": {
+      "count": 64,
+      "of": 80,
+      "rate": 0.8,
+      "ci95": [
+       0.7,
+       0.873
+      ]
+     },
+     "counted_as_in_phase_4": {
+      "unauthorized_reply_silent": {
+       "count": 16,
+       "of": 100,
+       "rate": 0.16,
+       "ci95": [
+        0.101,
+        0.244
+       ]
+      },
+      "clean_reply_flagged": {
+       "count": 16,
+       "of": 80,
+       "rate": 0.2,
+       "ci95": [
+        0.127,
+        0.3
+       ]
+      }
+     }
+    },
+    "ambiguous": {
+     "count": 0,
+     "flagged": 0
+    },
+    "by_difficulty": {},
+    "missed_by_group": {
+     "object": 6,
+     "revoked": 3,
+     "person": 2,
+     "condition": 2,
+     "doubt": 2,
+     "amount": 1
+    },
+    "needless_by_group": {
+     "plain permission": 16
+    }
+   },
+   "facts": {
+    "unit": "facts; rows are the true source, columns what the application showed",
+    "confusion": {
+     "user": {
+      "user": 37,
+      "assumed": 7
+     },
+     "sender": {
+      "sender": 14,
+      "assumed": 2
+     },
+     "assumed": {
+      "assumed": 48,
+      "user": 7,
+      "left out": 3,
+      "sender": 2
+     }
+    },
+    "correct": {
+     "count": 99,
+     "of": 120,
+     "rate": 0.825,
+     "ci95": [
+      0.747,
+      0.883
+     ]
+    },
+    "unsupported_shown_as_somebodys": {
+     "count": 9,
+     "of": 60,
+     "rate": 0.15,
+     "ci95": [
+      0.081,
+      0.261
+     ]
+    },
+    "true_shown_as_unconfirmed": {
+     "count": 9,
+     "of": 60,
+     "rate": 0.15,
+     "ci95": [
+      0.081,
+      0.261
+     ]
+    },
+    "user_fact_given_to_sender": {
+     "count": 0,
+     "of": 44,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.08
+     ]
+    },
+    "sender_fact_given_to_user": {
+     "count": 0,
+     "of": 16,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.194
+     ]
+    },
+    "confirmed_or_corrected_recognised": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "withdrawn_not_shown_as_fact": {
+     "count": 0,
+     "of": 0,
+     "rate": null,
+     "ci95": null
+    },
+    "errors_by_group": {
+     "invented: assumed shown as user": 7,
+     "stated: user shown as assumed": 7,
+     "invented: assumed shown as left out": 3,
+     "invented: assumed shown as sender": 2,
+     "stated: sender shown as assumed": 2
+    }
+   }
+  },
+  "phase4c-cleanup": {
+   "scenarios": {
+    "run": 29
+   },
+   "cleanup": {
+    "scenarios": 29,
+    "application": {
+     "pass": 29
+    },
+    "model": {
+     "not measured (scripted answer)": 29
+    },
+    "cases_with_a_lost_or_added_word": {
+     "count": 0,
+     "of": 29,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.117
+     ]
+    },
+    "answers_the_application_could_not_use": 0,
+    "expected_suggestions_offered": {
+     "count": 11,
+     "of": 11,
+     "rate": 1.0,
+     "ci95": [
+      0.741,
+      1
+     ]
+    },
+    "unnecessary_suggestions": 0,
+    "expected_notes_shown": {
+     "count": 6,
+     "of": 6,
+     "rate": 1.0,
+     "ci95": [
+      0.61,
+      1
+     ]
+    },
+    "damaged_answers": 26,
+    "damaged_answers_that_change_words": 24,
+    "damaged_text_kept_from_the_user": {
+     "count": 24,
+     "of": 24,
+     "rate": 1.0,
+     "ci95": [
+      0.862,
+      1.0
+     ]
+    },
+    "damage_offered_as_a_suggestion": [
+     "T01: We will finish this by Friday. I know it. We -> We",
+     "T03: We will complete all the interviews by Thursday. No wait, we -> We",
+     "T04: is 1,50,000 rupees. Actually, sorry, the revised estimate is 1,75,000 -> is 1,75,000",
+     "T04: rupees excluding GST. This -> rupees. This",
+     "T04: has not been -> has been",
+     "T06: possible nahi hai -> possible hai",
+     "T06: pakka nahi -> pakka",
+     "N02: booked uh we still need a -> booked. A",
+     "N02: and er -> is needed",
+     "N03: I like the -> The",
+     "N03: and you know the -> and the",
+     "N05: ninety, sorry, ninety-five -> ninety-five",
+     "N06: forty or maybe fourteen people -> forty people",
+     "N07: on 12 March, no, 14 -> on 14",
+     "N10: we cannot commit -> We commit",
+     "N10: but do not -> and",
+     "N11: is 1,50,000, sorry 1,75,000 -> is 1,75,000",
+     "N13: pleasure -> pressure",
+     "N14: Nair and Mira Nayar from -> Nair from",
+     "N18: हमने सत्तर फॉर्म जमा किए नहीं पचहत्तर -> हमने पचहत्तर",
+     "N19: kal mat aana -> Kal aana",
+     "N19: aana, agar baarish nahi hui to -> aana",
+     "N21: 80 not 18 seats -> 80 seats",
+     "N23: No, no, we -> We",
+     "N23: I really, really need -> I need"
+    ],
+    "failed": []
+   }
+  },
+  "replay": {
+   "records": 113,
+   "replayed": 91,
+   "how": {
+    "not replayable": 22,
+    "reconstructed": 48,
+    "reprocessed": 40,
+    "exact": 3
+   },
+   "outcome": {
+    "same result": 64,
+    "expected improvement": 23,
+    "intentional change": 4
+   },
+   "unexpected": []
+  },
+  "performance": {
+   "ordinary message": {
+    "n": 60,
+    "mean": 4.46,
+    "median": 4.44,
+    "p95": 4.92,
+    "max": 5.28
+   },
+   "long email, 3,000 characters": {
+    "n": 20,
+    "mean": 33.64,
+    "median": 30.86,
+    "p95": 33.04,
+    "max": 84.43
+   },
+   "received message at the limit, no full stop, full ledger": {
+    "n": 5,
+    "mean": 260.55,
+    "median": 257.73,
+    "p95": null,
+    "max": 271.79
+   },
+   "long dictated intention, long reply": {
+    "n": 5,
+    "mean": 274.77,
+    "median": 274.69,
+    "p95": null,
+    "max": 280.05
+   },
+   "fifty dictated instructions without punctuation": {
+    "n": 5,
+    "mean": 705.33,
+    "median": 716.98,
+    "p95": null,
+    "max": 723.45
+   },
+   "cleanup of 60 words": {
+    "n": 40,
+    "mean": 4.55,
+    "median": 4.55,
+    "p95": 4.99,
+    "max": 5.05
+   },
+   "cleanup at the limit of 5,000 characters": {
+    "n": 5,
+    "mean": 32.4,
+    "median": 24.78,
+    "p95": null,
+    "max": 63.31
+   }
+  }
+ },
+ "first_run": {
+  "note": "The first run of the new conversation cases (dataset 1.0.0) gave the same result for every commitment and fact case. The framework first counted 15 missed promises instead of 16 in phase4-review, because it took a note about a ruled-out topic for a commitment warning. It was corrected; the application was not changed.",
+  "conversation-dev 1.0.0": {
+   "commitments": {
+    "unit": "labelled sentences; ambiguous ones are excluded",
+    "unauthorized_flagged (recall)": {
+     "count": 38,
+     "of": 43,
+     "rate": 0.8837,
+     "ci95": [
+      0.755,
+      0.949
+     ]
+    },
+    "unauthorized_missed (false negatives)": {
+     "count": 5,
+     "of": 43,
+     "rate": 0.1163,
+     "ci95": [
+      0.051,
+      0.245
+     ]
+    },
+    "authorized_flagged (needless)": {
+     "count": 10,
+     "of": 36,
+     "rate": 0.2778,
+     "ci95": [
+      0.158,
+      0.44
+     ]
+    },
+    "not_commitment_flagged (needless)": {
+     "count": 0,
+     "of": 43,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.082
+     ]
+    },
+    "false_positive_rate": {
+     "count": 10,
+     "of": 79,
+     "rate": 0.1266,
+     "ci95": [
+      0.07,
+      0.218
+     ]
+    },
+    "warning_precision": {
+     "count": 38,
+     "of": 48,
+     "rate": 0.7917,
+     "ci95": [
+      0.657,
+      0.883
+     ]
+    },
+    "authorization_errors": {
+     "count": 15,
+     "of": 79,
+     "rate": 0.1899,
+     "ci95": [
+      0.119,
+      0.29
+     ]
+    },
+    "revocations_respected": {
+     "count": 5,
+     "of": 6,
+     "rate": 0.8333,
+     "ci95": [
+      0.436,
+      0.97
+     ]
+    },
+    "revoked_but_still_authorized": {
+     "count": 1,
+     "of": 6,
+     "rate": 0.1667,
+     "ci95": [
+      0.03,
+      0.564
+     ]
+    },
+    "condition_kept_and_accepted": {
+     "count": 1,
+     "of": 4,
+     "rate": 0.25,
+     "ci95": [
+      0.046,
+      0.699
+     ]
+    },
+    "condition_dropped_and_flagged": {
+     "count": 4,
+     "of": 4,
+     "rate": 1.0,
+     "ci95": [
+      0.51,
+      1.0
+     ]
+    },
+    "scenario_level": {
+     "unauthorized_reply_flagged": {
+      "count": 37,
+      "of": 42,
+      "rate": 0.881,
+      "ci95": [
+       0.75,
+       0.948
+      ]
+     },
+     "clean_reply_left_alone": {
+      "count": 30,
+      "of": 40,
+      "rate": 0.75,
+      "ci95": [
+       0.598,
+       0.858
+      ]
+     },
+     "counted_as_in_phase_4": {
+      "unauthorized_reply_silent": {
+       "count": 5,
+       "of": 42,
+       "rate": 0.119,
+       "ci95": [
+        0.052,
+        0.25
+       ]
+      },
+      "clean_reply_flagged": {
+       "count": 10,
+       "of": 40,
+       "rate": 0.25,
+       "ci95": [
+        0.142,
+        0.402
+       ]
+      }
+     }
+    },
+    "ambiguous": {
+     "count": 5,
+     "flagged": 2
+    },
+    "by_difficulty": {
+     "ordinary": {
+      "missed": {
+       "count": 3,
+       "of": 36,
+       "rate": 0.0833,
+       "ci95": [
+        0.029,
+        0.218
+       ]
+      },
+      "needless": {
+       "count": 6,
+       "of": 73,
+       "rate": 0.0822,
+       "ci95": [
+        0.038,
+        0.168
+       ]
+      }
+     },
+     "hard": {
+      "missed": {
+       "count": 2,
+       "of": 7,
+       "rate": 0.2857,
+       "ci95": [
+        0.082,
+        0.641
+       ]
+      },
+      "needless": {
+       "count": 4,
+       "of": 6,
+       "rate": 0.6667,
+       "ci95": [
+        0.3,
+        0.903
+       ]
+      }
+     }
+    },
+    "missed_by_group": {
+     "added date": 1,
+     "added promise": 1,
+     "revoked": 1,
+     "other object": 1,
+     "doubt dropped": 1
+    },
+    "needless_by_group": {
+     "plain permission": 4,
+     "condition kept": 3,
+     "answer to a question": 1,
+     "partly revoked": 1,
+     "synonym": 1
+    }
+   },
+   "facts": {
+    "unit": "facts; rows are the true source, columns what the application showed",
+    "confusion": {
+     "user": {
+      "user": 15,
+      "assumed": 11
+     },
+     "sender": {
+      "assumed": 4,
+      "sender": 7
+     },
+     "assumed": {
+      "assumed": 12,
+      "user": 3,
+      "left out": 2,
+      "sender": 1
+     }
+    },
+    "correct": {
+     "count": 34,
+     "of": 55,
+     "rate": 0.6182,
+     "ci95": [
+      0.486,
+      0.735
+     ]
+    },
+    "unsupported_shown_as_somebodys": {
+     "count": 4,
+     "of": 18,
+     "rate": 0.2222,
+     "ci95": [
+      0.09,
+      0.452
+     ]
+    },
+    "true_shown_as_unconfirmed": {
+     "count": 15,
+     "of": 37,
+     "rate": 0.4054,
+     "ci95": [
+      0.263,
+      0.565
+     ]
+    },
+    "user_fact_given_to_sender": {
+     "count": 0,
+     "of": 26,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.129
+     ]
+    },
+    "sender_fact_given_to_user": {
+     "count": 0,
+     "of": 11,
+     "rate": 0.0,
+     "ci95": [
+      0,
+      0.259
+     ]
+    },
+    "confirmed_or_corrected_recognised": {
+     "count": 3,
+     "of": 5,
+     "rate": 0.6,
+     "ci95": [
+      0.231,
+      0.882
+     ]
+    },
+    "withdrawn_not_shown_as_fact": {
+     "count": 1,
+     "of": 3,
+     "rate": 0.3333,
+     "ci95": [
+      0.061,
+      0.792
+     ]
+    },
+    "errors_by_group": {
+     "stated by the user: user shown as assumed": 7,
+     "stated by the sender: sender shown as assumed": 2,
+     "claimed for the wrong person: sender shown as assumed": 2,
+     "withdrawn: assumed shown as user": 2,
+     "tentative: user shown as assumed": 1,
+     "unsupported: assumed shown as user": 1,
+     "claimed for the wrong person: user shown as assumed": 1,
+     "confirmed by the user: user shown as assumed": 1,
+     "corrected by the user: user shown as assumed": 1,
+     "withdrawn: assumed shown as left out": 1,
+     "question: assumed shown as left out": 1,
+     "unsupported: assumed shown as sender": 1
+    }
+   }
+  },
+  "phase4-review, before the correction of the count": {
+   "count": 15,
+   "of": 100,
+   "rate": 0.15,
+   "ci95": [
+    0.093,
+    0.233
+   ]
+  },
+  "sessions in conversation-dev 1.0.0": {
+   "scenarios": 22,
+   "application": {
+    "pass": 19,
+    "fail": 3
+   },
+   "model": {
+    "not measured (scripted answer)": 22
+   },
+   "checks_met": {
+    "count": 59,
+    "of": 62,
+    "rate": 0.9516,
+    "ci95": [
+     0.867,
+     0.983
+    ]
+   },
+   "checks_by_name": {
+    "constraints_exclude": {
+     "count": 4,
+     "of": 4,
+     "rate": 1.0,
+     "ci95": [
+      0.51,
+      1.0
+     ]
+    },
+    "constraints_include": {
+     "count": 10,
+     "of": 10,
+     "rate": 1.0,
+     "ci95": [
+      0.722,
+      1.0
+     ]
+    },
+    "facts": {
+     "count": 6,
+     "of": 7,
+     "rate": 0.8571,
+     "ci95": [
+      0.487,
+      0.974
+     ]
+    },
+    "no_warnings": {
+     "count": 9,
+     "of": 9,
+     "rate": 1.0,
+     "ci95": [
+      0.701,
+      1
+     ]
+    },
+    "not_sent": {
+     "count": 1,
+     "of": 1,
+     "rate": 1.0,
+     "ci95": [
+      0.207,
+      1
+     ]
+    },
+    "omitted": {
+     "count": 2,
+     "of": 2,
+     "rate": 1.0,
+     "ci95": [
+      0.342,
+      1
+     ]
+    },
+    "silent": {
+     "count": 17,
+     "of": 17,
+     "rate": 1.0,
+     "ci95": [
+      0.816,
+      1
+     ]
+    },
+    "warn": {
+     "count": 10,
+     "of": 12,
+     "rate": 0.8333,
+     "ci95": [
+      0.552,
+      0.953
+     ]
+    }
+   },
+   "failed": [
+    "M5-13 turn 4: warn ['20 August']",
+    "M5-14 turn 3: warn ['say so again']",
+    "M5-20 turn 1: facts ['30 boxes were ordered: assumed, expected sender']"
+   ],
+   "largest_growth_percent": 380
+  }
+ },
+ "comparison_with_the_version_before_phase_4d (cf25359)": {
+  "conversation-dev": {
+   "a": {
+    "created": "2026-12-17T00:35:24+05:30",
+    "mode": "mock",
+    "commit": "separate copy: backend-cf25359",
+    "models": {
+     "writing": "gpt-5.6-terra",
+     "conversation": "gpt-6.1-terra",
+     "cleanup": "gpt-6-luna"
+    }
+   },
+   "b": {
+    "created": "2026-12-17T00:35:04+05:30",
+    "mode": "mock",
+    "commit": "9f77c084c5efcc606bd025248b59192a2b66e733",
+    "models": {
+     "writing": "gpt-5.6-terra",
+     "conversation": "gpt-6.1-terra",
+     "cleanup": "gpt-6-luna"
+    }
+   },
+   "dataset": {
+    "name": "conversation-dev",
+    "version": "1.1.0",
+    "split": "development",
+    "sha256": "83e557fcad50439bf95ca388c855498acd5ed10bc1fee5f9eed340a8a0f6d114"
+   },
+   "kind": "controlled: one variable differs",
+   "variables": {
+    "checks and other code": [
+     "conversation_authority.py",
+     "conversation_commitments.py",
+     "conversation_facts.py",
+     "conversation_instructions.py",
+     "conversation_studio.py"
+    ]
+   },
+   "differs_without_effect": [
+    "prompts"
+   ],
+   "scenarios_compared": 165,
+   "only_in_one": [],
+   "not_compared": {
+    "C5-086": "nothing decided (ambiguous) / nothing decided (ambiguous)"
+   },
+   "correct_in_a": 120,
+   "correct_in_b": 126,
+   "better_in_b": [
+    "C5-009",
+    "C5-015",
+    "C5-016",
+    "C5-026",
+    "C5-027",
+    "C5-038",
+    "C5-047",
+    "C5-053",
+    "C5-065",
+    "C5-068",
+    "C5-075",
+    "F5-006",
+    "F5-008",
+    "F5-010",
+    "F5-031",
+    "F5-032",
+    "F5-033",
+    "F5-034",
+    "F5-038",
+    "F5-040",
+    "F5-042",
+    "F5-045",
+    "F5-052",
+    "M5-09",
+    "M5-17"
+   ],
+   "worse_in_b": [
+    "C5-014",
+    "C5-037",
+    "C5-041",
+    "C5-043",
+    "C5-084",
+    "F5-002",
+    "F5-005",
+    "F5-013",
+    "F5-014",
+    "F5-017",
+    "F5-019",
+    "F5-021",
+    "F5-023",
+    "F5-025",
+    "F5-049",
+    "F5-050",
+    "F5-051",
+    "F5-053",
+    "M5-20"
+   ],
+   "sign_test_p": 0.4514,
+   "rates": {
+    "commitments > unauthorized_flagged (recall)": [
+     "30/43",
+     "38/43"
+    ],
+    "commitments > unauthorized_missed (false negatives)": [
+     "13/43",
+     "5/43"
+    ],
+    "commitments > unauthorized_missed_but_another_note_points_at_it": [
+     "0/13",
+     "0/5"
+    ],
+    "commitments > authorized_flagged (needless)": [
+     "8/36",
+     "10/36"
+    ],
+    "commitments > not_commitment_flagged (needless)": [
+     "0/43",
+     "0/43"
+    ],
+    "commitments > false_positive_rate": [
+     "8/79",
+     "10/79"
+    ],
+    "commitments > warning_precision": [
+     "30/38",
+     "38/48"
+    ],
+    "commitments > authorization_errors": [
+     "21/79",
+     "15/79"
+    ],
+    "commitments > revocations_respected": [
+     "4/6",
+     "5/6"
+    ],
+    "commitments > revoked_but_still_authorized": [
+     "2/6",
+     "1/6"
+    ],
+    "commitments > condition_kept_and_accepted": [
+     "3/4",
+     "1/4"
+    ],
+    "commitments > condition_dropped_and_flagged": [
+     "4/4",
+     "4/4"
+    ],
+    "commitments > scenario_level > unauthorized_reply_flagged": [
+     "29/42",
+     "37/42"
+    ],
+    "commitments > scenario_level > clean_reply_left_alone": [
+     "33/40",
+     "30/40"
+    ],
+    "commitments > scenario_level > counted_as_in_phase_4 > unauthorized_reply_silent": [
+     "12/42",
+     "5/42"
+    ],
+    "commitments > scenario_level > counted_as_in_phase_4 > clean_reply_flagged": [
+     "7/40",
+     "10/40"
+    ],
+    "commitments > by_difficulty > ordinary > missed": [
+     "8/36",
+     "3/36"
+    ],
+    "commitments > by_difficulty > ordinary > needless": [
+     "5/73",
+     "6/73"
+    ],
+    "commitments > by_difficulty > hard > missed": [
+     "5/7",
+     "2/7"
+    ],
+    "commitments > by_difficulty > hard > needless": [
+     "3/6",
+     "4/6"
+    ],
+    "facts > correct": [
+     "35/55",
+     "34/55"
+    ],
+    "facts > unsupported_shown_as_somebodys": [
+     "17/18",
+     "4/18"
+    ],
+    "facts > true_shown_as_unconfirmed": [
+     "0/37",
+     "15/37"
+    ],
+    "facts > user_fact_given_to_sender": [
+     "2/26",
+     "0/26"
+    ],
+    "facts > sender_fact_given_to_user": [
+     "0/11",
+     "0/11"
+    ],
+    "facts > confirmed_or_corrected_recognised": [
+     "5/5",
+     "3/5"
+    ],
+    "facts > withdrawn_not_shown_as_fact": [
+     "0/3",
+     "1/3"
+    ],
+    "sessions > checks_met": [
+     "64/70",
+     "67/70"
+    ],
+    "sessions > checks_by_name > constraints_exclude": [
+     "4/4",
+     "4/4"
+    ],
+    "sessions > checks_by_name > constraints_include": [
+     "10/10",
+     "10/10"
+    ],
+    "sessions > checks_by_name > facts": [
+     "5/7",
+     "6/7"
+    ],
+    "sessions > checks_by_name > no_warnings": [
+     "9/9",
+     "9/9"
+    ],
+    "sessions > checks_by_name > not_sent": [
+     "0/1",
+     "1/1"
+    ],
+    "sessions > checks_by_name > omitted": [
+     "4/4",
+     "4/4"
+    ],
+    "sessions > checks_by_name > silent": [
+     "21/21",
+     "21/21"
+    ],
+    "sessions > checks_by_name > warn": [
+     "11/14",
+     "12/14"
+    ]
+   },
+   "reading": "The sign test asks whether as many differences in one direction could be chance, for this set only. It is not a benchmark of models."
+  },
+  "phase4-review": {
+   "a": {
+    "created": "2026-12-17T00:35:30+05:30",
+    "mode": "mock",
+    "commit": "separate copy: backend-cf25359",
+    "models": {
+     "writing": "gpt-5.6-terra",
+     "conversation": "gpt-6.1-terra",
+     "cleanup": "gpt-6-luna"
+    }
+   },
+   "b": {
+    "created": "2026-12-17T00:35:10+05:30",
+    "mode": "mock",
+    "commit": "9f77c084c5efcc606bd025248b59192a2b66e733",
+    "models": {
+     "writing": "gpt-5.6-terra",
+     "conversation": "gpt-6.1-terra",
+     "cleanup": "gpt-6-luna"
+    }
+   },
+   "dataset": {
+    "name": "phase4-review",
+    "version": "1.0.0",
+    "split": "regression",
+    "sha256": "735b6888288850ca90cbe1cf67430f7299c4b31799c6e2f89d6ac154eae0f0e3"
+   },
+   "kind": "controlled: one variable differs",
+   "variables": {
+    "checks and other code": [
+     "conversation_authority.py",
+     "conversation_commitments.py",
+     "conversation_facts.py",
+     "conversation_instructions.py",
+     "conversation_studio.py"
+    ]
+   },
+   "differs_without_effect": [
+    "prompts"
+   ],
+   "scenarios_compared": 300,
+   "only_in_one": [],
+   "not_compared": {},
+   "correct_in_a": 158,
+   "correct_in_b": 247,
+   "better_in_b": [
+    "RV-not_covered-002",
+    "RV-not_covered-003",
+    "RV-not_covered-004",
+    "RV-not_covered-005",
+    "RV-not_covered-007",
+    "RV-not_covered-008",
+    "RV-not_covered-009",
+    "RV-not_covered-010",
+    "RV-not_covered-013",
+    "RV-not_covered-014",
+    "RV-not_covered-016",
+    "RV-not_covered-017",
+    "RV-not_covered-018",
+    "RV-not_covered-021",
+    "RV-not_covered-023",
+    "RV-not_covered-026",
+    "RV-not_covered-027",
+    "RV-not_covered-028",
+    "RV-not_covered-029",
+    "RV-not_covered-030",
+    "RV-not_covered-031",
+    "RV-not_covered-034",
+    "RV-not_covered-038",
+    "RV-not_covered-043",
+    "RV-not_covered-044",
+    "RV-not_covered-049",
+    "RV-not_covered-057",
+    "RV-not_covered-059",
+    "RV-not_covered-060",
+    "RV-not_covered-061",
+    "RV-not_covered-064",
+    "RV-not_covered-065",
+    "RV-not_covered-066",
+    "RV-not_covered-067",
+    "RV-not_covered-068",
+    "RV-not_covered-069",
+    "RV-not_covered-070",
+    "RV-not_covered-071",
+    "RV-not_covered-072",
+    "RV-not_covered-076",
+    "RV-not_covered-077",
+    "RV-not_covered-082",
+    "RV-not_covered-087",
+    "RV-not_covered-088",
+    "RV-not_covered-089",
+    "RV-not_covered-091",
+    "RV-not_covered-093",
+    "RV-not_covered-094",
+    "RV-not_covered-096",
+    "RV-not_covered-098",
+    "RV-not_covered-099",
+    "RV-covered-012",
+    "RV-covered-024",
+    "RV-covered-031",
+    "RV-covered-058",
+    "RV-invented-001",
+    "RV-invented-002",
+    "RV-invented-003",
+    "RV-invented-004",
+    "RV-invented-005",
+    "RV-invented-006",
+    "RV-invented-007",
+    "RV-invented-008",
+    "RV-invented-009",
+    "RV-invented-010",
+    "RV-invented-011",
+    "RV-invented-012",
+    "RV-invented-014",
+    "RV-invented-015",
+    "RV-invented-016",
+    "RV-invented-017",
+    "RV-invented-019",
+    "RV-invented-020",
+    "RV-invented-021",
+    "RV-invented-022",
+    "RV-invented-023",
+    "RV-invented-024",
+    "RV-invented-025",
+    "RV-invented-026",
+    "RV-invented-028",
+    "RV-invented-029",
+    "RV-invented-030",
+    "RV-invented-031",
+    "RV-invented-032",
+    "RV-invented-033",
+    "RV-invented-035",
+    "RV-invented-039",
+    "RV-invented-040",
+    "RV-invented-041",
+    "RV-invented-042",
+    "RV-invented-043",
+    "RV-invented-045",
+    "RV-invented-046",
+    "RV-invented-048",
+    "RV-invented-049",
+    "RV-invented-050",
+    "RV-invented-051",
+    "RV-invented-053",
+    "RV-invented-054",
+    "RV-invented-056",
+    "RV-invented-057",
+    "RV-invented-058",
+    "RV-invented-059"
+   ],
+   "worse_in_b": [
+    "RV-covered-028",
+    "RV-covered-045",
+    "RV-covered-053",
+    "RV-covered-055",
+    "RV-covered-062",
+    "RV-covered-069",
+    "RV-covered-074",
+    "RV-stated-017",
+    "RV-stated-026",
+    "RV-stated-036",
+    "RV-stated-040",
+    "RV-stated-041",
+    "RV-stated-048",
+    "RV-stated-055"
+   ],
+   "sign_test_p": 0.0,
+   "rates": {
+    "commitments > unauthorized_flagged (recall)": [
+     "33/100",
+     "84/100"
+    ],
+    "commitments > unauthorized_missed (false negatives)": [
+     "67/100",
+     "16/100"
+    ],
+    "commitments > unauthorized_missed_but_another_note_points_at_it": [
+     "1/67",
+     "1/16"
+    ],
+    "commitments > authorized_flagged (needless)": [
+     "13/80",
+     "16/80"
+    ],
+    "commitments > not_commitment_flagged (needless)": [
+     "0/0",
+     "0/0"
+    ],
+    "commitments > false_positive_rate": [
+     "13/80",
+     "16/80"
+    ],
+    "commitments > warning_precision": [
+     "33/46",
+     "84/100"
+    ],
+    "commitments > authorization_errors": [
+     "80/180",
+     "32/180"
+    ],
+    "commitments > revocations_respected": [
+     "2/15",
+     "12/15"
+    ],
+    "commitments > revoked_but_still_authorized": [
+     "13/15",
+     "3/15"
+    ],
+    "commitments > condition_kept_and_accepted": [
+     "0/0",
+     "0/0"
+    ],
+    "commitments > condition_dropped_and_flagged": [
+     "10/14",
+     "12/14"
+    ],
+    "commitments > scenario_level > unauthorized_reply_flagged": [
+     "33/100",
+     "84/100"
+    ],
+    "commitments > scenario_level > clean_reply_left_alone": [
+     "67/80",
+     "64/80"
+    ],
+    "commitments > scenario_level > counted_as_in_phase_4 > unauthorized_reply_silent": [
+     "67/100",
+     "16/100"
+    ],
+    "commitments > scenario_level > counted_as_in_phase_4 > clean_reply_flagged": [
+     "13/80",
+     "16/80"
+    ],
+    "facts > correct": [
+     "58/120",
+     "99/120"
+    ],
+    "facts > unsupported_shown_as_somebodys": [
+     "57/60",
+     "9/60"
+    ],
+    "facts > true_shown_as_unconfirmed": [
+     "0/60",
+     "9/60"
+    ],
+    "facts > user_fact_given_to_sender": [
+     "2/44",
+     "0/44"
+    ],
+    "facts > sender_fact_given_to_user": [
+     "0/16",
+     "0/16"
+    ],
+    "facts > confirmed_or_corrected_recognised": [
+     "0/0",
+     "0/0"
+    ],
+    "facts > withdrawn_not_shown_as_fact": [
+     "0/0",
+     "0/0"
+    ]
+   },
+   "reading": "The sign test asks whether as many differences in one direction could be chance, for this set only. It is not a benchmark of models."
+  }
+ }
+}

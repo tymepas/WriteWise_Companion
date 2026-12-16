@@ -1,7 +1,9 @@
 # Phase 4D to 4F: communication reliability, integrated evaluation and Phase 4 acceptance
 
 Status (16 Dec 2026): **implemented, mock-tested, checked in a browser against the real backend, and evaluated live in one batch of 19 requests.
-Recommendation: accept Phase 4 conditionally. Not production-ready, not deployed.** Same models, same reasoning effort, same model schemas, same prompt, no new dependency.
+Recommendation: accept Phase 4 conditionally. Not production-ready, not deployed.**
+**Decision of the owner, 16 Dec 2026: conditionally accepted** as a development checkpoint at `9f77c08`, with the limits below still open. This is not a production approval. The figures were measured again in Phase 5 and are confirmed: [PHASE_5_EVALUATION_REPORT.md](PHASE_5_EVALUATION_REPORT.md).
+ Same models, same reasoning effort, same model schemas, same prompt, no new dependency.
 
 Kept apart in this document: what tests establish, what was observed live, and what an independent review measured on hard cases.
 

@@ -1,0 +1,48 @@
+{
+ "about": "A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send.",
+ "run_id": "phase5-cleanup-1",
+ "purpose": "Does the cleanup model offer the expected corrections and notes on new text? Phase 4C missed its target for notes (3 of 5).",
+ "provider": "openai",
+ "dataset": {
+  "name": "cleanup-dev"
+ },
+ "scenarios": [
+  "K5-04",
+  "K5-05",
+  "K5-06",
+  "K5-07",
+  "K5-09",
+  "K5-11",
+  "K5-12",
+  "K5-13",
+  "K5-14",
+  "K5-16",
+  "K5-17",
+  "K5-18",
+  "K5-19"
+ ],
+ "operations": {
+  "cleanup": {
+   "model": "gpt-6-luna",
+   "reasoning_effort": "low",
+   "max_requests": 13,
+   "max_request_bytes": 7000,
+   "max_output_tokens": 3000
+  }
+ },
+ "max_requests": 13,
+ "ceiling_usd": 0.05,
+ "retries": 0,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6-luna": {
+    "input": 0.1,
+    "cached_input": 0.01,
+    "output": 0.5,
+    "cache_write": 0.125
+   }
+  },
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
+  "checked_on": "2026-12-16"
+ }
+}

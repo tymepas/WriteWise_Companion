@@ -1,0 +1,17 @@
+{
+ "example": true,
+ "about": "Shows the form only. It is refused because of `example`, because it lies in the repository and because nobody approved it.",
+ "run_id": "example-run-0000",
+ "purpose": "What question the batch answers",
+ "provider": "openai",
+ "dataset": {"name": "writing-dev", "version": "1.0.0", "sha256": "written by `python -m evaluation plan`"},
+ "scenarios": ["W5-01"],
+ "operations": {"writing": {"model": "gpt-5.6-terra", "reasoning_effort": null, "max_requests": 1, "max_request_bytes": 12000, "max_output_tokens": 1500}},
+ "max_requests": 1,
+ "ceiling_usd": 0.01,
+ "retries": 0,
+ "pricing": {"usd_per_million": {"gpt-5.6-terra": {"input": 0, "cached_input": 0, "output": 0}}, "source": "the official price page", "checked_on": "YYYY-MM-DD"},
+ "application": {"backend_sha256": "written by `python -m evaluation plan`"},
+ "plan_sha256": "written by `python -m evaluation plan`",
+ "approval": {"approved": false, "approved_by": "", "expires_at": "", "plan_sha256": ""}
+}

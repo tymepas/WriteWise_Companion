@@ -190,9 +190,10 @@ Frontend, from `frontend/` (added after the event; see [docs/FRONTEND_TESTING.md
 ```bash
 npm run test:unit      # unit and component tests (Jest, React Testing Library); `npm test` watches
 npm run test:e2e       # builds, then runs the browser tests (Playwright) with every /api call mocked
+npm run test:integrated # both features together: the build against the real backend with fake providers (needs the Python environment)
 ```
 
-Neither needs a backend or an API key, and neither can reach an AI provider.
+None of them needs an API key, and none can reach an AI provider.
 
 ---
 
@@ -295,6 +296,8 @@ writewise/
 │   ├── conversation_studio.py # Conversation Studio: /api/conversation/turn, prompt, ledger merge, commitment checks
 │   ├── conversation_instructions.py # Lasting instructions (length, tone, content), who may change the ledger, length notes
 │   ├── conversation_authority.py  # Whether the user's own words authorise a commitment
+│   ├── conversation_commitments.py # Which parts of a reply commit the user, directly or indirectly
+│   ├── conversation_facts.py  # Whether a ledger fact comes from the user, the sender or nobody (unconfirmed)
 │   ├── openai_structured.py   # OpenAI client for structured calls (Conversation, cleanup): strict schema, safe errors
 │   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
 │   ├── transcript_safety.py  # Keeps dictation cleanup from changing what was said; places suggested corrections
@@ -325,6 +328,7 @@ writewise/
 │   │       ├── OutputSection.jsx         # Output cards, scores, why-good-fit
 │   │       └── ui/                       # shadcn/ui primitives
 │   ├── e2e/                              # Browser tests (Playwright) with mocked /api responses
+│   ├── e2e-integrated/                   # Browser tests against the real backend with fake providers
 │   ├── playwright.config.js
 │   ├── public/
 │   │   └── images/bg-texture.png         # Background texture
@@ -382,6 +386,8 @@ Live dictation uses the existing `OPENAI_API_KEY` for both transcription and cle
 - **OpenAI-only runtime (post-hackathon, Phase 3):** Conversation Studio and transcript cleanup moved from Anthropic to OpenAI; the Anthropic SDK was removed. Implemented, mock-tested and checked in a capped live batch (20 requests, no failures; cleanup review notes are weaker than Claude's). See [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md).
 - **Smart Dictation (post-hackathon, Phase 2, local only):** a record-and-transcribe MVP in four fields, built after the event on this branch. It is off by default, has been tested with mocks and a fake browser microphone plus a small live validation with one speaker (Stages A and B), is not production-ready, and live use is limited to the local machine. See [Smart Dictation](#smart-dictation-post-hackathon) below.
 
+- **Phase 4 (post-hackathon): communication reliability.** Only the user's own words authorise a commitment; direct and indirect promises are flagged; facts that neither person stated are listed as unconfirmed; dictation corrections are approved one by one. Evaluated in small capped batches; conditional acceptance recommended; **not production-ready**. See [docs/PHASE_4_FINAL_RELIABILITY.md](docs/PHASE_4_FINAL_RELIABILITY.md).
+
 Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). The most important one: the reply is a draft, and the commitment checks are heuristics. **Always read the reply before you send it.**
 
 ## Documentation
@@ -395,9 +401,11 @@ Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). 
 | [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md) | Smart Dictation (post-hackathon): architecture, API, configuration, privacy, limits |
 | [docs/dictation-evaluation/](docs/dictation-evaluation/) | Synthetic scenarios, the live validation plan, Stage A and B results, and the Phase 4C cleanup dataset and results |
 | [docs/PHASE_4C_DICTATION_CORRECTIONS.md](docs/PHASE_4C_DICTATION_CORRECTIONS.md) | Transcript cleanup safeguards and suggested corrections: how they work, live results, limits |
+| [docs/PHASE_4_CONVERSATION_QUALITY.md](docs/PHASE_4_CONVERSATION_QUALITY.md) | Conversation Studio: lasting instructions, who can authorise a commitment, live results (Phase 4A and 4B) |
+| [docs/PHASE_4_FINAL_RELIABILITY.md](docs/PHASE_4_FINAL_RELIABILITY.md) | Phase 4D to 4F: indirect commitments, unconfirmed facts, the integrated evaluation, Phase 4 acceptance and limits |
 | [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md) | Frontend unit, component and browser tests (post-hackathon) |
 | [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md) | OpenAI-only runtime: implementation, live evaluation and open quality findings (post-hackathon) |
-| [docs/DEVELOPMENT_HANDOVER.md](docs/DEVELOPMENT_HANDOVER.md) | Current state, decisions, guardrails and Phase 4 priorities for the next development session |
+| [docs/DEVELOPMENT_HANDOVER.md](docs/DEVELOPMENT_HANDOVER.md) | Current state, decisions, guardrails and the Phase 5 handover for the next development session |
 
 ## License
 

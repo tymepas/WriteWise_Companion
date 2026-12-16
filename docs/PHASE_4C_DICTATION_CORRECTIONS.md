@@ -177,6 +177,12 @@ recorded answers without positions (Stage A replay), for information only.
 
 The 24 live answers are replayed as regression tests; the six that differ since Phase 4C.2 are listed in the test. All other tests use hand-written answers. They show what the application does with an answer, not how good the model's answers are, and nothing about speech recognition.
 
+## With Conversation Studio (Phase 4E)
+
+Nothing in the cleanup or the review changed in Phase 4D or 4E. Nine browser workflows against the real backend with fake providers, and three more live cleanups, checked the
+two features together: corrections were offered and never applied by themselves, negations and dates survived, and accepted text counted as the user's own words only once it was inserted
+and sent. Results: [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md).
+
 ## Known limitations
 
 - Notes and suggestions depend on the model and are not complete; see the live results.

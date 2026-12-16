@@ -343,6 +343,7 @@ A targeted review of the Phase 2 code against its report found and fixed:
 - Server-side duration check (needs audio inspection).
 - Dictation for the received-message field.
 - Further live evaluation: language hints (Hindi, Hinglish), more speakers and browsers. Re-run the cleanup scenarios on the OpenAI model chosen for the migration.
+- **Phase 4E:** dictation was checked together with both studios (`npm run test:integrated`, fake microphone and providers) and in three more live text-only cleanups; behaviour unchanged. See [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md).
 - **After the Phase 4C live evaluation** (24 requests, 17 pass, 7 conditional, 0 fail; [results](PHASE_4C_DICTATION_CORRECTIONS.md)): review notes that are not dependable (3 of 5, target 4), filler phrases and misheard terms not always suggested. Suggestions that drop an unrelated word and the label of date corrections were corrected afterwards (Phase 4C.2, mock-tested only).
 - **Cleanup review notes (after Phase 3.6; improved, not solved, in Phase 4C):** `gpt-6-luna` kept meaning and improved readability but returned no review notes and missed misrecognitions ("incident" for "incidence", "I know it" for "No, wait"). Improving this (prompt or model) needs its own capped evaluation. Results: [openai-migration-evaluation/phase-3-6-results-2026-12-16.json](openai-migration-evaluation/phase-3-6-results-2026-12-16.json).
 

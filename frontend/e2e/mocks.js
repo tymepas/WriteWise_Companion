@@ -71,6 +71,18 @@ const conversationGrew = {
   }],
 };
 
+// A fact neither person stated, an indirect promise the user did not make, and the note of the first draft again.
+const conversationUnconfirmed = {
+  ...conversationRefined,
+  reply: "Our team has deployed additional vendors, and everything will be with you by Monday.",
+  facts: [...conversationInitial.facts, { text: "The team has deployed additional vendors in three cities to speed up the fieldwork", source: "assumed" }],
+  warnings: [
+    { message: "The reply states Monday as a firm commitment, but you asked to request it, not promise it. Check: " +
+        "\"Our team has deployed additional vendors, and everything will be with you by Monday.\"", source: "check" },
+    { message: "The sender may ask for a firm commitment to Monday.", source: "model" },
+  ],
+};
+
 const generateResult = {
   output: "Thank you for the update. I have corrected the grammar in your draft.",
   variations: null,
@@ -190,6 +202,7 @@ const cleanupRisky = {
 
 module.exports = {
   INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, conversationOverridden, conversationGrew,
+  conversationUnconfirmed,
   generateResult,
   dictationStatus, TRANSCRIPTS, CLEANUPS, cleanupAnswer, cleanupResult, cleanupRisky, stageALive,
 };

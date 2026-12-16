@@ -30,9 +30,12 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
 import conversation_authority as authority
+import conversation_commitments as commitments
+import conversation_facts as provenance
 import conversation_instructions as instructions
 import openai_structured
-from conversation_authority import COMMITMENT as _COMMITMENT, DECLINED as _DECLINED, Authority, Said
+from conversation_authority import Authority, Said
+from conversation_commitments import DECLINED as _DECLINED
 from conversation_instructions import (
     NUMBER as _NUMBER, norm as _norm, overlaps as _overlaps, sentences as _sentences,
     similar as _similar, tokens as _tokens, times as _times, _stem,
@@ -117,8 +120,10 @@ FIELD_LABELS = {
 class Fact(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=MAX_LEDGER_ITEM_CHARS)
-    # "user": the user said it. "sender": stated in the received message.
-    source: Literal["user", "sender"]
+    # "user": the user said it. "sender": stated in the received message. "assumed": the AI wrote it and neither
+    # of them said it, as far as the server can tell (conversation_facts.py). Shown as unconfirmed, and not sent
+    # back to the AI, so an assumption cannot support the next one.
+    source: Literal["user", "sender", "assumed"]
 
 
 class EarlierInstruction(BaseModel):
@@ -479,7 +484,7 @@ def build_user_content(req: ConversationTurnRequest) -> str:
         "turn_type": "refinement" if req.is_refinement else "initial",
         "received_message": req.received_message,
         "intent": req.intent,
-        "facts": [fact.model_dump() for fact in req.facts],
+        "facts": [fact.model_dump() for fact in req.facts if fact.source != provenance.ASSUMED],
         "constraints": req.constraints,
     }
     if req.is_refinement:
@@ -541,6 +546,8 @@ _DONE = re.compile(
     r"|\b(?:has|have)\s+(?:already\s+|now\s+)?been\s+([a-z]+)\b",
     re.IGNORECASE,
 )
+# "I don't know yet whether the payment has been approved" claims nothing of the kind.
+_NOT_SAID_TO_BE_DONE = re.compile(r"\b(?:whether|if|not sure|not aware|cannot confirm|can['’]t confirm|unable to confirm)\b[^.;]*$", re.IGNORECASE)
 # Courtesy phrases that claim nothing: "we have received your message".
 _HARMLESS_DONE = frozenset({"received", "noted", "seen", "read", "heard", "understood", "been", "taken"})
 _APPROVAL = re.compile(r"\b(?:we|i)\s+(?:approve|accept|agree to|authori[sz]e)\b|\bis approved\b", re.IGNORECASE)
@@ -561,7 +568,7 @@ def _quote(sentence: str) -> str:
 
 
 def _label(time: str) -> str:
-    return time.title() if time.isalpha() else time
+    return time.title() if time.isalpha() or re.fullmatch(r"\d+ [a-z]+", time) else time  # "Friday", "14 March"
 
 
 def user_said(req: ConversationTurnRequest) -> List[Said]:
@@ -639,16 +646,16 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
         if sentence.endswith("?"):
             continue  # A question asks; it does not promise.
         tokens = _tokens(sentence)
-        times = _times(sentence)
 
-        if _COMMITMENT.search(sentence) and not _DECLINED.search(sentence):
-            verdict, about = granted.verdict(sentence)
+        # One warning per sentence: the first promise in it that the user's words do not cover.
+        unsupported = next(((part, verdict, about) for part in commitments.promises(sentence)
+                            for verdict, about in [granted.verdict(part)] if verdict != authority.AUTHORISED), None)
+        if unsupported:
+            part, verdict, about = unsupported
             when = ", ".join(sorted(_label(t) for t in about))
-            from_sender = ", ".join(sorted(_label(t) for t in times & sender_times))
+            from_sender = ", ".join(sorted(_label(t) for t in _times(part) & sender_times))
             check = f"Check: \"{_quote(sentence)}\""
-            if verdict == authority.AUTHORISED:
-                pass
-            elif verdict == authority.REFUSED:
+            if verdict == authority.REFUSED:
                 warnings.append(f"The reply appears to commit to {when or 'something'}, which you said you do not want to "
                                 f"commit to. {check}")
             elif verdict == authority.REQUESTED:
@@ -656,7 +663,7 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
                                 f"promise it. {check}")
             elif verdict == authority.CHANGED:
                 warnings.append(f"The reply commits to {when}, but you changed that date in a later instruction. {check}")
-            elif verdict == authority.UNSUPPORTED and with_suggestions and with_suggestions.authorises(sentence):
+            elif verdict == authority.UNSUPPORTED and with_suggestions and with_suggestions.authorises(part):
                 warnings.append(f"{_FROM_SUGGESTION} {check}")
             elif from_sender:
                 warnings.append(f"The reply commits to {from_sender}, which comes from the sender's message and not from "
@@ -677,7 +684,7 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
             )
 
         done = _DONE.search(sentence)
-        if done:
+        if done and not _NOT_SAID_TO_BE_DONE.search(sentence[:done.start()]):
             verb = (done.group(1) or done.group(2) or "").lower()
             if verb not in _HARMLESS_DONE and _stem(verb) not in user_tokens and len(tokens & user_tokens) < 2:
                 warnings.append(
@@ -717,31 +724,6 @@ def _unconfirmed_promise(text: str, granted: Authority) -> bool:
         and not granted.authorises(text)
 
 
-# How an entry refers to the two people. Nobody writes these words about themselves, so they are no evidence.
-_ROLE_WORDS = _tokens("user users sender senders")
-
-
-def _fact_source(text: str, claimed: str, granted: Authority, sender_text: str) -> str:
-    """Who a new ledger fact comes from. The model's "user" is kept unless the fact rests on the sender's words and
-    the user did not state it themselves. Using the same words as the sender is not enough either way: an answer
-    naturally repeats the question, and repeating or reporting what was asked does not confirm it.
-    """
-    if claimed != "user":
-        return "sender"
-    stated = granted.asserted(text)
-    numbers, words = instructions.figures(text), _tokens(text) - _ROLE_WORDS
-    from_user, from_sender = words & _tokens(stated), words & _tokens(sender_text)
-    # "Yes" answers the one thing that was asked. With several questions it takes a word of the user's to tell which.
-    questions = [sentence for sentence in _sentences(sender_text) if sentence.endswith("?")]
-    if granted.says_yes and len(questions) == 1 and from_sender and words <= _tokens(questions[0]):
-        return "user"
-    if numbers and not (numbers & instructions.figures(stated)) and numbers <= instructions.figures(sender_text):
-        return "sender"
-    if len(from_sender) < 2 or len(from_user) * 2 >= len(words):
-        return "user"
-    return "sender" if len(from_sender) > len(from_user) else "user"
-
-
 def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
     """Combine the ledger the client sent with the one the model returned.
 
@@ -760,6 +742,13 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
     said = user_said(req)
     granted = Authority(said)
     model_source = {_norm(" ".join(f.text.split())): f.source for f in turn.facts}
+    held = [f for f in req.facts if f.source != provenance.ASSUMED]
+    unconfirmed = [f.text for f in req.facts if f.source == provenance.ASSUMED]
+    prior_source = {_norm(f.text): f.source for f in held}
+
+    source_of = provenance.Provenance(granted, req.received_message).source_of
+    new_source = {key: source_of(text, model_source[key]) for text in (" ".join(f.text.split())[:MAX_LEDGER_ITEM_CHARS] for f in turn.facts)
+                  for key in [_norm(text)] if key in model_source}
 
     def merge(kind: str, prior: List[str], proposed: List[str]) -> Tuple[List[str], List[str]]:
         """Returns (kept prior texts, accepted new texts) for one ledger section."""
@@ -781,7 +770,10 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
             # The user's own correction counts even when the model did not declare it.
             correction = next((new for new in fresh if instructions.corrects_fact(text, new, instruction)), None) \
                 if kind == "fact" and req.is_refinement and not (key in gone and key not in proposed_keys) else None
-            if correction:
+            replacement = correction or (gone[key].after.strip() if key in gone and gone[key].action == "updated" else "")
+            if kind == "fact" and prior_source[key] == provenance.SENDER and new_source.get(_norm(replacement)) == provenance.USER:
+                kept.append(text)  # The user disagrees with the sender. What the sender said stays visible beside it.
+            elif correction:
                 change("updated", text, correction)
             elif key in proposed_keys:
                 kept.append(text)
@@ -816,6 +808,8 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
                                 f"context ledger: \"{_quote(text)}\"")
                 continue
             new.append(text)
+            if kind == "fact" and new_source.get(key) == provenance.ASSUMED:
+                continue  # Listed as unconfirmed, so it is not announced as a fact that was added.
             if req.is_refinement and key not in replaced_by:
                 changes.append(LedgerChange(action="added", kind=kind, after=text))
         if restored:
@@ -832,19 +826,34 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
                             "against your instruction, so make sure it is what you asked for.")
         return kept, new
 
-    prior_source = {_norm(f.text): f.source for f in req.facts}
-    kept_facts, new_facts = merge("fact", [f.text for f in req.facts], [f.text for f in turn.facts])
-    facts: List[Fact] = [Fact(text=text, source=prior_source[_norm(text)]) for text in kept_facts]
-    for text in new_facts:
-        source = _fact_source(text, model_source.get(_norm(text), "sender"), granted, req.received_message)
+    kept_facts, new_facts = merge("fact", [f.text for f in held], [f.text for f in turn.facts])
+    facts: List[Fact] = []
+    for text in kept_facts:
+        source = prior_source[_norm(text)]
+        # The label came back through the browser and the user may have taken the fact back since, so it is checked
+        # again, unless some of their instructions can no longer be seen.
+        if not req.history_incomplete and source_of(text, source) == provenance.ASSUMED:
+            source = provenance.ASSUMED
         facts.append(Fact(text=text, source=source))
+    facts += [Fact(text=text, source=new_source.get(_norm(text), provenance.ASSUMED)) for text in new_facts]
+
+    # Earlier assumptions: a fact once the user has said so, gone once nothing uses them.
+    for text in unconfirmed:
+        if provenance.find_equal(text, [f.text for f in facts]):
+            continue
+        source = source_of(text, provenance.USER)
+        if source != provenance.ASSUMED:
+            changes.append(LedgerChange(action="added", kind="fact", after=text))
+            facts.append(Fact(text=text, source=source))
+        elif provenance.still_used(text, turn.reply, [f.text for f in turn.facts]):
+            facts.append(Fact(text=text, source=source))
 
     kept_constraints, new_constraints = merge("constraint", req.constraints, turn.constraints)
     constraints = _record_directives(req, kept_constraints + new_constraints, facts, changes)
 
     # Entries the browser returned are checked too: one from an earlier answer may hold a promise the user
     # never gave, or one they gave so long ago that it can no longer be checked.
-    for text in [*constraints, *(f.text for f in facts if f.source == "user")]:
+    for text in [*constraints, *(f.text for f in facts if f.source != provenance.SENDER)]:
         if _unconfirmed_promise(text, granted):
             warnings.append(f"The context ledger holds a commitment that your own instructions do not confirm: "
                             f"\"{_quote(text)}\" If you do agree to it, say so; if not, tell WriteWise not to commit to it.")
@@ -944,7 +953,7 @@ def safe_suggestions(items: List[str], known_text: str) -> List[str]:
     known_numbers = set(_NUMBER.findall(known_text))
     kept = []
     for item in _clean_list(items, limit=10, max_chars=120):
-        if any(pattern.search(item) for pattern in (_COMMITMENT, authority.FUTURE, _REMEDY, _APPROVAL, _NOT_A_STYLE)) \
+        if commitments.mentions_promise(item) or any(pattern.search(item) for pattern in (authority.FUTURE, _REMEDY, _APPROVAL, _NOT_A_STYLE)) \
                 or _times(item) - {"today"}:  # "emphasize today's progress" promises nothing
             continue
         if any(number not in known_numbers for number in _NUMBER.findall(item)):

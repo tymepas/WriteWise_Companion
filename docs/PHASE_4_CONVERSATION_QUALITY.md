@@ -10,6 +10,10 @@ Two kinds of claim are kept apart in this document:
 - **Established by tests:** what the server does with a given model answer, and what it sends to the model.
 - **Observed live:** what the model wrote in 28 turns. One or two runs per scenario, so observations, not reliability figures.
 
+> **Since Phase 4D (16 Dec 2026)** the two open reliability items of this document are done: H11 and other indirect promises are flagged, and facts the
+> AI assumed are listed as unconfirmed. Both, and the integrated evaluation, are in [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md). The text below describes Phase 4A and 4B as they were;
+> recorded results and verdicts are unchanged.
+
 ## Phase 4A.1: who can authorise a commitment
 
 **What was wrong.** The free safeguard review before the approved live evaluation found that the model could authorise its

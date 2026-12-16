@@ -312,6 +312,10 @@
   background: rgba(var(--violet), 0.8);
 }
 
+.cs-group-hint {
+  margin: 0 0 6px;
+}
+
 .cs-empty {
   margin: 0;
   color: var(--text-subtle);

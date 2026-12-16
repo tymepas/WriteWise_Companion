@@ -11,7 +11,10 @@ were improved; implemented, mock-tested and evaluated live with 28 requests; con
 
 **Update (Phase 4C, 16 Dec 2026):** transcript cleanup now changes nothing but filler sounds, punctuation and capitals, and offers
 meaning-changing corrections for individual approval. Implemented, mock-tested and evaluated live with 24 requests; conditionally accepted
-by the owner (the review-note target was missed). **The next work is Phase 4D: start with section K.** Read [PHASE_4C_DICTATION_CORRECTIONS.md](PHASE_4C_DICTATION_CORRECTIONS.md) before working on dictation.
+by the owner (the review-note target was missed). Read [PHASE_4C_DICTATION_CORRECTIONS.md](PHASE_4C_DICTATION_CORRECTIONS.md) before working on dictation.
+
+**Update (Phase 4D to 4F, 16 Dec 2026):** indirect promises are flagged, facts the AI assumed are listed as unconfirmed, both features were checked together, and Phase 4 is
+complete with a recommendation of conditional acceptance. Read [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md) before touching the commitment or fact checks. **The next work is Phase 5: start with section L.**
 
 ## A. Product overview
 
@@ -95,7 +98,8 @@ Old `ANTHROPIC_*` and `DICTATION_CLEANUP_MODEL` are ignored; startup logs their 
 **Context ledger** (`conversation_studio.merge_ledger`): the server merges the model's facts and constraints
 with the ones the client sent. Since Phase 4A a change needs the user's instruction behind it
 (`conversation_instructions.supports_change`): a declared change alone is not enough, and clear lasting instructions are
-recorded by the server if the model forgets. Facts carry `source: user | sender`; the response adds
+recorded by the server if the model forgets. Facts carry `source: user | sender | assumed` (the last since Phase 4D, decided by `conversation_facts.Provenance`,
+shown as "Unconfirmed" and not sent to the model); the response adds
 `constraint_kinds` for display.
 
 **Commitment safeguards** (`conversation_studio.commitment_warnings`, English pattern checks): flags
@@ -103,7 +107,8 @@ deadlines, guarantees, money, approvals, follow-ups and "already done" claims in
 words (intent, instructions, user facts, constraints) do not support; a sender's deadline never counts as the
 user's. Since Phase 4A, reassurance wording ("reassure them...") does not authorise a promise. Since Phase 4A.1 (`conversation_authority.py`)
 only the user's own instructions count, read in order with the latest deciding; the ledger never does, and neither does an AI suggestion,
-edited or not (Phase 4A.3). Plus prompt-injection detection on the received message and `safe_suggestions` filtering.
+edited or not (Phase 4A.3). Since Phase 4D `conversation_commitments.promises` finds the promising clauses of a reply, direct or indirect, and the user must have promised the same act, on the
+same thing, for the same time, by the same side. Plus prompt-injection detection on the received message and `safe_suggestions` filtering.
 Warnings carry `source: "check"` (deterministic) or `"model"` (AI note).
 
 **Dictation processing:** browser `MediaRecorder` (90 s, 3 MB), one session app-wide, mandatory editable
@@ -135,12 +140,16 @@ call no provider. The frontend preview (`npm run preview:mock`, port 4180) serve
 | Phase 4A.4 | After the evaluation, mock-tested only: facts are labelled by what the user states, two ledger entries grouped correctly; evidence reconciled; checkpoint commit `feat(conversation): improve context intelligence and commitment safeguards` |
 | Phase 4C | Cleanup limited to routine changes, corrections accepted or rejected one by one, new cleanup prompt, 29-case dataset. Preflight corrected three narrow defects; 24 live `gpt-6-luna` cleanups: 17 pass, 7 conditional, 0 fail, about $0.0015 |
 | Phase 4C.2 | After the evaluation, mock-tested only: suggestions keep or name words the speaker did not correct, correct categories for dates, times and numbers; checkpoint commit `feat(dictation): add selective transcript correction and cleanup safeguards` |
+| Phase 4D | Indirect commitments, stricter authorisation, unconfirmed facts, quieter repeated notes. Probes first, unseen cases, three rounds of independent adversarial review |
+| Phase 4E | Nine workflows across both features against the real backend with fake providers; 19 live requests: 7 pass, 12 conditional, 0 fail, about $0.033. Corrections afterwards mock-tested and replayed only |
+| Phase 4F | Phase 4 reconciled, conditional acceptance recommended; checkpoint commit `feat(reliability): complete communication safeguards and integrated Phase 4 evaluation` |
 
 ## E. Verification evidence
 
 | Check | Phase 3.7 | Phase 4A and 4B |
 |---|---|---|
 | Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped | 901 passed (1,074 after Phase 4C), 78 skipped, 1 expected failure (H11, Phase 4D) |
+| After Phase 4F, everything | | backend 1,650 passed, 78 skipped, 0 expected failures; Jest 290; Playwright 96; integrated (`npm run test:integrated`) 9 |
 | Frontend Jest | 236 passed | 257 passed (278 after Phase 4C) |
 | Playwright (Edge, mocked `/api`, production build) | 83 passed | 86 passed (92 after Phase 4C) |
 | Production build | compiles | compiles |
@@ -162,6 +171,8 @@ Commands (repository root, Windows PowerShell; `.venv` at the root):
 cd frontend; npm run test:unit
 # browser tests (builds first)
 cd frontend; npm run test:e2e
+# both features with the real backend and fake providers (uses the existing build)
+cd frontend; npm run test:integrated
 # production build
 cd frontend; npm run build
 
@@ -193,13 +204,13 @@ Paid use needs the owner's approval first (see I).
 ## G. Phase 4 priorities
 
 Status: items 1 to 5 are **implemented and mock-tested** (4A and 4B) and were evaluated
-live in one small batch. Item 6: who can authorise a commitment was corrected in Phase 4A.1; wider detection is Phase 4D. Items 7 and 8 are Phase 4C: implemented and evaluated live; review notes are better but not dependable.
+live in one small batch. Item 6: who can authorise a commitment was corrected in Phase 4A.1; wider detection was done in Phase 4D. Items 7 and 8 are Phase 4C: implemented and evaluated live; review notes are better but not dependable.
 Correction to item 4: CS-06 did list the 70 and 150 overlap, so the uncertainties were not empty in every turn.
 The table is kept as written in Phase 3.7.
 
 **Phase 4D also has a high-priority reliability objective, required before production:** a fact the AI assumed, stated by neither the
 sender nor the user, can be shown as the user's. It authorises no commitment, but it must not be presented as verified
-(see "Phase 4A.4" in [PHASE_4_CONVERSATION_QUALITY.md](PHASE_4_CONVERSATION_QUALITY.md)). Not started.
+(see "Phase 4A.4" in [PHASE_4_CONVERSATION_QUALITY.md](PHASE_4_CONVERSATION_QUALITY.md)). **Done in Phase 4D.**
 
 Observed live examples are in `docs/openai-migration-evaluation/phase-3-6-results-2026-12-16.json` (ids below).
 
@@ -240,51 +251,43 @@ outside the repository). Do not trade the deterministic safeguards for model beh
 
 ## J. Resume instructions for a new session
 
-1. `git fetch origin`, then confirm the branch `feature/post-hackathon-improvements`, a clean tree, and `HEAD` equal to `origin/feature/post-hackathon-improvements` (latest subject `feat(dictation): add selective transcript correction and cleanup safeguards`; its parent is `0c4ac2d`).
+1. `git fetch origin`, then confirm the branch `feature/post-hackathon-improvements`, a clean tree, and `HEAD` equal to `origin/feature/post-hackathon-improvements` (latest subject `feat(reliability): complete communication safeguards and integrated Phase 4 evaluation`; its parent is `cf25359`).
 2. Confirm `origin/hackathon/conversation-studio` is still `71b22cd`.
-3. Read this file, then only what the task needs: `docs/PROVIDER_MIGRATION_OPENAI.md` (findings), and the files listed for the chosen item. For Phases 4D to 4F: section K.
+3. Read this file, then only what the task needs: `docs/PROVIDER_MIGRATION_OPENAI.md` (findings), and the files listed for the chosen item. For Phase 5: section L.
 4. Re-run tests only when you change code, or once if the environment is new: `pytest -q backend`, `npm run test:unit`, and `npm run test:e2e` for UI changes.
-5. Propose the Phase 4 plan and its evaluation design to the owner before any paid request.
+5. Propose the Phase 5 plan and its evaluation design to the owner before any paid request.
 
-## K. Handover for Phases 4D to 4F (none of it started)
+## K. Phases 4D to 4F (done)
 
-Phases 4A, 4B and 4C are conditionally accepted and published on `feature/post-hackathon-improvements`. All approved requests are used: 28 conversation, 24 cleanup.
-Each phase needs the owner's brief; any paid request, commit and push needs its own approval.
+Results, evidence, residual error rates and limits: [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md). What must not be undone:
 
-### Phase 4D: commitments and facts
+- Only the user's own words authorise a commitment, and their latest statement wins. No fact, label, draft, AI note, sender text or suggestion ever does. A later refusal that is not understood withdraws permission and never grants it.
+- An assumption is never shown as anybody's fact and never sent back to the AI.
+- Automatic checks are never shortened or hidden because they were shown before.
+- Before changing a pattern, write the failing case first, then run the old and the new version against the same replies. Passing tests did not reveal the regressions of the first version; that comparison did.
 
-| Objective | Today | Code and tests |
-|---|---|---|
-| Indirect and third-person promises (H11) | "Everything will be with you by 14 March." raises no warning. Strict expected failure: when it is fixed the test fails until the marker is removed | `conversation_authority.py` (`COMMITMENT`, `FUTURE`, `OTHERS`), `conversation_studio.commitment_warnings`; `test_conversation_phase4.py` (H11), `test_conversation_authority.py` |
-| AI assumptions in the ledger (**high priority, required before production**) | A fact in neither the sender's nor the user's words keeps the model's label, so an assumption can appear under "Facts from you". It authorises nothing | `conversation_studio._fact_source`, `merge_ledger`; `ConversationStudio.jsx` for a visible "assumed" state |
-| Reliable fact provenance | The label follows what the user *states* (Phase 4A.4) | `Authority.asserted`, `_fact_source` |
-| Fewer unnecessary warnings | The same "not agreed yet" note repeats on every refinement | `commitment_warnings`, `SYSTEM_PROMPT` warnings rules |
+## L. Phase 5 handover (nothing started)
 
-Must not change:
+**Goal:** a repeatable way to judge WriteWise's answers and checks, instead of one evaluation per phase. Needs the owner's brief; any paid request needs its own approval, caps and ceiling. All earlier allowances are used or have lapsed.
 
-- Only the user's own words authorise a commitment, and their latest statement wins. The ledger, drafts, AI notes, sender text, client labels and suggestion text never do, edited or not. An accepted dictation correction counts as the user's words only once the reviewed text is inserted and sent.
-- Widen detection with negative cases beside every positive one: ordinary third-person futures ("The train will leave at 5") are not promises. Measure false warnings before and after on the recorded replies in `docs/phase-4-evaluation/`.
-- Never claim complete detection. Conversation Studio checks are English only.
+| Objective | Start from |
+|---|---|
+| Versioned datasets | `docs/phase-4-evaluation/`, `docs/dictation-evaluation/`, `backend/tests/reliability_cases.py`, `reliability_heldout.json`, `reliability_review.json`. Keep a part that is never used for tuning: the existing unseen sets are used up |
+| Historical replay | `test_conversation_phase4.py` and `test_conversation_reliability.py` replay recorded answers through the server; `test_transcript_safety.py` does so for cleanup |
+| Rubrics for quality and safety | The mandatory criteria and verdicts in `integrated-scenarios-v1.json`; the writing rubric in `PHASE_4_CONVERSATION_QUALITY.md`. Keep judging the raw model answer and the application separately |
+| Model comparison | Change one thing at a time; model settings are environment variables. Keep `gpt-6.1-terra`, `gpt-6-luna` and `gpt-transcribe` until a comparison says otherwise |
+| Writing Studio | Never evaluated in Phase 4. Its prompts are frozen (`memory/PRD.md`); entry point `POST /api/generate` in `server.py` |
+| Conversation Studio | First: the needless-warning rate (16 of 80 hard plain permissions), repeated and missing review notes, uncertainties not always found |
+| Smart Dictation | Review notes (3 of 5), filler phrases, misheard terms |
+| Multilingual planning | Checks are English only; speech evidence is one speaker. Plan before recording anything |
+| Latency and cost | Every evidence file has tokens, latency and cost per request; `openai_structured.usage_summary` logs them |
+| Independent human review | `docs/phase-4-evaluation/blind-review.md` is ready and unscored. Do not open the key for the owner |
 
-Lesson from 4A: a first fix looked complete and 9 of 16 hostile probes still got through. Write the probes before the fix.
+**Harness.** The evaluation harnesses lived outside the repository and may be gone. What the next one needs: run the unmodified app in-process from a loopback peer; replace the transport of **every** client, Writing Studio's own one in `server.py` included (the one that was forgotten in Phase 4E);
+refuse anything but the planned endpoint, model and limits; write each attempt to disk before it is sent; caps per operation and in total; a cost projection before each request; no retries; a free dry run with a fake transport that fails the run if anything touches the network.
 
-### Phase 4E: both features together
+**Practical notes**
 
-- Dictated intention and refinement, with accepted, rejected and undone corrections, through to commitment checks, ledger and undo. No change of behaviour when dictation is off.
-- A live evaluation *proposal*: cases, caps, cost ceiling and criteria fixed beforehand, one attempt per case, a free dry run first. Earlier harnesses lived outside the repository and may be gone; their design is in `docs/PROVIDER_MIGRATION_OPENAI.md`.
-- The owner's blind review (`docs/phase-4-evaluation/blind-review.md`) is not scored. Do not open the key for them or claim it was done.
-
-### Phase 4F: final acceptance
-
-Reconcile the documents with the code and the evidence, list what stays open, one checkpoint commit and a normal push when approved.
-
-### Not part of 4D to 4F
-
-Review notes, filler phrases, terminology and multilingual speech quality: Phase 5, see "Deferred, not solved" in [PHASE_4C_DICTATION_CORRECTIONS.md](PHASE_4C_DICTATION_CORRECTIONS.md).
-Keep `gpt-6.1-terra`, `gpt-6-luna` and `gpt-transcribe`.
-
-### Practical notes
-
-- Tests: `.\.venv\Scripts\python.exe -m pytest -q backend`, then in `frontend/`: `npm run test:unit` and `npm run test:e2e` (builds first). Expected: 1,074 passed, 78 skipped, 1 expected failure; 278; 92.
+- Expected: backend 1,650 passed, 78 skipped; Jest 290; Playwright 96; integrated 9.
 - `git diff --check` ignores untracked files: stage first, then run `git diff --cached --check`, in a step before the commit.
 - The mock answers in `frontend/e2e/mocks.js` repeat what the server returns. If `transcript_safety.py` changes, compare them again.

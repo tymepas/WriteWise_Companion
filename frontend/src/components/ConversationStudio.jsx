@@ -10,6 +10,7 @@ import CharCount, { warnIfPasteTooLong } from "@/components/CharCount";
 import HowItWorks, { CONVERSATION_GUIDE } from "@/components/HowItWorks";
 import DictationControl from "@/components/dictation/DictationControl";
 import { useDictation } from "@/components/dictation/DictationProvider";
+import { splitNotes } from "@/lib/conversation/notes";
 import "@/components/ConversationStudio.css";
 
 // Empty in production so requests go to the same origin (/api on Vercel).
@@ -83,11 +84,12 @@ function Section({ title, icon: Icon, children, className = "", testId, action }
   );
 }
 
-function BulletGroup({ label, items, empty }) {
+function BulletGroup({ label, items, empty, hint, testId }) {
   if (!items?.length && !empty) return null;
   return (
-    <div className="cs-group">
+    <div className="cs-group" data-testid={testId}>
       <h4 className="cs-group-label">{label}</h4>
+      {hint && <p className="cs-hint cs-group-hint">{hint}</p>}
       {items?.length ? (
         <ul className="cs-list">
           {items.map((item) => <li key={item}>{item}</li>)}
@@ -129,6 +131,9 @@ function groupConstraints(constraints = [], kinds = []) {
   });
   return groups;
 }
+
+const aiNotesOf = (session) =>
+  session?.warnings.filter((warning) => warning.source !== "check").map((warning) => warning.message) ?? [];
 
 const CHANGE_LABELS = { added: "Added", updated: "Updated", removed: "Removed" };
 
@@ -306,6 +311,8 @@ export default function ConversationStudio({ onBusyChange }) {
         constraintKinds: data.constraint_kinds,
         changes: data.ledger_changes,
         warnings: data.warnings,
+        // AI notes an earlier version already showed. Kept with the session, so undo restores them too.
+        seenNotes: [...(current.seenNotes ?? []), ...aiNotesOf(current)],
         suggestions: data.suggestions,
         turns: [...current.turns, { instruction: wanted, reply, suggested }],
         mock: data.mock,
@@ -415,9 +422,11 @@ export default function ConversationStudio({ onBusyChange }) {
 
   const understanding = session?.understanding;
   const checkWarnings = session?.warnings.filter((warning) => warning.source === "check") ?? [];
-  const aiNotes = session?.warnings.filter((warning) => warning.source !== "check") ?? [];
+  const aiNotes = splitNotes(aiNotesOf(session), session?.seenNotes);
   const userFacts = session?.facts.filter((fact) => fact.source === "user").map((fact) => fact.text) ?? [];
   const senderFacts = session?.facts.filter((fact) => fact.source === "sender").map((fact) => fact.text) ?? [];
+  // Neither of them said it, as far as the server can tell. Never shown as a fact of either.
+  const assumedFacts = session?.facts.filter((fact) => !["user", "sender"].includes(fact.source)).map((fact) => fact.text) ?? [];
   const constraintGroups = groupConstraints(session?.constraints, session?.constraintKinds);
   const suggestions = session
     ? [...new Set([...(session.suggestions || []), ...DEFAULT_SUGGESTIONS])]
@@ -651,12 +660,10 @@ export default function ConversationStudio({ onBusyChange }) {
                   send it.
                 </p>
               )}
-              {aiNotes.length > 0 && (
+              {(aiNotes.fresh.length > 0 || aiNotes.repeated.length > 0) && (
                 <div className="cs-notes" data-testid="cs-ai-notes">
-                  <h4 className="cs-group-label">Notes from the AI</h4>
-                  <ul className="cs-list">
-                    {aiNotes.map((warning) => <li key={warning.message}>{warning.message}</li>)}
-                  </ul>
+                  <BulletGroup label="Notes from the AI" items={aiNotes.fresh} />
+                  <BulletGroup label="Still applies, from an earlier version" items={aiNotes.repeated} testId="cs-repeated-notes" />
                 </div>
               )}
             </Section>
@@ -787,6 +794,12 @@ export default function ConversationStudio({ onBusyChange }) {
               <BulletGroup label="Commitments you made" items={constraintGroups.commitments} />
               <BulletGroup label="Style and length" items={constraintGroups.style} />
               <BulletGroup label="Stated by the sender" items={senderFacts} />
+              <BulletGroup
+                label="Unconfirmed"
+                items={assumedFacts}
+                hint="Noted by the AI, but not found in your words or the message. If one is right, say so in your own words."
+                testId="cs-unconfirmed"
+              />
               <LedgerChanges changes={session.changes} />
             </Section>
 

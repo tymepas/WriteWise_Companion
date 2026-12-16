@@ -28,8 +28,21 @@ NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)*%?")
 NEGATION = re.compile(
     r"\b(?:not|no|never|don['’]t|do not|won['’]t|can['’]t|cannot|avoid|refuse|without committing)\b", re.IGNORECASE
 )
+_MONTHS = {name[:3]: name for name in (
+    "january february march april may june july august september october november december").split()}
+_MONTH = r"(?:" + "|".join(f"{short}(?:{name[3:]})?" if name[3:] else short for short, name in _MONTHS.items()) + r"|sept)"
+_WEEKDAY = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+_SOME = r"(?:\d{1,3}|an?|one|two|three|four|five|six|seven|eight|nine|ten|a few|a couple of)"
+_DAY = r"(?:[12]\d|3[01]|0?[1-9])"
+# A day and its month are one date: "14 March" and "21 March" share a month, not a deadline.
+_DATE = re.compile(rf"(?P<day>{_DAY})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<month>{_MONTH})|(?P<month2>{_MONTH})\s+(?P<day2>{_DAY})(?:st|nd|rd|th)?",
+                   re.IGNORECASE)
 _TIME = re.compile(
-    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|tonight|eod|eow|noon|midnight"
+    rf"\b(?:{_DAY}(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}|{_MONTH}\s+{_DAY}(?:st|nd|rd|th)?"
+    rf"|(?:next|after)\s+{_WEEKDAY}"
+    rf"|(?:with)?in\s+(?:the\s+next\s+)?{_SOME}\s+(?:(?:working|business)\s+)?(?:minutes?|hours?|days?|weeks?|months?)"
+    r"|(?:(?<=\bin )|(?<=\bby )|(?<=\buntil )|(?<=\bbefore ))may"
+    r"|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|tonight|eod|eow|noon|midnight"
     r"|january|february|march|april|june|july|august|september|october|november|december"
     r"|(?:next|this) (?:week|month|quarter|year)"
     r"|end of (?:the )?(?:day|week|month|quarter|year)"
@@ -80,7 +93,20 @@ def sentences(text: str) -> List[str]:
 
 
 def times(text: str) -> set:
-    return {" ".join(match.lower().split()) for match in _TIME.findall(text)}
+    return {_one_date(" ".join(match.lower().split())) for match in _TIME.findall(text)}
+
+
+def _one_date(text: str) -> str:
+    """"March 14th" and "14 March" as the same text."""
+    match = _DATE.fullmatch(text)
+    if not match:
+        return re.sub(r"\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b", lambda word: str(_UNITS[word[0]]), text)  # "5 days"
+    month = match["month"] or match["month2"]
+    return f"{int(match['day'] or match['day2'])} {_MONTHS[month[:3]]}"
+
+
+def without_times(text: str) -> str:
+    return _TIME.sub(" ", text)
 
 
 def word_count(text: str) -> int:
@@ -91,6 +117,20 @@ _UNITS = {word: n for n, word in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
     "seventeen eighteen nineteen".split())}
 _TENS = {word: (n + 2) * 10 for n, word in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split())}
+
+
+_SCALES = {"k": 1e3, "lakh": 1e5, "lakhs": 1e5, "crore": 1e7, "crores": 1e7, "million": 1e6}
+
+
+def amounts(text: str) -> frozenset:
+    """Figures as plain digits, so "1,75,000", "175,000", "1.75 lakh" and "175k" are one amount."""
+    def scaled(match):
+        return f" {float(match[1].replace(',', '')) * _SCALES[match[2].lower()]:.0f} "
+    text = re.sub(r"(?<![\w.])(\d+(?:[.,]\d+)*)\s?(k|lakhs?|crores?|million)\b", scaled, text, flags=re.IGNORECASE)
+    return frozenset(re.sub(r"(?<=\d),(?=\d)", "", figure) for figure in figures(text))
+
+
+SPOKEN_NUMBERS = frozenset([*_UNITS, *_TENS, "hundred"])
 
 
 def figures(text: str) -> set:
@@ -323,6 +363,13 @@ _COMMITS = re.compile(
     r"(?:we|i)(?:\s+(?:will|shall|can)|['’]ll)\s+\w"
     # The same without "we will": "commit to sharing an update". Not "commit to Friday", which may only lift a limit.
     r"|^commit\s+to\s+\w+ing\b|^(?:promise|pledge|undertake)\s+to\s+(?!them\b|him\b|her\b)\w+", re.IGNORECASE)
+# The same in the third person, with a date: "confirm the report will be delivered on Monday", "tell them they will
+# receive it on Monday". Not what someone else will do ("confirm that the client will pay on Friday").
+_COMMITS_INDIRECTLY = re.compile(
+    r"^(?:confirm|promise|guarantee|say|state|add|mention|tell (?:them|him|her)|let (?:them|him|her) know)\s+(?:that\s+)?"
+    r"(?:(?:they|he|she)(?:\s+will|['’]ll)\s+(?:receive|have|get|hear from)\b"
+    r"|(?!(?:they|he|she|you|the (?:client|customer|sender|supplier|vendor|manager))\b)[^,;]{2,120}?\s(?:will|shall)\s+(?:be|reach|arrive)\b)",
+    re.IGNORECASE)
 # The user's bare statement counts only with a date: "we will finish by Monday", but not "I will check that myself".
 _STATES_PROMISE = re.compile(r"^we(?:\s+(?:will|shall|can)|['’]ll)\s+\w", re.IGNORECASE)
 _UNCERTAIN = re.compile(r"\b(?:whether|if|might|may|maybe|perhaps|hope|try|see)\b", re.IGNORECASE)
@@ -444,9 +491,10 @@ def _parse_segment(segment: str) -> List[Directive]:
     found: List[Directive] = []
     match = _PERMISSION.match(segment)
     said = f"{match['verb']} {match['rest'].strip()}" if match else segment
-    if (_COMMITS.match(said) or _STATES_PROMISE.match(segment) and times(segment)) \
+    indirectly = bool(_COMMITS_INDIRECTLY.match(said) and times(said))
+    if (_COMMITS.match(said) or indirectly or _STATES_PROMISE.match(segment) and times(segment)) \
             and not _UNCERTAIN.search(said) and not _DECLINES.search(said):
-        found.append(Directive("commitment", _sentence_case(said if _COMMITS.match(said) else segment)))
+        found.append(Directive("commitment", _sentence_case(said if _COMMITS.match(said) or indirectly else segment)))
     match = match or _AFFIRMATIVE.match(segment)
     if match and not _DECLINES.search(match["rest"]) and not _UNCERTAIN.search(match["rest"]):
         found.append(Directive("lift", match["rest"].strip(), _family(match["verb"])))

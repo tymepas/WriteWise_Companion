@@ -1,6 +1,7 @@
 // Generation flows with mocked API responses (intercepted in the browser).
 const { test, expect, respond } = require("./fixtures");
 const mocks = require("./mocks");
+const { headerProblems, offscreenElements } = require("./layout");
 
 test("Conversation Studio: loading, first draft, refinement and undo", async ({ page }) => {
   const requests = [];
@@ -150,6 +151,38 @@ test("Conversation Studio: real edits keep a suggestion marked; clearing the box
   await expect(page.getByTestId("cs-suggestion-hint")).toHaveCount(0);
   expect(await apply()).not.toHaveProperty("suggested_text");
 });
+
+for (const [width, height, theme] of [[320, 740, "light"], [375, 812, "dark"], [1366, 900, "light"], [1366, 900, "dark"]]) {
+  test(`Conversation Studio: unconfirmed facts and repeated notes are shown apart and fit at ${width}px (${theme})`, async ({ page }) => {
+    let turn = 0;
+    await page.route("**/api/conversation/turn", (route) => {
+      turn += 1;
+      return respond(route, { json: turn === 1 ? mocks.conversationInitial : mocks.conversationUnconfirmed });
+    });
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((value) => localStorage.setItem("writewise.theme", value), theme);
+    await page.goto("/");
+    await page.getByTestId("studio-conversation").click();
+    await page.getByTestId("cs-example-btn").click();
+    await page.getByTestId("cs-generate-btn").click();
+    await expect(page.getByTestId("cs-workspace")).toBeVisible();
+    await expect(page.getByTestId("cs-unconfirmed")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+    expect(await offscreenElements(page)).toEqual([]);
+
+    await page.getByTestId("cs-instruction-input").fill("Make it more confident");
+    await page.getByTestId("cs-refine-btn").click();
+    const unconfirmed = page.getByTestId("cs-unconfirmed");
+    await expect(unconfirmed).toContainText("additional vendors");
+    await expect(page.getByTestId("cs-ledger").locator(".cs-group", { hasText: "Facts from you" })).not.toContainText("vendors");
+    await expect(page.getByTestId("cs-check-warnings")).toContainText("Monday as a firm commitment");
+    await expect(page.getByTestId("cs-repeated-notes")).toContainText("firm commitment to Monday");
+    expect(await offscreenElements(page)).toEqual([]);
+    expect(await headerProblems(page)).toEqual([]);
+    const dir = process.env.DICTATION_SCREENSHOT_DIR; // a folder outside the repository
+    if (dir) await page.screenshot({ path: `${dir}/unconfirmed-${width}-${theme}.png`, fullPage: true });
+  });
+}
 
 test("Conversation Studio: copy, then reset and undo the reset", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

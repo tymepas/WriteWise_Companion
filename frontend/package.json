@@ -60,6 +60,7 @@
     "test": "craco test",
     "test:unit": "craco test --watchAll=false",
     "test:e2e": "npm run build && playwright test",
+    "test:integrated": "playwright test --config playwright.integrated.config.js",
     "preview:mock": "node e2e/serve-build.js --mock --port=4180"
   },
   "browserslist": {

@@ -243,3 +243,68 @@ test("a server that does not send constraint kinds still works: everything is a 
   expect(group("Your constraints")).toEqual(initial.constraints);
   expect(group("Style and length")).toBeNull();
 });
+
+// ---------- Phase 4D: unconfirmed facts and repeated notes ----------
+
+const assumed = { text: "The team has deployed additional vendors", source: "assumed" };
+
+test("a fact neither person stated is listed as unconfirmed, never as the user's or the sender's", async () => {
+  await generate({ ...initial, facts: [...initial.facts, assumed] });
+  expect(group("Unconfirmed")).toEqual([assumed.text]);
+  expect(group("Facts from you")).toEqual(["We completed 70 interviews today"]);
+  expect(group("Stated by the sender")).toEqual(["150 interviews remain"]);
+  expect(screen.getByTestId("cs-unconfirmed")).toHaveTextContent("not found in your words or the message");
+
+  // It goes back with the label the server gave it, and leaves once the server says it is the user's.
+  await refine("Yes, we have deployed additional vendors", { ...refined, facts: [...initial.facts, { ...assumed, source: "user" }] });
+  expect(lastBody().facts).toContainEqual(assumed);
+  expect(group("Unconfirmed")).toBeNull();
+  expect(group("Facts from you")).toContain(assumed.text);
+
+  fireEvent.click(screen.getByTestId("cs-undo-btn"));
+  expect(group("Unconfirmed")).toEqual([assumed.text]);
+});
+
+test("without assumptions there is no extra group, and an unknown label is not shown as verified", async () => {
+  await generate();
+  expect(screen.queryByTestId("cs-unconfirmed")).toBeNull();
+  await refine("Make it formal", { ...refined, facts: [{ text: "Something else", source: "new-label" }] });
+  expect(group("Unconfirmed")).toEqual(["Something else"]);
+  expect(group("Facts from you")).toEqual([]);
+});
+
+const notes = (label) => {
+  const heading = within(screen.getByTestId("cs-warnings")).queryByRole("heading", { name: label });
+  return heading && within(heading.parentElement).queryAllByRole("listitem").map((item) => item.textContent);
+};
+const NOTE = { message: "The extension to Monday has not been agreed.", source: "model" };
+const NOTE_AGAIN = { message: "The Monday extension has not yet been agreed.", source: "model" };
+const CHECK = { message: "The reply states Monday as a firm commitment, but you asked to request it, not promise it.", source: "check" };
+
+test("an AI note that comes back is shown as still applying; an automatic check is always shown in full", async () => {
+  await generate({ ...initial, warnings: [CHECK, NOTE] });
+  expect(notes("Notes from the AI")).toEqual([NOTE.message]);
+  expect(screen.queryByTestId("cs-repeated-notes")).toBeNull();
+
+  const fresh = { message: "The reply leaves the budget question unanswered.", source: "model" };
+  await refine("Make it formal", { ...refined, warnings: [CHECK, NOTE_AGAIN, fresh] });
+  expect(notes("Notes from the AI")).toEqual([fresh.message]);
+  expect(notes("Still applies, from an earlier version")).toEqual([NOTE_AGAIN.message]);
+  expect(within(screen.getByTestId("cs-check-warnings")).getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByTestId("cs-check-warnings")).toHaveTextContent(CHECK.message);
+
+  // Undo: the first version shows its note as new again.
+  fireEvent.click(screen.getByTestId("cs-undo-btn"));
+  expect(notes("Notes from the AI")).toEqual([NOTE.message]);
+  expect(screen.queryByTestId("cs-repeated-notes")).toBeNull();
+});
+
+test("a new conversation does not remember the notes of the last one", async () => {
+  await generate({ ...initial, warnings: [NOTE] });
+  fireEvent.click(screen.getByTestId("cs-reset-btn"));
+  fireEvent.click(screen.getByTestId("cs-example-btn"));
+  axios.post.mockResolvedValueOnce({ data: { ...initial, warnings: [NOTE_AGAIN] } });
+  fireEvent.click(screen.getByTestId("cs-generate-btn"));
+  await screen.findByTestId("cs-workspace");
+  expect(notes("Notes from the AI")).toEqual([NOTE_AGAIN.message]);
+});

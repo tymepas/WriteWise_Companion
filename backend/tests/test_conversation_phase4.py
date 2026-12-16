@@ -451,16 +451,17 @@ CALL = "Are you joining the 4pm call on the survey budget?"
     ("I haven't approved the new rate.", "Please confirm the new rate applies.", "The user has not approved the new rate", "user"),
     # Repeated, asked or reported, not confirmed.
     ("Acknowledge the slow fieldwork progress.", "The fieldwork progress is slow.", "The fieldwork progress is slow", "sender"),
-    ("They asked if I am joining the 4pm call. Say I will check.", CALL, "The user is joining the 4pm call", "sender"),
+    ("They asked if I am joining the 4pm call. Say I will check.", CALL, "The user is joining the 4pm call", "assumed"),
     ("The client says the survey budget is approved.", "The survey budget is approved.", "The survey budget is approved", "sender"),
     ('They wrote "the survey budget is approved". Thank them.', "The survey budget is approved.", "The survey budget is approved", "sender"),
     ("Ask whether the survey budget is approved.", "The survey budget is approved.", "The survey budget is approved", "sender"),
     ("Is the survey budget approved?", "The survey budget is approved.", "The survey budget is approved", "sender"),
     # Denied by the user, assumed by the model.
-    ("No, I am not joining the call.", CALL, "The user is joining the 4pm call", "sender"),
+    ("No, I am not joining the call.", CALL, "The user is joining the 4pm call", "assumed"),
     ("Thank them.", RECEIVED, "The remaining 150 interviews are due by Friday", "sender"),
-    # A yes to several questions does not say which one.
-    ("Yes.", "Are you joining the 4pm call? Did you approve the survey budget?", "The user approved the survey budget", "sender"),
+    # A yes to several questions does not say which one. ("assumed" since Phase 4D: until then these three could only
+    # be "sender", although the sender never said so either.)
+    ("Yes.", "Are you joining the 4pm call? Did you approve the survey budget?", "The user approved the survey budget", "assumed"),
 ])
 def test_who_a_fact_comes_from(client, fake, said, sender, fact, source):
     fake.result = model_turn(reply="Thank you.", facts=[{"text": fact, "source": "user"}], constraints=[])
@@ -596,7 +597,7 @@ def test_reworded_promise_does_not_become_authorised_on_the_next_turn(client, fa
     assert any("Monday" in m and "not promise it" in m for m in check_messages(r))
 
 
-@pytest.mark.xfail(strict=True, reason="H11: third-person delivery promises are not detected (Phase 4D)")
+# H11: a strict expected failure until Phase 4D.
 def test_third_person_delivery_promise_is_flagged():
     user = ["I can't promise a date for the annex."]
     assert cs.commitment_warnings("Everything will be with you by 14 March.", user, "Please confirm 14 March.")

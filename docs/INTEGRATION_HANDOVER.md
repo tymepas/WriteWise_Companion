@@ -23,6 +23,11 @@ The file tree at this repository's starting point is byte-identical to the origi
 | `backend/conversation_studio.py` | Endpoint, request and response models, system prompt, model settings, ledger merge, commitment checks | `openai_structured`, `secret_redaction.redact_secrets`, FastAPI, Pydantic v2 |
 | `backend/conversation_instructions.py` | Phase 4A: reads lasting instructions, decides whether the user's words support a ledger change, length guide and notes. Required by `conversation_studio.py` | standard library only |
 | `backend/conversation_authority.py` | Phase 4A.1: whether the user's own words authorise a commitment. Required by `conversation_studio.py` | `conversation_instructions` |
+| `backend/conversation_commitments.py` | Phase 4D: which clauses of a reply commit the user. Required by `conversation_authority.py` and `conversation_studio.py` | `conversation_instructions` |
+| `backend/conversation_facts.py` | Phase 4D: whether a ledger fact comes from the user, the sender or nobody. Required by `conversation_studio.py` | `conversation_instructions`, `conversation_authority` |
+| `frontend/src/lib/conversation/notes.js` | Phase 4D: tells a repeated AI note from a new one | none |
+| `backend/tests/test_conversation_reliability.py`, `reliability_cases.py`, `reliability_heldout.json` | Phase 4D and 4E tests; they also replay `docs/phase-4-evaluation/integrated-results-2026-12-16.json` | the files above |
+| `backend/tests/integrated_server.py`, `frontend/e2e-integrated/`, `frontend/playwright.integrated.config.js` | Both features together with fake providers. Test only: never deploy `integrated_server.py` | the test files above |
 | `backend/conversation_mock.py` | Canned responses for local demo mode | `openai_structured.ProviderError` |
 | `backend/tests/test_conversation_phase4.py`, `test_conversation_authority.py` | Phase 4 tests; they replay the recorded answers in `docs/openai-migration-evaluation/` and `docs/phase-4-evaluation/`, so copy those too | the files above |
 | `backend/tests/test_conversation_studio.py`, `openai_fakes.py`, `test_openai_structured.py` | Mocked tests with a fake OpenAI Responses client, plus schema contract tests | `backend/tests/conftest.py` edits below |
@@ -53,6 +58,7 @@ The file tree at this repository's starting point is byte-identical to the origi
 - **First turn** has no `instruction`, `current_draft` or `history`. A **refinement** needs both `instruction` and `current_draft`.
 - **Unknown fields are rejected** (`extra="forbid"`). Adding a field means changing `ConversationTurnRequest`.
 - **Errors** use the existing shape `{"detail": "..."}` and go through the existing validation-error handler in `server.py`, which reads `FIELD_LABELS`.
+- **A fact has three possible sources** since Phase 4D: `user`, `sender` and `assumed`. An interface must not show `assumed` as anybody's fact, and has to send it back with that label. The model itself still returns only the first two.
 - `mock: true` in a response means demo mode answered. It must never appear in production.
 
 ## Provider configuration (OpenAI)

@@ -11,10 +11,12 @@ No frontend test needs a backend or an API key, and none can reach an AI provide
 | Unit | Jest 27 (bundled with CRA, run via `craco test`) | `src/lib/theme.test.js`, `src/theme-contrast.test.js` | Theme preference logic (Light default, persistence, System following the OS, invalid values); WCAG AA contrast of the colour-token pairs in `theme.css`, both themes |
 | Component | Jest + React Testing Library | `src/App.test.js` | Writing Studio as default and first option, studio switching and its ARIA wiring, state kept across switches, the active studio kept across theme changes, workflow guide placement and content (decorative icons hidden), theme radio group. `axios` is mocked and any unexpected call fails the test |
 | Component (Conversation Studio, Phase 4A) | Jest + React Testing Library | `src/components/ConversationStudio.test.js` | The context ledger: constraints grouped by kind, empty groups hidden, every constraint sent back and nothing the server works out itself, undo and reset, a response without `constraint_kinds`. Phase 4A.1: instructions older than ten turns (bounds, dropping the oldest, undo, reset) and marking of text that came from a suggestion, through every kind of edit, dictation, clearing and restoring (Phase 4A.3) |
+| Component and unit (Phase 4D) | Jest | `src/components/ConversationStudio.test.js`, `src/lib/conversation/notes.test.js` | Unconfirmed facts in a group of their own, sent back with their label, undone; a repeated AI note listed as still applying, a new one as new, automatic checks always in full; the recorded notes of the Phase 4 evaluation |
 | Unit (Smart Dictation, Phase 2) | Jest | `src/lib/dictation/*.test.js` | Insertion (cursor, selection, append, spacing, single-line, Unicode and Hindi, limits without truncation), the state machine (allowed transitions, stale sessions and requests), the recorder (audio-only request, format choice, stop, cancel, late permission grant, time, size and ended-track limits), local cleanup helpers |
 | Component (Smart Dictation) | Jest + React Testing Library | `src/components/dictation/Dictation.test.js` | The full flow through `App` with a fake microphone (`src/testing/fakeMedia.js`) and mocked axios: privacy notice, all four fields, cancel, Escape, permission denied, delayed grant, limits, studio switch, hidden page, disabled field, reset, unmount, late responses, retries, insertion rules, over-limit review, spoken-correction confirmation, cleanup choice and failure, unsupported browser |
 | Unit (suggested corrections, Phase 4C) | Jest | `src/lib/dictation/corrections.test.js` | Placing, accepting, reversing and following edits; repeated words, Hindi, emoji; invalid positions; words a suggestion would also remove; changes a cleanup may never make |
 | Browser | Playwright, against the production build | `e2e/*.spec.js` | See the list below |
+| Browser with the real backend (Phase 4E) | Playwright, `npm run test:integrated` | `e2e-integrated/workflows.spec.js` | Nine workflows across dictation and both studios. See "Both features together" |
 
 Browser test coverage:
 
@@ -37,6 +39,7 @@ Browser test coverage:
 - **Flows:**
   - Conversation Studio: generation, refinement, undo, copy, reset with undo, and errors;
   - Conversation Studio preferences (Phase 4A): kept across turns, replaced on request, undone, and a length note that leaves the reply as it is;
+  - Conversation Studio unconfirmed facts and repeated notes (Phase 4D) at 320, 375 and 1366 px, light and dark;
   - Conversation Studio authorisation data (Phase 4A.1): a picked suggestion is marked, stays marked through real keystrokes until the box is emptied, and older instructions still reach the server;
   - Writing Studio: loading, result and missing-key states.
 - **Smart Dictation** (`e2e/dictation.spec.js`, Phase 2). Edge runs with Chromium's fake microphone (`--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`), so the real `getUserMedia` and `MediaRecorder` record a synthetic tone; every `/api` call is still mocked:
@@ -71,6 +74,19 @@ The cleanup answers in `e2e/mocks.js` (`CLEANUPS`, `cleanupAnswer`) were compare
 
 The shared `page` fixture answers `GET /api/dictation/status` with "not available", so the older tests see the interface exactly as before; dictation tests override that route.
 
+## Both features together (Phase 4E)
+
+`npm run test:integrated` opens the production build in a real browser, records from the fake microphone and sends every `/api` request to the
+real FastAPI application, started by `backend/tests/integrated_server.py` on 127.0.0.1:8123 with scripted fake providers. So the requests the
+browser builds, the server's validation, ledger, authorisation and checks, and what the page then shows are all the real ones. Only the AI's
+answers and the sound are not. The suite starts with the existing `build/`, so run `npm run build` first after a change. It needs the Python
+environment (`../.venv`, or set `PYTHON`), which is why it is separate from `test:e2e`.
+
+It covers: corrections accepted, rejected and reversed, then inserted without generating anything; a corrected figure and a refused deadline carried
+into the ledger and the checks; a dictated refinement that keeps earlier preferences and counts as the user's own words; dictation into an AI
+suggestion, which does not; conflicting commitments that block insertion; undo and reset; dictation switched off; and an assumption that stays
+unconfirmed until the user confirms it.
+
 ## Local preview with mock responses
 
 ```bash
@@ -93,6 +109,7 @@ From `frontend/`:
 npm run test:unit   # unit + component, single run (npm test starts watch mode)
 npm run test:e2e    # npm run build, then the Playwright tests
 npx playwright test # browser tests only, against the existing build/
+npm run test:integrated # both features with the real backend and fake providers, against the existing build/
 ```
 
 The browser tests serve `build/` with `e2e/serve-build.js` (Node only, port 4173 or `E2E_PORT`). They use the installed Microsoft Edge by default (`channel: "msedge"`), so no browser download is needed. To use Chrome, set `PLAYWRIGHT_CHANNEL=chrome`. To use Playwright's own Chromium, run `npx playwright install chromium`, then set `PLAYWRIGHT_CHANNEL=` (empty).

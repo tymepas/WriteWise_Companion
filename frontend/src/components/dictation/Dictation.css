@@ -497,6 +497,115 @@
   accent-color: var(--primary);
 }
 
+/* Suggested corrections: one decision each, in reading order */
+.dictation-suggestions {
+  margin-top: 14px;
+}
+
+.dictation-suggestion-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dictation-suggestion {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.dictation-suggestion.is-pending {
+  border-left-color: var(--primary);
+}
+
+.dictation-suggestion-change {
+  margin: 0 0 2px;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.dictation-suggestion.is-accepted .dictation-suggestion-from {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.dictation-suggestion.is-rejected .dictation-suggestion-to,
+.dictation-suggestion.is-stale .dictation-suggestion-change {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.dictation-suggestion-tag {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dictation-suggestion-loss {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--warn);
+  overflow-wrap: anywhere;
+}
+
+.dictation-suggestion-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.dictation-suggestion-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dictation-suggestion-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 500 0.86rem 'IBM Plex Sans', sans-serif;
+  cursor: pointer;
+}
+
+.dictation-suggestion-btn[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.dictation-suggestion-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dictation-suggestion-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.dictation-suggestion-status {
+  flex: 1 1 140px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
 .dictation-compare {
   margin-top: 14px;
   padding: 12px 14px;

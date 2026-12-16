@@ -13,6 +13,7 @@ No frontend test needs a backend or an API key, and none can reach an AI provide
 | Component (Conversation Studio, Phase 4A) | Jest + React Testing Library | `src/components/ConversationStudio.test.js` | The context ledger: constraints grouped by kind, empty groups hidden, every constraint sent back and nothing the server works out itself, undo and reset, a response without `constraint_kinds`. Phase 4A.1: instructions older than ten turns (bounds, dropping the oldest, undo, reset) and marking of text that came from a suggestion, through every kind of edit, dictation, clearing and restoring (Phase 4A.3) |
 | Unit (Smart Dictation, Phase 2) | Jest | `src/lib/dictation/*.test.js` | Insertion (cursor, selection, append, spacing, single-line, Unicode and Hindi, limits without truncation), the state machine (allowed transitions, stale sessions and requests), the recorder (audio-only request, format choice, stop, cancel, late permission grant, time, size and ended-track limits), local cleanup helpers |
 | Component (Smart Dictation) | Jest + React Testing Library | `src/components/dictation/Dictation.test.js` | The full flow through `App` with a fake microphone (`src/testing/fakeMedia.js`) and mocked axios: privacy notice, all four fields, cancel, Escape, permission denied, delayed grant, limits, studio switch, hidden page, disabled field, reset, unmount, late responses, retries, insertion rules, over-limit review, spoken-correction confirmation, cleanup choice and failure, unsupported browser |
+| Unit (suggested corrections, Phase 4C) | Jest | `src/lib/dictation/corrections.test.js` | Placing, accepting, reversing and following edits; repeated words, Hindi, emoji; invalid positions; words a suggestion would also remove; changes a cleanup may never make |
 | Browser | Playwright, against the production build | `e2e/*.spec.js` | See the list below |
 
 Browser test coverage:
@@ -42,7 +43,8 @@ Browser test coverage:
   - all four fields end to end, including the uploaded `Content-Type`, size and language;
   - cancel (microphone released, nothing uploaded), permission denied (simulated in the page, since the fake device always grants), studio switch while recording, late response after cancel, error and retry;
   - request limits (Phase 2.3.1). A spent transcription cap disables every microphone with a reason and keeps typed text. A spent cleanup cap removes only cleanup, while editing, insertion and new dictation keep working. A provider rate limit stays retryable;
-  - over-limit review in the refinement field, cleanup comparison and version choice, no automatic generation or refinement;
+  - over-limit review in the refinement field, no automatic generation or refinement;
+  - suggested corrections (Phase 4C): accept, reject and reverse in any order, manual edits beside and inside them, separate original and cleaned versions, one cleanup request in all, a cleaned text that changed a number cannot be chosen, other words a suggestion would remove are named before it is accepted (Phase 4C.2), conflicts in Conversation Studio checked after every decision, keyboard use and fit at 320, 375 and 1280 px in both themes;
   - keyboard-only operation and focus return, Light, Dark and System themes, 44 px touch targets and the review on a phone;
   - the controls at all 13 viewports in both studios: no overflow or clipping, counters and Clear visible, the main editor does not move, Conversation Studio inputs stay aligned.
 
@@ -65,6 +67,8 @@ The tests cover independent transcription and cleanup availability, and the stri
 
 The ledger groups follow `constraint_kinds` from the server. The grouping corrections of Phase 4A.4 are in the backend and tested there (`test_conversation_phase4.py`); no frontend file changed, so the Phase 4A.3 runs (257 Jest, 86 Playwright) still apply.
 
+The cleanup answers in `e2e/mocks.js` (`CLEANUPS`, `cleanupAnswer`) were compared once with the output of the real server validation for the same texts and were identical. If `transcript_safety.py` changes, compare them again.
+
 The shared `page` fixture answers `GET /api/dictation/status` with "not available", so the older tests see the interface exactly as before; dictation tests override that route.
 
 ## Local preview with mock responses
@@ -79,7 +83,7 @@ This serves the production build with synthetic `/api` responses. No backend, ke
 - Conversation Studio replies are marked `mock: true`, so they carry the "Demo data" badge.
 - Writing Studio output starts with "[Preview mock]".
 - Every response is delayed by 0.9 s, so the loading states are visible.
-- Smart Dictation is available, labelled **Demo data**. Uploaded audio is counted and discarded; transcripts start with "[Preview mock]". Choose a scenario with `?mock-dictation=<name>`: `correction` (default), `ambiguous`, `hindi`, `hinglish`, `long`, `refinement`, `empty`, `failure`, `timeout`, `slow`, `risky`, `cleanup-fail`, `stageA2-replay` (alias `stageA2`). The browser asks for your real microphone; nothing it records leaves the preview server.
+- Smart Dictation is available, labelled **Demo data**. Uploaded audio is counted and discarded; transcripts start with "[Preview mock]". Choose a scenario with `?mock-dictation=<name>`: `correction` (default), `filler`, `term`, `conflict`, `multiple`, `hinglish-correction`, `ambiguous`, `hindi`, `hinglish`, `long`, `refinement`, `empty`, `failure`, `timeout`, `slow`, `risky`, `cleanup-fail`, `stageA2-replay` (alias `stageA2`). The browser asks for your real microphone; nothing it records leaves the preview server.
 
 ## Running
 

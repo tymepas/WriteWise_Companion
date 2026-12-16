@@ -1,6 +1,8 @@
 import { AlertTriangle, Check, Loader2, Sparkles } from "lucide-react";
 import { diffWords, findSpokenCorrections, riskyChanges } from "@/lib/dictation/cleanup";
 import { findCommitmentConflicts } from "@/lib/dictation/contradictions";
+import { undecided } from "@/lib/dictation/corrections";
+import SuggestedCorrections from "@/components/dictation/SuggestedCorrections";
 import { hasLineBreaks } from "@/lib/dictation/insertion";
 import { currentText } from "@/lib/dictation/state";
 
@@ -17,10 +19,13 @@ const RISK_LABELS = {
 
 function Comparison({ cleanup }) {
   const diff = diffWords(cleanup.source, cleanup.cleaned);
-  const risky = riskyChanges(diff);
+  const risky = cleanup.forbidden?.length ? riskyChanges(diff) : [];
+  const unchanged = cleanup.source === cleanup.cleaned;
   return (
     <div className="dictation-compare" data-testid="dictation-compare">
-      <h4 className="dictation-label">Changes in the cleaned version</h4>
+      <h4 className="dictation-label">Routine changes in the cleaned version</h4>
+      {unchanged ? <p className="dictation-hint" data-testid="dictation-no-changes">None. The transcript needed no tidying.</p> : (
+      <>
       <p className="dictation-diff" aria-describedby="dictation-diff-key">
         {diff.map((part, index) => {
           const key = `${index}-${part.type}`;
@@ -35,21 +40,26 @@ function Comparison({ cleanup }) {
         })}
       </p>
       <p className="dictation-hint" id="dictation-diff-key">
-        Struck-through words were removed and underlined words were added. Bold changes touch numbers, negations,
-        commitments, uncertainty or dates.
+        Struck-through words were removed and underlined words were added. Punctuation and capitals may differ too.
       </p>
+      </>
+      )}
       {(risky.length > 0 || cleanup.flags.length > 0) && (
         <div className="dictation-notice dictation-notice-warn" data-testid="dictation-risk">
           <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
           <div>
-            <strong>Check these changes before using the cleaned version.</strong>
-            {risky.length > 0 && <span> Changed: {risky.map((kind) => RISK_LABELS[kind]).join(", ")}.</span>}
+            {risky.length > 0 ? (
+              <>
+                <strong>The cleaned version cannot be used.</strong>
+                <span> It changed {risky.map((kind) => RISK_LABELS[kind]).join(", ")}, which a cleanup must not do. Use your transcript.</span>
+              </>
+            ) : <strong>Automatic checks on the AI's answer</strong>}
             {cleanup.flags.length > 0 && (
               <ul className="dictation-list">
                 {cleanup.flags.map((flag) => <li key={flag.message}>{flag.message}</li>)}
               </ul>
             )}
-            <span className="dictation-hint"> These are automatic checks. They cannot confirm that the meaning is unchanged.</span>
+            <span className="dictation-hint"> These checks compare words. They cannot confirm that the meaning is unchanged.</span>
           </div>
         </div>
       )}
@@ -83,13 +93,16 @@ function Comparison({ cleanup }) {
 
 export default function TranscriptReview({
   state, target, insertion, status, label, replaceSelection, onReplaceSelection, correctionsChecked,
-  onCorrectionsChecked, cleanupExhausted = false, onEdit, onChoose, onCleanUp, onStopCleanup, onInsert, onCancel,
+  onCorrectionsChecked, cleanupExhausted = false, onEdit, onChoose, onDecide, onCleanUp, onStopCleanup, onInsert, onCancel,
 }) {
   const cleaning = state.phase === "cleaning";
   // Offered while the server allows it and this session's cleanup cap has not been reported spent.
   // A provider rate limit or outage leaves it offered, so the user can try again later.
   const cleanupOffered = status.cleanupAvailable && !cleanupExhausted && !state.cleanup;
   const text = currentText(state);
+  const suggestions = state.suggestions?.[state.choice] ?? [];
+  const open = undecided(suggestions);
+  const elsewhere = state.choice === "original" && !suggestions.length && state.suggestions?.cleaned.length > 0;
   const corrections = findSpokenCorrections(text);
   const allCorrections = findSpokenCorrections(text, { limit: Infinity });
   const unlisted = allCorrections.length - corrections.length;
@@ -141,7 +154,7 @@ export default function TranscriptReview({
             Original transcript
           </label>
           <label>
-            <input type="radio" name="dictation-version" checked={state.choice === "cleaned"} onChange={() => onChoose("cleaned")} disabled={cleaning} />
+            <input type="radio" name="dictation-version" checked={state.choice === "cleaned"} onChange={() => onChoose("cleaned")} disabled={cleaning || state.cleanup.forbidden?.length > 0} />
             Cleaned version {state.cleanup.mock && <span className="dictation-badge">Demo data</span>}
           </label>
         </fieldset>
@@ -171,6 +184,13 @@ export default function TranscriptReview({
           )}
         </p>
       </div>
+
+      {state.cleanup && <SuggestedCorrections items={suggestions} disabled={cleaning} onDecide={onDecide} />}
+      {elsewhere && (
+        <p className="dictation-hint" data-testid="dictation-suggestions-elsewhere">
+          The suggested corrections can be applied in the cleaned version.
+        </p>
+      )}
 
       {target && !target.multiline && hasLineBreaks(text) && (
         <p className="dictation-hint" data-testid="dictation-single-line">
@@ -290,6 +310,12 @@ export default function TranscriptReview({
             : "To insert, confirm that you have checked the possible corrections above."}
         </p>
       )}
+      {open > 0 && !cleaning && (
+        <p className="dictation-hint" data-testid="dictation-undecided">
+          {open === 1 ? "1 suggestion is" : `${open} suggestions are`} undecided. You can still use the transcript: your own
+          words stay there.
+        </p>
+      )}
       <div className="dictation-actions">
         <button
           type="button"
@@ -317,8 +343,8 @@ export default function TranscriptReview({
       </div>
       {cleanupOffered && (
         <p className="dictation-hint">
-          Cleanup sends the transcript text to OpenAI to remove filler words and add punctuation. You will see both
-          versions and choose.
+          Cleanup sends the transcript text to OpenAI to remove filler sounds and add punctuation. Anything that could
+          change the meaning is only suggested, for you to accept or reject.
         </p>
       )}
       {status.cleanupAvailable && !state.cleanup && cleanupExhausted && (

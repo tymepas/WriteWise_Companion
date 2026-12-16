@@ -25,7 +25,7 @@ It is **not** live word-by-word transcription. The user records a clip (up to 90
 2. While recording: a timer (`0:12 / 1:30`), **Stop recording** and **Cancel**. Pauses are fine.
 3. After stopping: the recording is kept in memory and **nothing has been sent**. The user chooses **Transcribe**, **Record again** or **Discard**, and can change the spoken language.
 4. Review (mandatory): an editable transcript, the character count and the space left in the field, warnings to check numbers, names, dates, negations, deadlines and commitments, and any possible spoken self-corrections.
-5. Optional **Clean up transcript**: shows the original and a proposed cleaned version side by side as a word diff, with automatic checks on numbers, negations, commitments, uncertainty and dates. The user chooses a version and can edit it.
+5. Optional **Clean up transcript** (reworked in Phase 4C, see [PHASE_4C_DICTATION_CORRECTIONS.md](PHASE_4C_DICTATION_CORRECTIONS.md)): a cleaned version with routine changes only (filler sounds, punctuation, capitals), and suggested corrections that the user accepts or rejects one by one. The user chooses a version and can edit it.
 6. **Use transcript** puts the confirmed text into the field. Nothing is generated, applied or sent.
 
 Cancel, Escape and the close button discard the session without touching the field.
@@ -48,7 +48,8 @@ frontend/src/lib/dictation/
   recorder.js        getUserMedia + MediaRecorder session: format choice, limits, release, permission race
   state.js           the state machine (phases, allowed transitions, stale-action protection)
   insertion.js       cursor-aware insertion plan; never truncates
-  cleanup.js         local whitespace normalisation, spoken-correction hints, word diff with risk marks
+  cleanup.js         local whitespace normalisation, spoken-correction hints, word diff with risk marks, forbidden changes
+  corrections.js     suggested corrections: placing, accepting, rejecting, following the user's edits (Phase 4C)
   transcription.js   API calls (status, transcribe, cleanup) and safe error messages
 frontend/src/components/dictation/
   DictationProvider.jsx   owns the single session, lifecycle guards, focus handling
@@ -60,6 +61,7 @@ backend/
   dictation.py              routes, configuration, feature and access gates, bounded upload, container check
   transcription_provider.py OpenAI transcription (one request, no retries, no fallback)
   transcript_cleanup.py     cleanup prompt, schema, validation, deterministic risk checks, labelled mock
+  transcript_safety.py      rebuilds the cleaned text from the spoken words, places suggestions (Phase 4C)
 ```
 
 `server.py` only registers the router, adds one validation label and closes the transcription client on shutdown. The existing generation and conversation code, and every existing prompt, are unchanged. Cleanup calls `openai_structured.generate_json` (Phase 3; before that, Anthropic through `anthropic_provider.generate_json`) with its own model, effort, token cap, timeout and retry count; Conversation Studio passes its own values, so neither feature's settings affect the other (a test checks this).
@@ -129,8 +131,9 @@ In the browser, "Transcribe again" (which would send and bill the same audio aga
 ```json
 { "cleaned_transcript": "...",
   "review_notes": ["..."],
-  "possible_corrections": [{ "original": "...", "proposed": "...", "reason": "..." }],
-  "risk_flags": [{ "kind": "numbers|negation|commitment|uncertainty|dates", "message": "..." }],
+  "possible_corrections": [{ "id": "c1", "original": "...", "proposed": "...", "reason": "...", "category": "number", "also_removes": [],
+                            "anchors": { "cleaned": { "start": 0, "end": 5 }, "original": { "start": 3, "end": 8 } } }],
+  "risk_flags": [{ "kind": "rejected|left_out|unknown|sentence|numbers|negation|commitment|uncertainty|dates", "message": "..." }],
   "secrets_redacted": null, "mock": false }
 ```
 
@@ -230,7 +233,7 @@ Contradiction detection is a heuristic: no warning does not mean there is no con
 
 This is a heuristic. It can miss conflicts phrased in other ways (double negatives, different wording for the same deadline, most Hindi phrasing), and it cannot tell which part the speaker meant.
 
-The cleanup prompt asks the model to list every self-correction it notices, to apply only clear ones, to leave ambiguous ones as spoken, and never to resolve one into a commitment the speaker did not clearly make.
+Since Phase 4C the cleanup never applies a self-correction. The prompt asks the model to suggest the clear ones and to describe the ambiguous ones in a note; the server puts back anything it changed itself. (Until then, the prompt let the model apply clear ones.)
 
 ## Privacy
 
@@ -254,7 +257,7 @@ The selector offers Detect automatically (no hint), English (`en`), Hindi (`hi`)
 ## Mock mode and the preview
 
 - Backend: `DICTATION_ENABLED=1 DICTATION_MOCK=1` (add `DICTATION_CLEANUP_ENABLED=1` for cleanup). Transcripts start with `[Demo transcript]`, cleanup notes say "Demo data", responses carry `mock: true`, and the dialog shows a **Demo data** badge.
-- Frontend preview without a backend: `npm run build`, then `npm run preview:mock` (http://127.0.0.1:4180). Add `?mock-dictation=<scenario>` to the page URL: `correction` (default), `ambiguous`, `hindi`, `hinglish`, `long`, `refinement`, `empty`, `failure`, `timeout`, `slow`, `risky`, `cleanup-fail`, and `stageA2-replay` (alias `stageA2`): the recorded Stage A transcript with the lost "No, wait" and the recorded Claude cleanup, each marked with a "[Replay of a recorded live result...]" line. The preview uses your real microphone if you allow it, but the audio is only counted and discarded; transcripts are labelled `[Preview mock]`.
+- Frontend preview without a backend: `npm run build`, then `npm run preview:mock` (http://127.0.0.1:4180). Add `?mock-dictation=<scenario>` to the page URL: `correction` (default), `filler`, `term`, `conflict`, `multiple`, `hinglish-correction`, `ambiguous`, `hindi`, `hinglish`, `long`, `refinement`, `empty`, `failure`, `timeout`, `slow`, `risky`, `cleanup-fail`, and `stageA2-replay` (alias `stageA2`): the recorded Stage A transcript with the lost "No, wait" and the recorded Claude cleanup, each marked with a "[Replay of a recorded live result...]" line. The preview uses your real microphone if you allow it, but the audio is only counted and discarded; transcripts are labelled `[Preview mock]`.
 
 ## Tests
 
@@ -340,7 +343,8 @@ A targeted review of the Phase 2 code against its report found and fixed:
 - Server-side duration check (needs audio inspection).
 - Dictation for the received-message field.
 - Further live evaluation: language hints (Hindi, Hinglish), more speakers and browsers. Re-run the cleanup scenarios on the OpenAI model chosen for the migration.
-- **Cleanup review notes (after Phase 3.6):** `gpt-6-luna` kept meaning and improved readability but returned no review notes and missed misrecognitions ("incident" for "incidence", "I know it" for "No, wait"). Improving this (prompt or model) needs its own capped evaluation. Results: [openai-migration-evaluation/phase-3-6-results-2026-12-16.json](openai-migration-evaluation/phase-3-6-results-2026-12-16.json).
+- **After the Phase 4C live evaluation** (24 requests, 17 pass, 7 conditional, 0 fail; [results](PHASE_4C_DICTATION_CORRECTIONS.md)): review notes that are not dependable (3 of 5, target 4), filler phrases and misheard terms not always suggested. Suggestions that drop an unrelated word and the label of date corrections were corrected afterwards (Phase 4C.2, mock-tested only).
+- **Cleanup review notes (after Phase 3.6; improved, not solved, in Phase 4C):** `gpt-6-luna` kept meaning and improved readability but returned no review notes and missed misrecognitions ("incident" for "incidence", "I know it" for "No, wait"). Improving this (prompt or model) needs its own capped evaluation. Results: [openai-migration-evaluation/phase-3-6-results-2026-12-16.json](openai-migration-evaluation/phase-3-6-results-2026-12-16.json).
 
 ## Production prerequisites
 

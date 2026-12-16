@@ -49,10 +49,15 @@ export async function requestCleanup({ transcript, signal }) {
   }
   const strings = (list) => (Array.isArray(list) ? list.filter((item) => typeof item === "string" && item.trim()) : []);
   const objects = (list) => (Array.isArray(list) ? list.filter((item) => item && typeof item === "object") : []);
+  const corrections = objects(data.possible_corrections).filter((c) => typeof c.original === "string");
+  const placed = (c) => c.id && c.anchors && typeof c.proposed === "string";
   return {
     cleaned: data.cleaned_transcript,
     notes: strings(data.review_notes),
-    corrections: objects(data.possible_corrections).filter((c) => typeof c.original === "string"),
+    // With a position: the user can accept or reject them. Without one (recorded results from before
+    // Phase 4C): for information only.
+    suggestions: corrections.filter(placed),
+    corrections: corrections.filter((c) => !placed(c)),
     flags: objects(data.risk_flags).filter((f) => typeof f.message === "string"),
     mock: data.mock === true,
     secretsRedacted: Number.isInteger(data.secrets_redacted) ? data.secrets_redacted : 0,

@@ -331,7 +331,9 @@ reaches its cap; anything outside the list would be sent. A failed request is re
 **Evidence:** one JSON file in `docs/phase-4-evaluation/`, in the Phase 3.6 format: code version, configuration, full
 fictional input and output, tokens, latency, cost, each check's result, rubric scores and notes. The Phase 3.6 file is not edited.
 
-## Next: Phase 4C (not started)
+## Next: Phase 4C (as planned before it started)
+
+> Items 2 and 3 were done in [Phase 4C](PHASE_4C_DICTATION_CORRECTIONS.md); notes are better but not dependable. Item 1 is open. Next is Phase 4D, see section K of [DEVELOPMENT_HANDOVER.md](DEVELOPMENT_HANDOVER.md).
 
 1. Conversation Studio follow-ups that need prompt work, each with its own evaluation: the repeated "not agreed yet" note, uncertainties that are not always found, an unrequested sentence when refining, and greetings that do not match the sender's formality. The blind review sheet has not been scored yet.
 2. Transcript cleanup notes for likely mishearings and unmarked contradictions (`transcript_cleanup.SYSTEM_PROMPT`).

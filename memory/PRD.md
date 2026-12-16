@@ -139,9 +139,13 @@ Received message → user intention → message understanding → suggested repl
 - [x] Phase 4A and 4B live evaluation (16 Dec 2026): 28 requests, about $0.061; new code 19 pass, 4 conditional, 0 fail. Results: `docs/phase-4-evaluation/phase-4-results-2026-12-16.json`
 - [x] Phase 4A.4 (16 Dec 2026), after the live evaluation and mock-tested only: a fact belongs to the user when they state it, also in the sender's words; ledger grouping corrected
 - [ ] From the live evaluation, for later: repeated review note, uncertainties not always found, unrequested sentences when refining, greetings that do not match the sender's formality; owner's blind review not done yet
-- [ ] Phase 4C: cleanup review notes and approval of suggested corrections
-- [ ] Phase 4D: wider commitment detection
+- [x] Phase 4C (16 Dec 2026): cleanup makes routine changes only; corrections that could change the meaning are accepted or rejected one by one; new cleanup prompt (`docs/PHASE_4C_DICTATION_CORRECTIONS.md`)
+- [x] Phase 4C live evaluation (16 Dec 2026): 24 text-only cleanups, about $0.0015; 17 pass, 7 conditional, 0 fail; nothing unsafe reached the user. Results: `docs/dictation-evaluation/phase-4c-results-2026-12-16.json`
+- [x] Phase 4C.2 (16 Dec 2026), after the live evaluation and mock-tested only: a suggestion keeps or names words the speaker did not correct; correct labels for dates, times and numbers. **Phase 4C conditionally accepted:** 3 of 4 criteria met, review notes 3 of 5 (target 4)
+- [ ] Phase 5, from the Phase 4C evaluation: dependable review notes (similar names, tax scope), filler phrases, misheard professional terms, Latin-script Hindi; more multilingual speech evaluation; physical mobile microphones
+- [ ] Phase 4D: wider commitment detection (H11, indirect and third-person promises) with fewer unnecessary warnings
 - [ ] **Phase 4D, high priority, required before production:** facts the AI assumed must not be shown as verified user or sender facts (today they keep the AI's label; they cannot authorise a commitment)
+- [ ] Phase 4E: Conversation Studio and Smart Dictation checked together, live evaluation proposal. Phase 4F: final Phase 4 acceptance and checkpoint
 - [ ] Public deployment with spending protection: a provider spend limit and a request-rate rule
 
 ### Smart Dictation (Phase 2, post-hackathon: implemented locally, live-validated on a small scale)

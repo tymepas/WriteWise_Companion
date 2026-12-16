@@ -35,12 +35,13 @@ function json(res, status, body) {
 // Smart Dictation scenarios for the preview, chosen with ?mock-dictation=<name> on the page URL
 // (read from the Referer header, so the app itself contains no preview switches):
 //   correction (default), ambiguous, hindi, hinglish, long, refinement, empty, failure, timeout, slow,
-//   risky (cleanup changes numbers and a negation), cleanup-fail,
+//   cleanup review (Phase 4C): filler, correction, term, ambiguous, conflict, multiple, loss,
+//   hinglish-correction, hindi, risky (a cleaned text that must not be offered), cleanup-fail,
 //   stageA2-replay (alias stageA2): a replay of the recorded Stage A live results, the transcript
 //   from gpt-transcribe ("No, wait" lost) and the cleanup from claude-fable-5-2, unchanged
 const DICTATION_SCENARIOS = new Set([
   "correction", "ambiguous", "hindi", "hinglish", "long", "refinement", "empty", "failure", "timeout", "slow",
-  "risky", "cleanup-fail", "stageA2", "stageA2-replay",
+  "filler", "term", "conflict", "multiple", "loss", "hinglish-correction", "risky", "cleanup-fail", "stageA2", "stageA2-replay",
 ]);
 // Provider-labelled, because the app itself now uses OpenAI for cleanup (Phase 3): the replayed cleanup
 // is historical Anthropic output and must not read as an OpenAI result.
@@ -101,9 +102,15 @@ function mockCleanup(req, res, body) {
       const recorded = mocks.stageALive.cleanup.response;
       return json(res, 200, { ...recorded, cleaned_transcript: `${CLEANUP_REPLAY_LABEL}\n${recorded.cleaned_transcript}` });
     }
-    const base = { ambiguous: mocks.cleanupAmbiguous, risky: mocks.cleanupRisky }[scenario] || mocks.cleanupResult;
-    const prefix = typeof body.transcript === "string" && body.transcript.startsWith("[Preview mock]") ? "[Preview mock] " : "";
-    return json(res, 200, { ...base, cleaned_transcript: prefix + base.cleaned_transcript, mock: true });
+    const transcript = typeof body.transcript === "string" ? body.transcript : "";
+    const prefix = transcript.startsWith("[Preview mock]") ? "[Preview mock] " : "";
+    if (scenario === "risky") {
+      return json(res, 200, { ...mocks.cleanupRisky, cleaned_transcript: prefix + mocks.cleanupRisky.cleaned_transcript, mock: true });
+    }
+    const spec = mocks.CLEANUPS[scenario === "hinglish-correction" ? "hinglish" : scenario];
+    // Other scenarios, and a transcript the user edited first: nothing to tidy.
+    const edited = transcript !== prefix + mocks.TRANSCRIPTS[scenario];
+    return json(res, 200, mocks.cleanupAnswer(transcript, spec && !edited ? spec : { cleaned: transcript.slice(prefix.length) }, { prefix, mock: true }));
   }, 1200);
 }
 

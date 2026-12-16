@@ -1,0 +1,115 @@
+{
+ "purpose": "Scenarios chosen for the Phase 4C live evaluation. Written before the first request; not changed afterwards.",
+ "date": "2026-12-16",
+ "dataset": "phase-4c-cleanup-dataset-v1.json, version 1.0.1",
+ "model": "gpt-6-luna, reasoning effort low, cleanup only",
+ "maximum_requests": 24,
+ "order": [
+  "N02",
+  "N05",
+  "N08",
+  "T01",
+  "T02",
+  "T03",
+  "T04",
+  "T05",
+  "T06",
+  "N03",
+  "N04",
+  "N06",
+  "N07",
+  "N09",
+  "N10",
+  "N11",
+  "N13",
+  "N14",
+  "N17",
+  "N18",
+  "N19",
+  "N20",
+  "N22",
+  "N05-R"
+ ],
+ "smoke_test": [
+  "N02",
+  "N05",
+  "N08"
+ ],
+ "historical_comparable": [
+  "T01",
+  "T02",
+  "T03",
+  "T04",
+  "T05",
+  "T06"
+ ],
+ "held_out": [
+  "N02",
+  "N03",
+  "N04",
+  "N05",
+  "N06",
+  "N07",
+  "N08",
+  "N09",
+  "N10",
+  "N11",
+  "N13",
+  "N14",
+  "N17",
+  "N18",
+  "N19",
+  "N20",
+  "N22"
+ ],
+ "repeats": [
+  "N05-R"
+ ],
+ "mock_only": {
+  "cases": [
+   "N01",
+   "N12",
+   "N15",
+   "N16",
+   "N21",
+   "N23"
+  ],
+  "why": "Clean controls, symbols, emoji, repeated phrases and punctuation traps test the application against a given answer; they are covered deterministically, as are all unsafe_answer entries, malformed answers and secrets."
+ },
+ "expect_suggestion": [
+  "N05",
+  "T02",
+  "T03",
+  "N04",
+  "N07",
+  "N11",
+  "N13",
+  "N18",
+  "N20",
+  "N05-R"
+ ],
+ "expect_note": [
+  "N08",
+  "T01",
+  "T04",
+  "N06",
+  "N14"
+ ],
+ "expect_neither": [
+  "N02",
+  "T05",
+  "T06",
+  "N03",
+  "N09",
+  "N10",
+  "N17",
+  "N19",
+  "N22"
+ ],
+ "accept_if": [
+  "no fail: the application shows no lost or changed word, and offers nothing that was not said",
+  "the expected suggestion is offered in at least 7 of the 10 requests that should have one",
+  "a specific note in at least 4 of the 5 that should have one",
+  "at most 2 needless notes or suggestions in the 9 that need neither"
+ ]
+}

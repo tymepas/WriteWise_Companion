@@ -778,39 +778,147 @@ test("insertion is blocked while the target's studio is not active", async () =>
 
 // ---------- Cleanup ----------
 
+const CLEANED = "We completed seventy interviews actually seventy-five today and we can't promise Friday.";
+const FROM = "seventy interviews actually seventy-five";
+const at = (text, words) => ({ start: text.indexOf(words), end: text.indexOf(words) + words.length });
+const suggestion = (transcript, cleaned, from, to, fields = {}) => ({
+  id: "c1", original: from, proposed: to, reason: "Spoken correction.", category: "number",
+  anchors: { original: at(transcript, from), cleaned: at(cleaned, from) }, ...fields,
+});
 const CLEANUP = {
-  cleaned_transcript: "We completed 75 interviews today and we promise Friday.",
-  review_notes: ["Check the number of interviews."],
-  possible_corrections: [{ original: "seventy interviews actually seventy-five", proposed: "75 interviews", reason: "Spoken correction." }],
-  risk_flags: [{ kind: "negation", message: "Negative words (not, no, never...) differ." }],
+  cleaned_transcript: CLEANED,
+  review_notes: ["Check the date."],
+  possible_corrections: [suggestion(RAW, CLEANED, FROM, "seventy-five interviews")],
+  risk_flags: [],
   secrets_redacted: null,
   mock: false,
 };
 
-test("cleanup is optional, keeps the original and lets the user choose a version", async () => {
-  await renderApp();
-  await recordAndTranscribe("main-input");
-  expect(postsTo("/api/dictation/cleanup")).toEqual([]); // never automatic
+async function cleanUpWith(data) {
   axios.post.mockImplementationOnce((url, body, config) => {
     posts.push({ url, body, config });
-    return Promise.resolve({ data: CLEANUP });
+    return Promise.resolve({ data });
   });
   fireEvent.click(screen.getByTestId("dictation-cleanup"));
   await screen.findByTestId("dictation-compare");
+}
+const chooseCleaned = () => fireEvent.click(screen.getByLabelText(/Cleaned version/));
+const shownText = () => screen.getByTestId("dictation-transcript").value;
+
+test("cleanup is optional, keeps the original, and applies a correction only when it is accepted", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  expect(postsTo("/api/dictation/cleanup")).toEqual([]); // never automatic
+  await cleanUpWith(CLEANUP);
   expect(postsTo("/api/dictation/cleanup")[0].body).toEqual({ transcript: RAW });
-  expect(screen.getByTestId("dictation-transcript")).toHaveValue(RAW); // the original stays selected
-  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("numbers");
-  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("negations");
-  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("cannot confirm that the meaning is unchanged");
-  expect(screen.getByTestId("dictation-corrections")).toHaveTextContent("seventy interviews actually seventy-five");
-  fireEvent.click(screen.getByLabelText(/Cleaned version/));
-  expect(screen.getByTestId("dictation-transcript")).toHaveValue(CLEANUP.cleaned_transcript);
-  setTranscript("We completed 75 interviews today and cannot promise Friday.");
+  expect(shownText()).toBe(RAW); // the original stays selected
+  chooseCleaned();
+  expect(shownText()).toBe(CLEANED);
+  expect(screen.getByTestId("dictation-suggestion")).toHaveTextContent(`Change ${FROM}`);
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  expect(shownText()).toBe("We completed seventy-five interviews today and we can't promise Friday.");
+  fireEvent.click(screen.getByTestId("dictation-accept")); // pressing it again takes the decision back
+  expect(shownText()).toBe(CLEANED);
+  fireEvent.click(screen.getByTestId("dictation-reject"));
+  expect(shownText()).toBe(CLEANED);
+
+  // The original version has its own suggestion and its own decision.
   fireEvent.click(screen.getByLabelText("Original transcript"));
-  expect(screen.getByTestId("dictation-transcript")).toHaveValue(RAW);
-  fireEvent.click(screen.getByLabelText(/Cleaned version/));
+  expect(shownText()).toBe(RAW);
+  expect(screen.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "pending");
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  expect(shownText()).toBe("Um we completed seventy-five interviews today and we can't promise Friday.");
+  chooseCleaned();
+  expect(screen.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "rejected");
   fireEvent.click(screen.getByTestId("dictation-insert"));
-  await waitFor(() => expect(screen.getByTestId("main-input")).toHaveValue("We completed 75 interviews today and cannot promise Friday."));
+  await waitFor(() => expect(screen.getByTestId("main-input")).toHaveValue(CLEANED));
+  // One cleanup request in all: decisions are applied in the browser. Nothing was generated.
+  expect(postsTo("/api/dictation/cleanup")).toHaveLength(1);
+  expect(postsTo("/api/generate")).toEqual([]);
+  expect(screen.getByTestId("dictation-announcer")).toHaveTextContent("Nothing was sent.");
+});
+
+test("a cleaned version that changed a number and a refusal is shown but cannot be chosen", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith({ ...CLEANUP, cleaned_transcript: "We completed 75 interviews today and we promise Friday.", possible_corrections: [] });
+  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("cannot be used");
+  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("numbers, negations");
+  expect(screen.getByLabelText(/Cleaned version/)).toBeDisabled();
+  chooseCleaned();
+  expect(shownText()).toBe(RAW);
+});
+
+test("a suggestion whose position does not fit the text is not offered", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith({ ...CLEANUP, possible_corrections: [
+    suggestion(RAW, CLEANED, FROM, "seventy-five interviews", { anchors: { original: { start: 0, end: 5 }, cleaned: { start: 3, end: 9000 } } }),
+  ] });
+  expect(screen.queryByTestId("dictation-suggestion")).toBeNull();
+  chooseCleaned();
+  expect(screen.queryByTestId("dictation-suggestion")).toBeNull();
+  expect(shownText()).toBe(CLEANED);
+});
+
+test("with a redacted secret, corrections are offered in the cleaned version only", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  const c = CLEANUP.possible_corrections[0];
+  await cleanUpWith({ ...CLEANUP, secrets_redacted: 1, possible_corrections: [{ ...c, anchors: { ...c.anchors, original: null } }] });
+  expect(screen.queryByTestId("dictation-suggestion")).toBeNull();
+  expect(screen.getByTestId("dictation-suggestions-elsewhere")).toBeVisible();
+  chooseCleaned();
+  expect(screen.getByTestId("dictation-suggestion")).toBeVisible();
+});
+
+test("a correction that no longer fits the field is refused, never cut", async () => {
+  await renderApp();
+  const field = screen.getByTestId("context-input");
+  const room = Number(field.getAttribute("maxlength"));
+  const said = `${"a".repeat(room - 8)} six, no 6`;
+  transcribeResult = () => Promise.resolve({ data: { transcript: said, mock: false } });
+  await recordAndTranscribe("context-input");
+  await cleanUpWith({ ...CLEANUP, cleaned_transcript: said, possible_corrections: [suggestion(said, said, "six, no 6", "six hundred and sixty")] });
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  expect(shownText()).toMatch(/six hundred and sixty$/);
+  expect(screen.getByTestId("dictation-capacity")).toHaveTextContent("over the");
+  expect(screen.getByTestId("dictation-insert")).toBeDisabled();
+  fireEvent.click(screen.getByTestId("dictation-reject"));
+  expect(shownText()).toBe(said);
+});
+
+test("a cleanup answer that arrives after it was stopped changes nothing", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  const late = deferred();
+  axios.post.mockImplementationOnce(() => late.promise);
+  fireEvent.click(screen.getByTestId("dictation-cleanup"));
+  expect(screen.getByTestId("dictation-transcript")).toBeDisabled(); // the source cannot change meanwhile
+  fireEvent.click(screen.getByTestId("dictation-stop-cleanup"));
+  setTranscript("My own text.");
+  await act(async () => { late.resolve({ data: CLEANUP }); });
+  expect(screen.queryByTestId("dictation-compare")).toBeNull();
+  expect(shownText()).toBe("My own text.");
+});
+
+test("Conversation Studio: an accepted correction is checked again, and an earlier confirmation does not cover it", async () => {
+  const said = "Actually the sample is small. We cannot commit to Friday. We can, sorry, we will finish by Monday, not Friday.";
+  transcribeResult = () => Promise.resolve({ data: { transcript: said, mock: false } });
+  await renderApp();
+  fireEvent.click(studioButton("Conversation Studio"));
+  await recordAndTranscribe("cs-intent");
+  await cleanUpWith({ ...CLEANUP, cleaned_transcript: said, possible_corrections: [
+    suggestion(said, said, "by Monday, not Friday", "by Friday", { category: "date" })] });
+  fireEvent.click(screen.getByTestId("dictation-confirm-corrections"));
+  expect(screen.getByTestId("dictation-insert")).toBeEnabled();
+  fireEvent.click(screen.getByTestId("dictation-accept")); // a bad suggestion, accepted by mistake
+  expect(screen.getByTestId("dictation-conflict")).toHaveTextContent("Friday");
+  expect(screen.getByTestId("dictation-confirm-corrections")).not.toBeChecked();
+  expect(screen.getByTestId("dictation-insert")).toBeDisabled();
+  fireEvent.click(screen.getByTestId("dictation-reject"));
+  expect(screen.queryByTestId("dictation-conflict")).toBeNull();
+  expect(postsTo("/api/conversation/turn")).toEqual([]);
 });
 
 test("a failed cleanup keeps the original transcript usable", async () => {

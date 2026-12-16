@@ -258,24 +258,149 @@ test("a denied microphone permission is explained and nothing changes", async ({
   await expect(page.getByTestId("main-input")).toHaveValue("Unchanged");
 });
 
-test("cleanup: compare versions, review risky changes, choose and edit", async ({ page }) => {
-  const calls = await enableDictation(page, { cleanup: mocks.cleanupRisky });
+test("cleanup: decide each correction, change a decision, edit by hand, and insert", async ({ page }) => {
+  const calls = await enableDictation(page, {
+    transcript: mocks.TRANSCRIPTS.multiple, cleanup: mocks.cleanupAnswer(mocks.TRANSCRIPTS.multiple, mocks.CLEANUPS.multiple),
+  });
   await page.goto("/");
   await recordAndTranscribe(page, "main-input");
   expect(calls.cleanups).toEqual([]); // never automatic
   await page.getByTestId("dictation-cleanup").click();
-  await expect(page.getByTestId("dictation-compare")).toBeVisible();
-  expect(calls.cleanups).toEqual([{ transcript: mocks.TRANSCRIPTS.correction }]);
-  await expect(page.getByTestId("dictation-risk")).toContainText("numbers");
-  await expect(page.getByTestId("dictation-risk")).toContainText("negations");
-  await expect(page.getByTestId("dictation-transcript")).toHaveValue(mocks.TRANSCRIPTS.correction);
-  await screenshot(page, "06-cleanup-compare");
+  const text = page.getByTestId("dictation-transcript");
+  const items = page.getByTestId("dictation-suggestion");
+  await expect(items).toHaveCount(3);
+  await expect(text).toHaveValue(mocks.TRANSCRIPTS.multiple); // the original stays selected and unchanged
   await page.getByLabel(/Cleaned version/).check();
-  await expect(page.getByTestId("dictation-transcript")).toHaveValue(mocks.cleanupRisky.cleaned_transcript);
-  await page.getByTestId("dictation-transcript").fill("We completed 75 interviews today and cannot promise Friday.");
+  await expect(text).toHaveValue(mocks.CLEANUPS.multiple.cleaned);
+  await expect(page.getByTestId("dictation-undecided")).toContainText("3 suggestions are undecided");
+  await screenshot(page, "06-cleanup-suggestions");
+
+  // The last one first: the others must still land in the right place afterwards.
+  await items.nth(2).getByTestId("dictation-accept").click();
+  await expect(text).toHaveValue("We ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 14 March.");
+  await items.nth(0).getByTestId("dictation-accept").click();
+  await items.nth(1).getByTestId("dictation-reject").click();
+  await expect(text).toHaveValue("We ordered ninety-five chairs from Lotus Textile. The delivery is like on 14 March.");
+  await expect(items.nth(1)).toHaveAttribute("data-status", "rejected");
+  // Changing a decision restores the spoken words exactly.
+  await items.nth(0).getByTestId("dictation-reject").click();
+  await expect(text).toHaveValue("We ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 14 March.");
+  await items.nth(0).getByTestId("dictation-accept").click();
+
+  // A manual edit elsewhere keeps the decisions; an edit inside one switches it off.
+  await text.press("Control+Home"); // "Home" alone stops at the start of the wrapped line
+  await page.keyboard.type("Hello. ");
+  await items.nth(0).getByTestId("dictation-reject").click();
+  await expect(text).toHaveValue("Hello. We ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 14 March.");
+  await text.fill("Hello. We ordered ninety chairs from Lotus Textile. The delivery is like on 14 March.");
+  await expect(items.nth(0)).toHaveAttribute("data-status", "stale");
+  await expect(items.nth(0).getByTestId("dictation-accept")).toHaveCount(0);
+  await expect(items.nth(2)).toHaveAttribute("data-status", "accepted");
+
+  // The original version has kept its own text throughout, and no decision made a request.
+  await page.getByLabel("Original transcript").check();
+  await expect(text).toHaveValue(mocks.TRANSCRIPTS.multiple);
+  await page.getByLabel(/Cleaned version/).check();
   await page.getByTestId("dictation-insert").click();
-  await expect(page.getByTestId("main-input")).toHaveValue("We completed 75 interviews today and cannot promise Friday.");
+  await expect(page.getByTestId("main-input")).toHaveValue("Hello. We ordered ninety chairs from Lotus Textile. The delivery is like on 14 March.");
+  expect(calls.cleanups).toEqual([{ transcript: mocks.TRANSCRIPTS.multiple }]);
+  expect(calls.uploads).toHaveLength(1);
 });
+
+test("a suggestion that would remove other words says so before it is accepted", async ({ page }) => {
+  await enableDictation(page, { transcript: mocks.TRANSCRIPTS.loss, cleanup: mocks.cleanupAnswer(mocks.TRANSCRIPTS.loss, mocks.CLEANUPS.loss) });
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await recordAndTranscribe(page, "main-input");
+  await page.getByTestId("dictation-cleanup").click();
+  await page.getByLabel(/Cleaned version/).check();
+  const loss = page.getByTestId("dictation-also-removes");
+  await expect(loss).toContainText('Also removes: "estimated", "hall", "budget"');
+  await expect(page.getByTestId("dictation-transcript")).toHaveValue(mocks.CLEANUPS.loss.cleaned); // nothing applied yet
+  const inside = await loss.evaluate((el) => el.getBoundingClientRect().right <= el.closest("[data-testid='dictation-dialog']").getBoundingClientRect().right);
+  expect(inside).toBe(true);
+  await loss.scrollIntoViewIfNeeded();
+  await screenshot(page, "06c-also-removes-320");
+  await page.getByTestId("dictation-accept").click();
+  await expect(page.getByTestId("dictation-transcript")).toHaveValue("The revised estimate is 1,75,000 rupees excluding tax.");
+  await page.getByTestId("dictation-reject").click();
+  await expect(page.getByTestId("dictation-transcript")).toHaveValue(mocks.CLEANUPS.loss.cleaned);
+});
+
+test("a cleaned version that changed a number or a refusal cannot be chosen", async ({ page }) => {
+  await enableDictation(page, { cleanup: mocks.cleanupRisky });
+  await page.goto("/");
+  await recordAndTranscribe(page, "main-input");
+  await page.getByTestId("dictation-cleanup").click();
+  await expect(page.getByTestId("dictation-risk")).toContainText("cannot be used");
+  await expect(page.getByTestId("dictation-risk")).toContainText("numbers, negations");
+  await expect(page.getByLabel(/Cleaned version/)).toBeDisabled();
+  await page.getByTestId("dictation-insert").click();
+  await expect(page.getByTestId("main-input")).toHaveValue(mocks.TRANSCRIPTS.correction);
+});
+
+test("Conversation Studio: accepting a retraction clears the conflict, undoing it blocks again, nothing is generated", async ({ page }) => {
+  const turns = [];
+  await enableDictation(page, {
+    transcript: mocks.TRANSCRIPTS.ambiguous, cleanup: mocks.cleanupAnswer(mocks.TRANSCRIPTS.ambiguous, mocks.CLEANUPS.ambiguous),
+  });
+  await page.route("**/api/conversation/turn", (route) => { turns.push(1); return respond(route, { json: mocks.conversationInitial }); });
+  await page.goto("/");
+  await page.getByTestId("studio-conversation").click();
+  await recordAndTranscribe(page, "cs-intent");
+  await page.getByTestId("dictation-confirm-corrections").check();
+  await page.getByTestId("dictation-cleanup").click();
+  await page.getByLabel(/Cleaned version/).check();
+  await expect(page.getByTestId("dictation-insert")).toBeDisabled();
+  await page.getByTestId("dictation-accept").click();
+  await expect(page.getByTestId("dictation-conflicts")).toHaveCount(0);
+  await expect(page.getByTestId("dictation-insert")).toBeEnabled();
+  await page.getByTestId("dictation-reject").click();
+  await expect(page.getByTestId("dictation-conflict")).toContainText("Friday");
+  await expect(page.getByTestId("dictation-confirm-corrections")).not.toBeChecked(); // the earlier check does not carry over
+  await expect(page.getByTestId("dictation-insert")).toBeDisabled();
+  await page.getByTestId("dictation-accept").click();
+  await page.getByTestId("dictation-insert").click();
+  await expect(page.getByTestId("cs-intent-input")).toHaveValue("We cannot promise Friday. Please request Monday instead.");
+  await expect(page.getByTestId("cs-compose")).toBeVisible();
+  expect(turns).toEqual([]);
+});
+
+for (const [width, theme] of [[320, "light"], [375, "dark"], [1280, "light"]]) {
+  test(`suggested corrections fit and can be used by keyboard at ${width}px (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript((value) => localStorage.setItem("writewise.theme", value), theme);
+    await enableDictation(page, {
+      transcript: mocks.TRANSCRIPTS.multiple, cleanup: mocks.cleanupAnswer(mocks.TRANSCRIPTS.multiple, mocks.CLEANUPS.multiple),
+    });
+    await page.goto("/");
+    await recordAndTranscribe(page, "main-input");
+    await page.getByTestId("dictation-cleanup").click();
+    await page.getByLabel(/Cleaned version/).check();
+    const problems = await page.getByTestId("dictation-dialog").evaluate((dialog) => {
+      const box = dialog.getBoundingClientRect();
+      return [...dialog.querySelectorAll("[data-testid='dictation-suggestions'] *")]
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && (r.right > box.right + 1 || r.left < box.left - 1); })
+        .map((el) => el.className);
+    });
+    expect(problems).toEqual([]);
+    const accept = page.getByTestId("dictation-accept").first();
+    expect((await accept.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await accept.focus();
+    await page.keyboard.press("Enter");
+    await expect(accept).toHaveAttribute("aria-pressed", "true");
+    await expect(accept).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Space"); // Reject
+    await expect(page.getByTestId("dictation-suggestion").first()).toHaveAttribute("data-status", "rejected");
+    await page.getByTestId("dictation-suggestions").scrollIntoViewIfNeeded();
+    await screenshot(page, `06b-suggestions-${width}-${theme}`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("dictation-dialog")).toBeHidden();
+    await expect(page.getByTestId("main-input")).toHaveValue("");
+  });
+}
 
 test("switching studio while recording stops the microphone and keeps the recording", async ({ page }) => {
   const calls = await enableDictation(page);

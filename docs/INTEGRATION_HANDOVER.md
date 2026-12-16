@@ -146,7 +146,9 @@ See "Known limitations" and "Deferred" in [HACKATHON.md](../HACKATHON.md). The o
 
 Built after the event and separate from the Conversation Studio handover above; it can be integrated later, or not at all. Full description: [SMART_DICTATION.md](SMART_DICTATION.md).
 
-**New files (copy as they are):** `backend/dictation.py`, `backend/transcription_provider.py`, `backend/transcript_cleanup.py`, `backend/tests/test_dictation.py`; `frontend/src/lib/dictation/` (five modules and their tests), `frontend/src/components/dictation/` (four components, CSS, test), `frontend/src/testing/fakeMedia.js`, `frontend/e2e/dictation.spec.js`.
+The cleanup response includes `also_removes` for each suggestion (Phase 4C.2); an interface that shows suggestions must show it too, because it names words the user would lose.
+
+**New files (copy as they are):** `backend/dictation.py`, `backend/transcription_provider.py`, `backend/transcript_cleanup.py`, `backend/transcript_safety.py` (Phase 4C), `backend/tests/test_dictation.py`, `backend/tests/test_transcript_safety.py` (reads `docs/dictation-evaluation/phase-4c-cleanup-dataset-v1.json`); `frontend/src/lib/dictation/` (five modules and their tests), `frontend/src/components/dictation/` (four components, CSS, test), `frontend/src/testing/fakeMedia.js`, `frontend/e2e/dictation.spec.js`.
 
 **Edits to existing files:**
 

@@ -297,6 +297,7 @@ writewise/
 │   ├── conversation_authority.py  # Whether the user's own words authorise a commitment
 │   ├── openai_structured.py   # OpenAI client for structured calls (Conversation, cleanup): strict schema, safe errors
 │   ├── conversation_mock.py   # Canned responses for local demo mode (CONVERSATION_STUDIO_MOCK=1)
+│   ├── transcript_safety.py  # Keeps dictation cleanup from changing what was said; places suggested corrections
 │   ├── prompt_mode.py     # Prompt mode: its own instructions, URL protection, output cleanup
 │   ├── secret_redaction.py # Removes obvious API keys, tokens and passwords before any AI call
 │   ├── requirements.txt   # Runtime deps (via api/requirements.txt) + uvicorn and test tools
@@ -359,7 +360,7 @@ Writing Studio has always used OpenAI. Since Phase 3 it shares `OPENAI_API_KEY` 
 
 Built after the event (Phase 2), not part of the Build Day submission. Speak instead of typing in Writing Studio's main editor and additional context, and in Conversation Studio's intention and refinement fields.
 
-Click the microphone, record (up to 90 seconds), stop, and choose **Transcribe**. The recording goes to OpenAI's `gpt-transcribe` only then. You always review and can edit the transcript before it goes into the field; it is inserted at your cursor, never truncated, and never submitted. Optional **Clean up transcript** asks OpenAI for a tidier version (Claude until Phase 3) and shows both, with changes to numbers, negations, commitments, uncertainty and dates highlighted for review. Possible spoken self-corrections ("seventy, actually seventy-five") are pointed out, and in Conversation Studio must be confirmed before use.
+Click the microphone, record (up to 90 seconds), stop, and choose **Transcribe**. The recording goes to OpenAI's `gpt-transcribe` only then. You always review and can edit the transcript before it goes into the field; it is inserted at your cursor, never truncated, and never submitted. Optional **Clean up transcript** asks OpenAI for a tidier version (Claude until Phase 3) and shows both. The cleaned version changes only filler sounds, stutters, punctuation and capitals; a correction that could change the meaning is a suggestion that you accept or reject one by one, and it names other words it would remove (Phase 4C). Possible spoken self-corrections ("seventy, actually seventy-five") are pointed out, and in Conversation Studio must be confirmed before use.
 
 It is off by default. To try it without any provider or cost:
 
@@ -369,7 +370,7 @@ DICTATION_ENABLED=1 DICTATION_MOCK=1 DICTATION_CLEANUP_ENABLED=1 uvicorn --app-d
 # or the frontend-only preview: npm run build && npm run preview:mock  (http://127.0.0.1:4180)
 ```
 
-Live dictation uses the existing `OPENAI_API_KEY` for both transcription and cleanup, requires `OPENAI_TRANSCRIPTION_MODEL` (and `OPENAI_DICTATION_CLEANUP_MODEL` for cleanup) to be set explicitly, and answers only local requests. Status: a locally validated development MVP, **not** production-ready. Automated tests use mocks and a fake microphone. A small live validation (Stages A and B, 16 Dec 2026: one speaker, one microphone and one browser, 10 OpenAI transcriptions and 4 cleanups with Anthropic's `claude-fable-5-2`, about $0.185; the OpenAI cleanup was then checked on 10 of those and synthetic transcripts in Phase 3.6: no meaning changes, better readability, but no review notes) is recorded in [docs/dictation-evaluation/](docs/dictation-evaluation/). Hindi and Hinglish evidence is limited, language hints were not tested live, and physical mobile testing is pending. Details, configuration and limits: [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
+Live dictation uses the existing `OPENAI_API_KEY` for both transcription and cleanup, requires `OPENAI_TRANSCRIPTION_MODEL` (and `OPENAI_DICTATION_CLEANUP_MODEL` for cleanup) to be set explicitly, and answers only local requests. Status: a locally validated development MVP, **not** production-ready. Automated tests use mocks and a fake microphone. A small live validation (Stages A and B, 16 Dec 2026: one speaker, one microphone and one browser, 10 OpenAI transcriptions and 4 cleanups with Anthropic's `claude-fable-5-2`, about $0.185; the OpenAI cleanup was then checked on 10 of those and synthetic transcripts in Phase 3.6: no meaning changes, better readability, but no review notes; the Phase 4C cleanup was checked with 24 more text-only requests: 17 passes, 7 conditional passes, no failures, with review notes still below target) is recorded in [docs/dictation-evaluation/](docs/dictation-evaluation/). Hindi and Hinglish evidence is limited, language hints were not tested live, and physical mobile testing is pending. Details, configuration and limits: [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md).
 
 ---
 
@@ -392,7 +393,8 @@ Known limitations are listed in [HACKATHON.md](HACKATHON.md#known-limitations). 
 | [docs/INTEGRATION_HANDOVER.md](docs/INTEGRATION_HANDOVER.md) | Integration into the original product, security requirements, and the Writing Studio reference |
 | [docs/live-validation/](docs/live-validation/) | Raw records of the live test batches (synthetic data) |
 | [docs/SMART_DICTATION.md](docs/SMART_DICTATION.md) | Smart Dictation (post-hackathon): architecture, API, configuration, privacy, limits |
-| [docs/dictation-evaluation/](docs/dictation-evaluation/) | Synthetic scenarios, the live validation plan, and Stage A and B results |
+| [docs/dictation-evaluation/](docs/dictation-evaluation/) | Synthetic scenarios, the live validation plan, Stage A and B results, and the Phase 4C cleanup dataset and results |
+| [docs/PHASE_4C_DICTATION_CORRECTIONS.md](docs/PHASE_4C_DICTATION_CORRECTIONS.md) | Transcript cleanup safeguards and suggested corrections: how they work, live results, limits |
 | [docs/FRONTEND_TESTING.md](docs/FRONTEND_TESTING.md) | Frontend unit, component and browser tests (post-hackathon) |
 | [docs/PROVIDER_MIGRATION_OPENAI.md](docs/PROVIDER_MIGRATION_OPENAI.md) | OpenAI-only runtime: implementation, live evaluation and open quality findings (post-hackathon) |
 | [docs/DEVELOPMENT_HANDOVER.md](docs/DEVELOPMENT_HANDOVER.md) | Current state, decisions, guardrails and Phase 4 priorities for the next development session |

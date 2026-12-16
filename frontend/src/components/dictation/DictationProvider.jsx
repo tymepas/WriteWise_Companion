@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import DictationDialog from "@/components/dictation/DictationDialog";
 import { planInsertion, readSelection } from "@/lib/dictation/insertion";
-import { normalizeTranscript } from "@/lib/dictation/cleanup";
+import { forbiddenChanges, normalizeTranscript } from "@/lib/dictation/cleanup";
 import {
   CancelledError, DEFAULT_LIMITS, RecordingSession, checkSupport, microphoneErrorMessage, unsupportedMessage,
 } from "@/lib/dictation/recorder";
@@ -244,8 +244,11 @@ export default function DictationProvider({ activeStudio, children, loadStatus =
     abortRef.current = controller;
     try {
       const result = await requestCleanup({ transcript: source, signal: controller.signal });
-      dispatch({ type: "CLEANED", sessionId, requestId, cleanup: { ...result, source } });
-      setAnnouncement("Cleaned version ready. Compare it with the original and choose one.");
+      const forbidden = forbiddenChanges(source, result.cleaned);
+      dispatch({ type: "CLEANED", sessionId, requestId, cleanup: { ...result, source, forbidden } });
+      setAnnouncement(forbidden.length
+        ? "The cleaned version changed important details, so it is not offered. Your transcript is unchanged."
+        : `Cleaned version ready.${result.suggestions.length ? ` ${result.suggestions.length} suggested ${result.suggestions.length === 1 ? "correction" : "corrections"} to decide.` : ""}`);
     } catch (error) {
       if (isCancelled(error)) return;
       if (limitReached(error) === "cleanup") setExhausted((current) => ({ ...current, cleanup: true }));
@@ -403,7 +406,16 @@ export default function DictationProvider({ activeStudio, children, loadStatus =
           onCleanUp={cleanUp}
           onStopCleanup={stopCleanup}
           onEdit={(text) => dispatch({ type: "EDIT", sessionId: state.sessionId, text })}
-          onChoose={(choice) => dispatch({ type: "CHOOSE", sessionId: state.sessionId, choice })}
+          onChoose={(choice) => {
+            setCorrectionsChecked(null);
+            dispatch({ type: "CHOOSE", sessionId: state.sessionId, choice });
+          }}
+          onDecide={(id, status) => {
+            // The text changes, so an earlier "I have checked" no longer covers it.
+            setCorrectionsChecked(null);
+            dispatch({ type: "DECIDE", sessionId: state.sessionId, id, status });
+            setAnnouncement({ accepted: "Correction accepted.", rejected: "Correction rejected.", pending: "Decision undone." }[status]);
+          }}
           onInsert={insert}
           onCancel={cancel}
           onCloseAutoFocus={handleCloseFocus}

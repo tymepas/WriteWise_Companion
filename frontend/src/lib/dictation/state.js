@@ -4,6 +4,8 @@
 // Actions from an older session or request, and transitions the table does not allow, are ignored,
 // so a late response or a stopped recorder can never change a newer session.
 
+import { decide, followEdit, placeSuggestions } from "./corrections";
+
 export const PHASES = [
   "idle", "requesting_permission", "recording", "recorded", "transcribing",
   "reviewing", "cleaning", "error", "cancelled",
@@ -35,7 +37,10 @@ export const initialState = {
   raw: "", // the transcript as recognised, never edited
   drafts: { original: "", cleaned: "" },
   choice: "original",
-  cleanup: null, // { source, cleaned, notes, corrections, flags, mock, secretsRedacted }
+  cleanup: null, // { source, cleaned, notes, suggestions, corrections, flags, forbidden, mock, secretsRedacted }
+  // Suggested corrections with their place in each version's current text, and the user's decisions.
+  // Each version keeps its own, so switching back and forth loses nothing.
+  suggestions: { original: [], cleaned: [] },
   cleanupError: null,
   mock: false,
   error: null, // { message, retry: "record" | "transcribe" | null }
@@ -82,10 +87,26 @@ export function reducer(state, action) {
       });
     case "EDIT":
       return state.phase === "reviewing"
-        ? { ...state, drafts: { ...state.drafts, [state.choice]: action.text } }
+        ? {
+          ...state,
+          drafts: { ...state.drafts, [state.choice]: action.text },
+          suggestions: {
+            ...state.suggestions,
+            [state.choice]: followEdit(state.suggestions[state.choice], state.drafts[state.choice], action.text),
+          },
+        }
         : state;
+    case "DECIDE": {
+      if (state.phase !== "reviewing") return state;
+      const { text, list } = decide(state.drafts[state.choice], state.suggestions[state.choice], action.id, action.status);
+      return {
+        ...state,
+        drafts: { ...state.drafts, [state.choice]: text },
+        suggestions: { ...state.suggestions, [state.choice]: list },
+      };
+    }
     case "CHOOSE":
-      return state.phase === "reviewing" && (action.choice === "original" || state.cleanup)
+      return state.phase === "reviewing" && (action.choice === "original" || (state.cleanup && !state.cleanup.forbidden?.length))
         ? { ...state, choice: action.choice }
         : state;
     case "CLEAN":
@@ -94,6 +115,12 @@ export function reducer(state, action) {
       return go(state, "reviewing", {
         cleanup: action.cleanup,
         drafts: { ...state.drafts, cleaned: action.cleanup.cleaned },
+        suggestions: {
+          cleaned: placeSuggestions(action.cleanup.suggestions, "cleaned", action.cleanup.cleaned),
+          // Only if the text is still exactly what was sent; otherwise the positions mean nothing.
+          original: state.drafts.original === action.cleanup.source
+            ? placeSuggestions(action.cleanup.suggestions, "original", state.drafts.original) : [],
+        },
       });
     case "CLEANUP_FAILED":
       return go(state, "reviewing", { cleanupError: action.message });

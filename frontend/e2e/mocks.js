@@ -101,49 +101,95 @@ const TRANSCRIPTS = {
   refinement: "Make it shorter and do not mention the incidence rate.",
   hindi: "हमने आज पचहत्तर इंटरव्यू पूरे किए, लेकिन हम शुक्रवार का वादा नहीं कर सकते।",
   hinglish: "Humne aaj seventy-five interviews complete kiye, lekin Friday ka promise nahi kar sakte.",
+  filler: "um so the venue is booked uh we still need a caterer and er the invitations go out tomorrow",
+  term: "The patient has high blood pleasure so we adjusted the dose",
+  conflict: "We will deliver on Friday. I know it. We cannot commit to Friday.",
+  loss: "The estimated hall budget is 1,50,000 rupees. Sorry, the revised estimate is 1,75,000 rupees excluding tax.",
+  multiple: "Um we ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 12 March, I mean, 14 March.",
+  "hinglish-correction": "Um meeting Tuesday ko hai, sorry Wednesday ko, aur client ko mat batana.",
   // Returned by gpt-transcribe in the Stage A live test (16 Dec 2026); "No, wait" came back as "I know it".
   stageA2: stageALive.transcription.response.transcript,
   // 1,150 characters: over the 1,000-character refinement limit and fine for the 12,000-character editor.
   long: "We need to keep the reply short. ".repeat(35).trim(),
 };
 
-const cleanupResult = {
-  cleaned_transcript: "We completed seventy, actually seventy-five, interviews today and we can't promise Friday.",
-  review_notes: ["Check the number of interviews before using this."],
-  possible_corrections: [{
-    original: "seventy interviews actually seventy-five",
-    proposed: "seventy-five interviews",
-    reason: "The speaker appears to correct the number.",
-  }],
-  risk_flags: [],
-  secrets_redacted: null,
-  mock: false,
+// Answers of POST /api/dictation/cleanup (Phase 4C contract), written by hand. `cleaned` holds routine
+// changes only; each suggestion is [words in the transcript, proposed words, category, reason, other words it removes].
+const CLEANUPS = {
+  filler: { cleaned: "So the venue is booked. We still need a caterer, and the invitations go out tomorrow." },
+  correction: {
+    cleaned: "We completed seventy interviews actually seventy-five today and we can't promise Friday.",
+    suggestions: [["seventy interviews actually seventy-five", "seventy-five interviews", "number", "The speaker corrects the number."]],
+  },
+  term: {
+    cleaned: "The patient has high blood pleasure, so we adjusted the dose.",
+    suggestions: [["blood pleasure", "blood pressure", "term", "A dose is adjusted for it, so a medical reading is meant."]],
+  },
+  loss: {
+    cleaned: "The estimated hall budget is 1,50,000 rupees. Sorry, the revised estimate is 1,75,000 rupees excluding tax.",
+    suggestions: [["The estimated hall budget is 1,50,000 rupees. Sorry, the revised estimate is 1,75,000 rupees", "The revised estimate is 1,75,000 rupees",
+      "number", "The speaker revises the amount.", ["estimated", "hall", "budget"]]],
+  },
+  ambiguous: {
+    cleaned: "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
+    suggestions: [["We will finish by Friday, no sorry, we cannot promise Friday", "We cannot promise Friday", "commitment", "The speaker takes back the Friday promise.", ["finish"]]],
+  },
+  conflict: {
+    cleaned: "We will deliver on Friday. I know it. We cannot commit to Friday.",
+    notes: ["\"We will deliver on Friday\" and \"We cannot commit to Friday\" contradict each other. Keep the one you mean."],
+  },
+  multiple: {
+    cleaned: "We ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 12 March, I mean, 14 March.",
+    suggestions: [
+      ["ninety, sorry, ninety-five chairs", "ninety-five chairs", "number", "The speaker corrects the number."],
+      ["is like on", "is on", "filler", "These may be filler words."],
+      ["12 March, I mean, 14 March", "14 March", "date", "The speaker corrects the date."],
+    ],
+    notes: ["\"Lotus Textile\": check the spelling of the name."],
+  },
+  hinglish: {
+    cleaned: "Meeting Tuesday ko hai, sorry Wednesday ko, aur client ko mat batana.",
+    suggestions: [["Tuesday ko hai, sorry Wednesday ko", "Wednesday ko hai", "date", "The speaker corrects the day."]],
+  },
+  hindi: { cleaned: "हमने आज पचहत्तर इंटरव्यू पूरे किए, लेकिन हम शुक्रवार का वादा नहीं कर सकते।" },
 };
 
+/** A server answer for `transcript`, with positions found in the two texts. A suggestion that is not there is left out. */
+function cleanupAnswer(transcript, { cleaned, suggestions = [], notes = [] }, { prefix = "", mock = false } = {}) {
+  const text = prefix + cleaned;
+  const anchor = (where, words) => {
+    const start = where.toLowerCase().indexOf(words.toLowerCase());
+    return start < 0 ? null : { start, end: start + words.length };
+  };
+  return {
+    cleaned_transcript: text,
+    review_notes: notes,
+    possible_corrections: suggestions.map(([words, proposed, category, reason, alsoRemoves = []], index) => {
+      const original = anchor(transcript, words);
+      return {
+        id: `c${index + 1}`, original: original ? transcript.slice(original.start, original.end) : words, proposed, category, reason,
+        also_removes: alsoRemoves,
+        anchors: { original, cleaned: anchor(text, words) },
+      };
+    }).filter((c) => c.anchors.cleaned),
+    risk_flags: [],
+    secrets_redacted: null,
+    mock,
+  };
+}
+
+const cleanupResult = cleanupAnswer(TRANSCRIPTS.correction, CLEANUPS.correction);
+
+// A "cleaned" text that changes a number and loses a "can't". The server no longer returns such a text;
+// the browser must not offer it either.
 const cleanupRisky = {
   ...cleanupResult,
   cleaned_transcript: "We completed 75 interviews today and we promise Friday.",
-  risk_flags: [
-    { kind: "numbers", message: "Numbers differ between the versions. Only in the original: \"five\", \"seventy\", \"seventy\". Only in the cleaned version: \"75\"." },
-    { kind: "negation", message: "Negative words (not, no, never...) differ. Only in the original: \"can't\", \"not\". Only in the cleaned version: none." },
-  ],
-};
-
-const cleanupAmbiguous = {
-  cleaned_transcript: "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
-  review_notes: ["The speaker withdrew a Friday commitment. Check which version you mean."],
-  possible_corrections: [{
-    original: "We will finish by Friday, no sorry, we cannot promise Friday",
-    proposed: "We cannot promise Friday",
-    reason: "Ambiguous: kept as spoken so you can decide.",
-  }],
-  risk_flags: [],
-  secrets_redacted: null,
-  mock: false,
+  possible_corrections: [],
 };
 
 module.exports = {
   INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, conversationOverridden, conversationGrew,
   generateResult,
-  dictationStatus, TRANSCRIPTS, cleanupResult, cleanupRisky, cleanupAmbiguous, stageALive,
+  dictationStatus, TRANSCRIPTS, CLEANUPS, cleanupAnswer, cleanupResult, cleanupRisky, stageALive,
 };

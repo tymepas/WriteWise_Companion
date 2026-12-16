@@ -428,10 +428,27 @@ def mock_transcript(language: str) -> str:
 
 # ---------- Cleanup ----------
 
+class Anchor(BaseModel):
+    """Position in a version of the transcript, as JavaScript string indices (UTF-16)."""
+    start: int
+    end: int
+
+
+class Anchors(BaseModel):
+    cleaned: Anchor
+    # None when secrets were replaced before cleanup: the positions would not fit the user's own text.
+    original: Optional[Anchor] = None
+
+
 class Correction(BaseModel):
+    """A change that could alter the meaning. Only the user applies it, in the browser."""
+    id: str
     original: str
     proposed: str
     reason: str
+    category: str
+    also_removes: List[str] = []
+    anchors: Anchors
 
 
 class RiskFlag(BaseModel):

@@ -107,6 +107,18 @@ export function diffWords(before, after) {
   return out;
 }
 
+// "can not" / "cannot" and "cant" / "can't" are the same word to a reader.
+const sameSpelling = (text) =>
+  String(text ?? "").replace(/’/g, "'").replace(/\bcan not\b/gi, "cannot")
+    .replace(/\b(ca|do|did|does|is|are|was|were|should|would|could|have|has|had)nt\b/gi, "$1n't");
+
+/**
+ * Kinds of important detail that a routine cleanup changed although it never may. The server already
+ * rebuilds the cleaned text from the original words; this is a second, independent check.
+ */
+export const forbiddenChanges = (source, cleaned) =>
+  riskyChanges(diffWords(sameSpelling(source), sameSpelling(cleaned)));
+
 /** Kinds of important detail that changed between two versions, for a summary line. */
 export function riskyChanges(diff) {
   return [...new Set(diff.filter((part) => part.type !== "same" && part.risk).map((part) => part.risk))];

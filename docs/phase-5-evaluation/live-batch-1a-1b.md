@@ -1,4 +1,6 @@
-# Live batches 1A and 1B: Writing Studio (proposed, not authorised)
+# Live batches 1A and 1B: Writing Studio
+
+> **Both have run, on 17 Dec 2026 with the owner's approval, and both approvals are used up.** What happened, why 1B ended at its second request, and the proposed next batch: [live-results-writing.md](live-results-writing.md). The text below is the plan as it was written before.
 
 **Nothing has been sent and no approval exists.** On 17 Dec 2026 the [23-request plan](live-batch-1-writing.md) was split: three requests first, the other 20 only after the owner has read the three answers. The first plan stays as it was written and can no longer be run.
 

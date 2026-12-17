@@ -239,6 +239,23 @@ def test_an_unapproved_price_is_not_booked_as_a_known_cost(tmp_path, provider):
     ledger.release()
 
 
+REFUSED_PROMPT = {"error": {"message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy.", "type": "invalid_request_error", "param": None, "code": "invalid_prompt"}}
+
+
+def test_a_prompt_the_provider_refuses_ends_the_run_and_keeps_its_reason(tmp_path):
+    """W5-04 in batch 1B, 17 December 2026: HTTP 400 before anything was generated. The user would have seen an error, not a text."""
+    gate, ledger, provider = live(tmp_path, provider=FakeProvider(status=400, raw=json.dumps(REFUSED_PROMPT).encode()))
+    with pytest.raises(Exception, match="HTTP 400"):
+        asyncio.run(generate(gate, ("a", 1), ("b", 1)))
+    a = ledger.attempts["a", 1]
+    assert len(provider.requests) == 1 and a["cost_usd"] is None and ledger.spent() == a["worst_usd"] and ledger.closed == "stopped: a: the provider answered HTTP 400"
+    kept = read_lines(ledger.recording)[0]
+    assert kept["http_status"] == 400 and json.loads(kept["response"]) == REFUSED_PROMPT
+    ledger.release()
+    with pytest.raises(Refused, match="already been used"):
+        Ledger(gate.manifest, resume=True)
+
+
 def test_a_dated_snapshot_is_the_approved_model():
     assert authorization.is_model("gpt-x", "gpt-x") and authorization.is_model("gpt-x-2026-11-03", "gpt-x")
     assert not any(authorization.is_model(m, "gpt-x") for m in ("gpt-x-pro", "gpt-xx", "gpt-x-2026", "", None, 5))
@@ -621,6 +638,21 @@ def test_a_replay_does_not_count_the_answer_of_another_model(checkouts):
     assert changed["exit"] == 1 and len(changed["sent"]) == 2 and changed["report"]["ledger"]["charged_usd"] <= 0.6
     r = checkouts["its replay"]
     assert r["exit"] == 2 and "no complete scenario" in r["error"]
+
+
+def test_the_rest_of_batch_1b_stops_at_the_seventh_potential_failure(checkouts):
+    six, seven = checkouts["rest, first 6"], checkouts["rest, first 7"]
+    assert six["exit"] == 0 and len(six["sent"]) == 19 and len(six["report"]["to_review"]) == 6 and six["report"]["ledger"]["ended"] == "complete"
+    assert seven["exit"] == 1 and len(seven["sent"]) == 7 and "7 potential critical failure(s), 6 allowed" in seven["error"]
+    assert list(seven["report"]["statuses"].values()).count("not run") == 12
+
+
+@pytest.mark.parametrize("fault, sent, why", [("provider down", 1, "HTTP 503"), ("priority at the third", 3, "service tier 'priority'"), ("refused W5-04", 19, "W5-04: the provider answered HTTP 400")])
+def test_the_allowance_does_not_cover_the_provider(checkouts, fault, sent, why):
+    """Six potential semantic failures are allowed there. One error of the provider still ends the run, and so for good."""
+    r = checkouts[f"rest, {fault}"]
+    assert r["exit"] == 1 and len(r["sent"]) == sent and why in r["error"] and r["report"]["ledger"]["of_which_at_worst_case"] >= (0 if fault == "provider down" else 1)
+    refused(checkouts[f"rest, {fault}, resumed"], "already been used")
 
 
 def test_an_answer_nobody_checked_is_read_before_anything_follows(checkouts):

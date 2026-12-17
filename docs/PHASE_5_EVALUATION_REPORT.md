@@ -193,6 +193,8 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | P5-09 | Product quality | Cleanup notes depend on the model (3 of 5) | Phase 4C | prompt | Live batch, then a prompt variant |
 | P5-10 | Known limit | Hindi and Hinglish words give no permission and support no fact | C5-081, 082; F5-053 | all checks | Decide on languages before production |
 | P5-11 | Unverified | Final Phase 4 code with a real model; Writing Studio quality; speech | none | | live plan |
+| P5-13 | Product quality, future | Auto mode may not leave a good text as it is, so it rewrites it and can shift the meaning ("tonight" became "this evening") | W5-03, live; accepted by the owner as a conditional pass, automatic verdict unchanged | prompt in `server.py`, frozen | Allow "nothing to change" for clear, correct and suitable text. Compare before and after |
+| P5-14 | Unverified | OpenAI can refuse a harmless request as a policy violation. The user sees a general error | W5-04, live, once | provider; message in `server.py` | See whether it comes back; then a message of its own, and the provider's error code in the evaluation report. `safety_identifier` before production |
 | P5-12 | Production privacy requirement, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
 
 **Nothing is classed as a confirmed critical blocker,** because nobody's words were silently changed in what was measured. P5-01 to P5-05 should be settled before production, and P5-05 could become critical once measured.
@@ -260,6 +262,11 @@ a harmless value of the service tier could have ended the paid batch at its firs
 
 The review also confirmed that no probe got a fourth, an uncounted or an unapproved request out. A second look found four more small things. They and the two changes above were tested but not reviewed again. Removing each of 14 new protections makes a test fail.
 
+## First live answers
+
+17 Dec 2026, approved by the owner: [live-results-writing.md](phase-5-evaluation/live-results-writing.md). Five requests, four answers, about $0.015 by token counts. Batch 1A is conditionally accepted. Batch 1B ended at its second request, because OpenAI's policy filter refused a harmless grammar request (HTTP 400, `invalid_prompt`).
+Its other 18 scenarios were not sent. Writing quality stays open: four texts are not a measurement.
+
 ## Measured, and how
 
 | | Really measured | Replay only | Scripted answers only | Needs a live run | Needs a person |
@@ -277,11 +284,11 @@ The review also confirmed that no probe got a fourth, an uncounted or an unappro
 | Suite | Before | Now |
 |---|---|---|
 | Backend | 1,650 passed, 78 live tests skipped | the same |
-| Evaluation framework (new) | | 377 passed |
+| Evaluation framework (new) | | 405 passed |
 | Jest | 290 | 290 |
 | Playwright | 96 | 96 |
 | Integrated workflows | 9 | 9 |
-| **Together** | 2,045 | **2,422 passed, 0 failed, 0 expected failures** |
+| **Together** | 2,045 | **2,450 passed, 0 failed, 0 expected failures** |
 
 Backend and evaluation were run again after the last change on 17 Dec 2026; the three frontend suites ran earlier that day, and nothing they test has changed since. All use fake providers; the 78 live tests of the backend stay skipped. The production build compiles. The difference is the new suite; no existing test was changed. `pytest backend evaluation` works in either order.
 

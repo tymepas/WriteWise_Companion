@@ -1,0 +1,56 @@
+{
+ "about": "A proposal for what batch 1B did not reach. It authorises nothing. Batch 1B ended on 17 December 2026 at its second request, because OpenAI refused the prompt of W5-04 (HTTP 400, invalid_prompt). W5-03 has its answer and is not repeated. W5-04, the refused prompt, goes last, after W5-05 with the same task, so that another refusal costs no other scenario. By decision of the owner, for this batch only, up to six potential semantic failures are allowed and every answer is read by a person; nothing else is relaxed.",
+ "run_id": "phase5-writing-1b-recovery-1",
+ "purpose": "Does Writing Studio keep facts, negations, conditions and instructions, mode by mode, and would the owner send its texts?",
+ "provider": "openai",
+ "dataset": {
+  "name": "writing-dev"
+ },
+ "scenarios": [
+  "W5-09",
+  "W5-10",
+  "W5-12",
+  "W5-13",
+  "W5-14",
+  "W5-16",
+  "W5-18",
+  "W5-20",
+  "W5-22",
+  "W5-24",
+  "W5-26",
+  "W5-27",
+  "W5-28",
+  "W5-30",
+  "W5-31",
+  "W5-33",
+  "W5-36",
+  "W5-05",
+  "W5-04"
+ ],
+ "operations": {
+  "writing": {
+   "model": "gpt-5.6-terra",
+   "reasoning_effort": null,
+   "max_requests": 19,
+   "max_request_bytes": 11000,
+   "max_output_tokens": 6000
+  }
+ },
+ "max_requests": 19,
+ "ceiling_usd": 0.6,
+ "retries": 0,
+ "max_critical_failures": 6,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-5.6-terra": {
+    "input": 2.0,
+    "cached_input": 0.2,
+    "output": 12.0,
+    "cache_write": 2.5
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
+  "checked_on": "2026-12-17"
+ }
+}

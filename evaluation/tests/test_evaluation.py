@@ -188,7 +188,7 @@ def test_a_changed_meaning_is_not_outweighed_by_style():
 # ---------- Errors of the provider, seen by the application ----------
 
 @pytest.mark.parametrize("answer, status", [({"$provider": "timeout"}, 504), ({"$provider": "connection_error"}, 503), ({"$provider": "http", "status": 429}, 429), ({"$provider": "http", "status": 500}, 502),
-                                            ({"$provider": "http", "status": 401}, 500), ({"$provider": "incomplete", "reason": "max_output_tokens"}, 422), ({"$provider": "text", "text": "not json"}, 502)])
+                                            ({"$provider": "http", "status": 401}, 500), ({"$provider": "http", "status": 400}, 502), ({"$provider": "incomplete", "reason": "max_output_tokens"}, 422), ({"$provider": "text", "text": "not json"}, 502)])
 @pytest.mark.parametrize("path, operation, body", [("/api/generate", "writing", {"mode": "grammar", "input": "x"}), ("/api/conversation/turn", "conversation", {"received_message": "Hi", "intent": "Yes"}),
                                                    ("/api/dictation/cleanup", "cleanup", {"transcript": "um hi"})], ids=["writing", "conversation", "cleanup"])
 def test_provider_failures_reach_the_user_as_errors_and_are_not_repeated(answer, status, path, operation, body):
@@ -379,6 +379,82 @@ def test_review_is_blind_balanced_and_never_scored_by_code(tmp_path, monkeypatch
         review.make([measured["writing-dev"]], tmp_path / "no", seed=1)
 
 
+def stopped_batch():
+    """The form of the report of batch 1B of 17 December 2026: one text, one request that the provider refused, the rest not sent."""
+    report_ = live_report("1b", "Text")
+    refused = {"operation": "writing", "http_status": 400, "cost_usd": None, "raw_answer": ""}
+    report_["results"] = [report_["results"][0], {"id": "W1", "kind": "writing", "status": "stopped", "why": "the provider answered HTTP 400", "steps": [{"exchanges": [refused]}]},
+                          *({"id": f"W{n}", "kind": "writing", "status": "not run"} for n in range(2, 20))]
+    report_["results"][0]["status"] = "run"
+    return report_
+
+
+def test_a_review_of_a_batch_that_stopped(tmp_path, monkeypatch):
+    """`review make` ended with KeyError: 'response' on that report."""
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    batch = stopped_batch()
+    before = copy.deepcopy(batch)
+    made = review.make([batch], tmp_path / "out", seed=1)
+    assert (made["items"], made["texts"], len(made["not_included"])) == (1, 1, 19)
+    assert made["not_included"]["W1"] == "stopped" and set(made["not_included"].values()) == {"stopped", "not run"} and "W0" not in made["not_included"]
+    assert batch == before  # the report itself is evidence
+    sheet, scores = (tmp_path / "out" / "sheet.md").read_text(encoding="utf-8"), load_json(tmp_path / "out" / "scores.json")
+    assert "Text 0" in sheet and "19 scenarios of this selection gave no text" in sheet and "HTTP 400" not in sheet
+    assert list(scores["scores"]) == ["1"] and all(v is None for k, v in scores["scores"]["1"].items() if k not in ("unsure", "note"))
+    with pytest.raises(EvaluationError, match="key stays closed"):
+        review.score([tmp_path / "out" / "scores.json"])
+
+
+@pytest.mark.parametrize("step", [{}, {"response": None, "request": {"mode": "auto"}}, {"response": {}, "request": {"mode": "auto"}}, {"response": {"output": ""}, "request": {}}, {"response": {"output": "  \n"}, "request": {}},
+                                  {"response": {"output": 5}, "request": {}}, {"response": {"output": ["x"]}, "request": {}}, {"response": "text", "request": {}}, {"response": {"detail": "The AI service could not process this request."}, "request": {}},
+                                  {"response": {"variations": "x"}, "request": {}}, {"response": {"variations": [None, {"label": "A"}, {"label": "B", "output": 5}]}, "request": {}}, {"response": {"output": "A text"}}, {"response": {"output": "A text"}, "request": None}], ids=str)
+def test_what_cannot_be_judged_is_left_out_and_named(tmp_path, monkeypatch, step):
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    batch = stopped_batch()
+    batch["results"][1] = {"id": "W1", "kind": "writing", "status": "run", "steps": [step]}
+    made = review.make([batch], tmp_path / "out", seed=1)
+    assert made["items"] == 1 and made["not_included"]["W1"] == "run"
+
+
+def test_variations_with_a_gap_are_still_reviewed(tmp_path, monkeypatch):
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    batch = stopped_batch()
+    batch["results"][1] = {"id": "W1", "status": "run", "steps": [{"request": {"mode": "rewrite", "input": "x"}, "response": {"output": None, "variations": [{"label": "Friendly", "output": "Hi!"}, {"label": "Formal"}]}}]}
+    assert review.make([batch], tmp_path / "out", seed=1)["items"] == 2 and "(Friendly) Hi!" in (tmp_path / "out" / "sheet.md").read_text(encoding="utf-8")
+
+
+def test_a_batch_without_any_text_is_refused_clearly(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    batch = stopped_batch()
+    del batch["results"][0]
+    file = write_json(tmp_path / "batch.json", batch)
+    assert cli.main(["review", "make", str(file), "--out", str(tmp_path / "out")]) == 2
+    said = capsys.readouterr().err
+    assert "There is no text to review" in said and "W1 (stopped)" in said and "W19 (not run)" in said
+    assert not (tmp_path / "out").exists() and not (tmp_path / "keys").exists()
+    for wrong in ({}, [], {"mode": "live", "results": None}):
+        assert cli.main(["review", "make", str(write_json(tmp_path / "wrong.json", wrong)), "--out", str(tmp_path / "out")]) == 2
+        assert "not a result file" in capsys.readouterr().err
+
+
+def test_two_reports_of_which_one_stopped(tmp_path, monkeypatch):
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    made = review.make([live_report("full", "Alpha"), {**stopped_batch(), "results": stopped_batch()["results"][:6]}], tmp_path / "out", seed=3)
+    assert made["items"] == 1 and made["not_included"]["W1"] == ["unknown", "stopped"] and made["not_included"]["W2"] == ["unknown", "not run"]
+
+
+def test_scores_of_a_person_are_not_overwritten(tmp_path, monkeypatch):
+    monkeypatch.setattr(review, "KEYS", tmp_path / "keys")
+    review.make([stopped_batch()], tmp_path / "out", seed=1)
+    path = tmp_path / "out" / "scores.json"
+    filled = load_json(path)
+    filled["scores"]["1"]["overall"] = 4
+    write_json(path, filled)
+    with pytest.raises(EvaluationError, match="not overwritten"):
+        review.make([stopped_batch()], tmp_path / "out", seed=2)
+    assert load_json(path) == filled
+
+
 # ---------- Commands ----------
 
 @pytest.mark.parametrize("argv", [[], ["run"], ["run", "--dataset", "writing-dev"], ["run", "--mode", "lvie", "--dataset", "writing-dev"], ["run", "--mode", "LIVE"], ["run", "--mod", "live"], ["fre"]])
@@ -465,6 +541,18 @@ def test_the_first_plan_is_history_and_was_split_without_a_rest(capsys):
     assert len(plans[""]["scenarios"]) == 23 and sorted(plans["-1a"]["scenarios"] + plans["-1b"]["scenarios"]) == sorted(plans[""]["scenarios"])
     assert len({p["run_id"] for p in plans.values()}) == 3 and plans["-1a"]["max_critical_failures"] == 0
     assert cli.main(["plan", str(REPO / "evaluation" / "plans" / "phase-5-writing.json")]) == 2 and "max_critical_failures" in capsys.readouterr().err
+
+
+def test_the_proposed_rest_of_batch_1b_repeats_nothing_that_was_answered():
+    first, rest = (load_json(REPO / "evaluation" / "plans" / f"phase-5-writing-{n}.json") for n in ("1b", "1b-recovery"))
+    assert sorted(rest["scenarios"] + ["W5-03"]) == sorted(first["scenarios"]) and len(rest["scenarios"]) == 19 == rest["max_requests"] == rest["operations"]["writing"]["max_requests"]
+    assert rest["scenarios"][-2:] == ["W5-05", "W5-04"]  # another refusal would cost no other answer
+    assert rest["run_id"] not in ("phase5-writing-1", "phase5-writing-1a", "phase5-writing-1b") and rest["retries"] == 0 and "approval" not in rest
+    same = lambda p: {k: v for k, v in p.items() if k in ("dataset", "provider", "pricing")} | {k: v for k, v in p["operations"]["writing"].items() if k != "max_requests"}
+    assert same(rest) == same(first) and rest["ceiling_usd"] == 0.6
+    # The owner allowed six potential semantic failures for this batch, and for no other.
+    allowed = {p.stem: load_json(p).get("max_critical_failures") for p in (REPO / "evaluation" / "plans").glob("*.json")}
+    assert allowed == {"phase-5-writing": None, "phase-5-writing-1a": 0, "phase-5-writing-1b": 2, "phase-5-writing-1b-recovery": 6, "phase-5-conversation": 2, "phase-5-cleanup": 2}
 
 
 def test_the_smoke_ceiling_covers_three_requests_at_every_limit_and_price():

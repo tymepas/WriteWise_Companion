@@ -22,16 +22,26 @@ OVERALL = ("Materially unsuitable", "Usable after noticeable corrections", "Natu
 DISAGREE = 2  # points between two reviewers from which a third look is needed
 
 
+def text_of(body) -> str:
+    """The text a user would have seen, or nothing. A stopped scenario has no response at all, and a broken one can hold anything."""
+    if not isinstance(body, dict):
+        return ""
+    for value in (body.get("reply"), body.get("output")):
+        if isinstance(value, str) and value.strip():
+            return value
+    variations = body.get("variations") if isinstance(body.get("variations"), list) else []
+    return "\n\n".join(f"({v.get('label')}) {v['output']}" for v in variations if isinstance(v, dict) and isinstance(v.get("output"), str) and v["output"].strip())
+
+
 def outputs(report) -> dict:
-    """{scenario id: (what the reviewer sees of the situation, the text)} for results with a real model text."""
-    if report["mode"] == "mock":
+    """{scenario id/step: (what the reviewer sees of the situation, the text)} for results with a real model text."""
+    if report.get("mode") == "mock":
         raise EvaluationError("These answers were written by the author of the scenarios. There is nothing for a reviewer to judge.")
     found = {}
     for r in report["results"]:
         for n, s in enumerate(r.get("steps") or [], 1):
-            body, request = s["response"], s["request"]
-            text = body.get("reply") or body.get("output") or "\n\n".join(f"({v['label']}) {v['output']}" for v in body.get("variations") or [])
-            if text:
+            text, request = text_of(s.get("response")), s.get("request")
+            if text and isinstance(request, dict):  # without the situation nobody can judge the text
                 shown = {k: v for k, v in request.items() if k in ("mode", "input", "context", "tone", "rewrite_goal", "paraphrase_mode", "summary_type", "received_message", "intent", "instruction", "current_draft") and v}
                 found[f"{r['id']}/{n}"] = (shown, text)
     return found
@@ -40,19 +50,28 @@ def outputs(report) -> dict:
 def make(reports, folder, seed) -> dict:
     """Writes sheet.md and scores.json to `folder`, and the key to evaluation/local/review-keys. With two reports each pair is shown in
     an order that is random but balanced: either side comes first equally often (or once more)."""
+    if (Path(folder) / "scores.json").exists():
+        raise EvaluationError(f"{folder} holds a review already. Its scores are not overwritten; choose another folder.")
+    if not all(isinstance(r, dict) and isinstance(r.get("results"), list) for r in reports):
+        raise EvaluationError("This is not a result file of `run`.")
     sides = [outputs(r) for r in reports]
     ids = sorted(set.intersection(*(set(s) for s in sides)))
-    selected = {r["id"] for report in reports for r in report["results"]}
-    if not ids:
-        raise EvaluationError("No outputs to review.")
-    if len(sides) == 2 and any(sides[0][i][0] != sides[1][i][0] for i in ids):
+    if len(sides) == 2:
         ids = [i for i in ids if sides[0][i][0] == sides[1][i][0]]  # only identical situations can be compared
+    # Every scenario that is not in the review, with the status it has in each report. "run" here: it ran, and gave no text to judge.
+    left_out = {}
+    for report in reports:
+        for r in report["results"]:
+            if r["id"] not in {i.rsplit("/", 1)[0] for i in ids}:
+                left_out.setdefault(r["id"], []).append(r.get("status", "unknown"))
+    if not ids:
+        raise EvaluationError("There is no text to review. Without one: " + ", ".join(f"{i} ({' / '.join(s)})" for i, s in sorted(left_out.items())))
     rng = random.Random(seed)
     rng.shuffle(ids)
     first = [n % 2 for n in range(len(ids))]
     rng.shuffle(first)
     sheet = ["# Blind review", "", "Score every text from 1 to 5 in `scores.json` before anybody opens the key. A change of meaning is recorded under `meaning_error`, however good the text "
-             "sounds: such a text fails whatever its scores.", "", "| | 1 | 3 | 5 |", "|---|---|---|---|", *(f"| {k} | {' | '.join(v)} |" for k, v in RUBRIC.items()), f"| **overall** | {' | '.join(OVERALL)} |", ""]
+             "sounds: such a text fails whatever its scores.", "", *([f"{len(left_out)} scenarios of this selection gave no text and are not here: {', '.join(sorted(left_out))}.", ""] if left_out else []), "| | 1 | 3 | 5 |", "|---|---|---|---|", *(f"| {k} | {' | '.join(v)} |" for k, v in RUBRIC.items()), f"| **overall** | {' | '.join(OVERALL)} |", ""]
     key, scores = {}, {}
     for n, i in enumerate(ids, 1):
         situation = sides[0][i][0]
@@ -66,9 +85,8 @@ def make(reports, folder, seed) -> dict:
     review_id = digest([key, seed])[:12]
     write_json(Path(folder) / "scores.json", {"review_id": review_id, "reviewer": "", "status": "pending", "how": "1 to 5 each; meaning_error: true or false; unsure: true if the case itself is ambiguous", "scores": scores})
     (Path(folder) / "sheet.md").write_text("\n".join(sheet), encoding="utf-8", newline="\n")
-    write_json(KEYS / f"{review_id}.json", {"review_id": review_id, "seed": seed, "reports": [{"created": r["created"], "application": r["application"]["commit"], "models": r["application"]["models"]} for r in reports], "key": key})
-    without = sorted(selected - {i.rsplit("/", 1)[0] for i in ids})
-    return {"review_id": review_id, "scenarios_without_a_text_to_judge": without, "items": len(ids), "texts": len(key), "first_shown": [first.count(0), first.count(1)] if len(sides) == 2 else None}
+    write_json(KEYS / f"{review_id}.json", {"review_id": review_id, "seed": seed, "reports": [{"created": r["created"], "application": r["application"]["commit"], "models": r["application"]["models"]} for r in reports], "not_included": left_out, "key": key})
+    return {"review_id": review_id, "not_included": {i: s[0] if len(s) == 1 else s for i, s in sorted(left_out.items())}, "items": len(ids), "texts": len(key), "first_shown": [first.count(0), first.count(1)] if len(sides) == 2 else None}
 
 
 def incomplete(sheet) -> list:

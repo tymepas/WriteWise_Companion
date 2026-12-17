@@ -17,7 +17,7 @@ by the owner (the review-note target was missed). Read [PHASE_4C_DICTATION_CORRE
 complete and **conditionally accepted by the owner** at `9f77c08` (a development checkpoint, not a production approval). Read [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md) before touching the commitment or fact checks.
 
 **Update (Phase 5, 16 Dec 2026):** the evaluation framework exists (`evaluation/`), and every free evaluation has been run: no provider request, application unchanged. The owner provisionally accepted it on 17 Dec 2026; Phase 5 as a whole and production are not accepted. An independent review was done before the commit; what remains open is under [known limitations](EVALUATION_FRAMEWORK.md#known-limitations). Read [PHASE_5_EVALUATION_REPORT.md](PHASE_5_EVALUATION_REPORT.md) for results, defects and the
-handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the commands. Open: the first live batches ([live-batch-1a-1b.md](phase-5-evaluation/live-batch-1a-1b.md)) and the owner's decisions ([owner-review.md](phase-5-evaluation/owner-review.md)).
+handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the commands. First live answers and what is proposed next: [live-results-writing.md](phase-5-evaluation/live-results-writing.md). Open: the rest of the Writing Studio batch and the owner's decisions ([owner-review.md](phase-5-evaluation/owner-review.md)).
 
 ## A. Product overview
 
@@ -153,7 +153,7 @@ call no provider. The frontend preview (`npm run preview:mock`, port 4180) serve
 |---|---|---|
 | Backend pytest (mocked) | 531 passed, 78 opt-in live tests skipped | 901 passed (1,074 after Phase 4C), 78 skipped, 1 expected failure (H11, Phase 4D) |
 | After Phase 4F, everything | | backend 1,650 passed, 78 skipped, 0 expected failures; Jest 290; Playwright 96; integrated (`npm run test:integrated`) 9 |
-| After Phase 5 | | the same, plus 377 tests of the evaluation framework (`pytest evaluation`) |
+| After Phase 5 | | the same, plus 405 tests of the evaluation framework (`pytest evaluation`) |
 | Frontend Jest | 236 passed | 257 passed (278 after Phase 4C) |
 | Playwright (Edge, mocked `/api`, production build) | 83 passed | 86 passed (92 after Phase 4C) |
 | Production build | compiles | compiles |

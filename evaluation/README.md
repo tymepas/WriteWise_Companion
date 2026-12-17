@@ -25,6 +25,9 @@ does nothing without a file written by the owner.
 # the recorded answers of an approved live run, once more and free
 .\.venv\Scripts\python.exe -m evaluation run --mode replay --dataset writing-dev --recording "$HOME\.writewise-evaluation\RUN.recording.jsonl"
 
+# a blind review sheet from a live result, also from a batch that stopped early
+.\.venv\Scripts\python.exe -m evaluation review make evaluation/local/runs/RESULT.json --out evaluation/local/review-RESULT
+
 # see what a proposed paid batch would send and cost, without sending it
 .\.venv\Scripts\python.exe -m evaluation plan evaluation/plans/phase-5-writing-1a.json
 

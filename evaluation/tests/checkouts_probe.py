@@ -27,7 +27,7 @@ def child(store, fault, argv):
     import dotenv
     import httpx2
 
-    from evaluation import accounting, cli, datasets, network
+    from evaluation import accounting, checks, cli, datasets, network
     accounting.STORE, network.LIVE_HOST = Path(store), "provider.invalid"
     dotenv.dotenv_values = lambda path: {"OPENAI_API_KEY": "fake-key-of-a-test", "OPENAI_MODEL": "gpt-other" if fault == "other model configured" else "gpt-5.6-terra"}
     sent, cases = [], [s for s in datasets.load("writing-dev")["scenarios"]]
@@ -49,13 +49,17 @@ def child(store, fault, argv):
             answer = s["answers"][0]
             if fault == f"damaged {s['id']}":
                 answer = next(d["answer"] for d in s["defects"] if d["type"] == DEFECTS[s["id"]])
+            if fault.startswith("first ") and len(sent) <= int(fault.split()[1]):  # so many answers with a critical fault
+                answer = next(d["answer"] for d in s["defects"] if checks.TEXT[d["caught_by"]] == "critical")
             if fault == f"style {s['id']}":
                 answer = {**answer, "output": answer["output"] + " — " + "word " * 250}
+            if fault == f"refused {s['id']}":  # what OpenAI answered to W5-04 in batch 1B
+                return httpx2.Response(400, json={"error": {"message": "Invalid prompt: your prompt was flagged as potentially violating our usage policy.", "type": "invalid_request_error", "param": None, "code": "invalid_prompt"}})
             out = 0 if fault == "zero usage" else 6000 if fault.startswith("longest answers") else 900
             usage = None if fault == "no usage" else {"input_tokens": 1100, "output_tokens": out, "total_tokens": 2000, "input_tokens_details": {"cached_tokens": 0}, "output_tokens_details": {"reasoning_tokens": out // 2}}
             return httpx2.Response(503 if fault == "provider down" else 200, json={
                 "id": "r", "object": "response", "created_at": 0, "model": "gpt-other" if fault == "other model answers" else body["model"], "status": "completed", "parallel_tool_calls": False, "tool_choice": "auto", "tools": [],
-                "service_tier": {"priority": "priority", "ledger full after priority": "priority", "tier not named": None, "tier auto": "auto", "longest answers, tier not named": None, "longest answers, priority at the second": "priority" if len(sent) == 2 else "default"}.get(fault, "default"), "usage": usage,
+                "service_tier": {"priority at the third": "priority" if len(sent) == 3 else "default", "priority": "priority", "ledger full after priority": "priority", "tier not named": None, "tier auto": "auto", "longest answers, tier not named": None, "longest answers, priority at the second": "priority" if len(sent) == 2 else "default"}.get(fault, "default"), "usage": usage,
                 "output": [{"id": "m", "type": "message", "role": "assistant", "status": "completed", "content": [{"type": "output_text", "annotations": [], "text": json.dumps(answer)}]}]})
     lost = {"ledger full after priority": ("closed",), "ledger full after sending": ("settled", "judged", "closed")}.get(fault, ())
     append = accounting.Ledger._append
@@ -193,6 +197,11 @@ def main():
                 found["after the full ledger, resumed"] = b.live(own, "--resume")
             if fault == "other model answers":
                 found["its replay"] = a.run("run", "--mode", "replay", "--dataset", "writing-dev", "--recording", store / f"test-stop-{n}.recording.jsonl", "--out", a.root / "x.json")
+        # The rest of batch 1B: six potential semantic failures are allowed there, and nothing else is.
+        for n, fault in enumerate(("first 6", "first 7", "provider down", "priority at the third", "refused W5-04")):
+            rest = a.approve("phase-5-writing-1b-recovery.json", f"rest-{n}.json", run_id=f"test-rest-{n}")
+            found[f"rest, {fault}"] = a.live(rest, fault=fault)
+            found[f"rest, {fault}, resumed"] = b.live(shutil.copy(rest, b.root / "evaluation" / "local"), "--resume")
         # Another store: another computer, or the old one was deleted.
         other = root / "other-store"
         a.run("ledger", "--init", store=other)

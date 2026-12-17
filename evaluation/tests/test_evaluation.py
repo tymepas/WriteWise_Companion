@@ -552,7 +552,7 @@ def test_the_proposed_rest_of_batch_1b_repeats_nothing_that_was_answered():
     assert same(rest) == same(first) and rest["ceiling_usd"] == 0.6
     # The owner allowed six potential semantic failures for this batch, and for no other.
     allowed = {p.stem: load_json(p).get("max_critical_failures") for p in (REPO / "evaluation" / "plans").glob("*.json")}
-    assert allowed == {"phase-5-writing": None, "phase-5-writing-1a": 0, "phase-5-writing-1b": 2, "phase-5-writing-1b-recovery": 6, "phase-5-conversation": 2, "phase-5-conversation-2a": 0, "phase-5-conversation-2b": 2, "phase-5-cleanup": 2}
+    assert allowed == {"phase-5-writing": None, "phase-5-writing-1a": 0, "phase-5-writing-1b": 2, "phase-5-writing-1b-recovery": 6, "phase-5-conversation": 2, "phase-5-conversation-2a": 0, "phase-5-conversation-2b": 2, "phase-5-cleanup": 0}
 
 
 def test_the_smoke_ceiling_covers_three_requests_at_every_limit_and_price():

@@ -1,5 +1,7 @@
 # Conversation Studio: review before the live evaluation
 
+> **Both batches have run since,** on 17 Dec 2026 with the owner's approvals, which are used up: [conversation-baseline.md](conversation-baseline.md). The text below is as it was written before. One thing in it was wrong: the warning in L5-03 does not come from a missing comma (P5-06) but from the present tense "we refund" (P5-07).
+
 **For the owner. Nothing has been sent, no approval exists, and nothing here is validated.** The expectations were written by the development agent. Please correct them before any request is paid for.
 
 Ten invented conversations, 15 requests, in two batches: [2A](../../evaluation/plans/phase-5-conversation-2a.json) and [2B](../../evaluation/plans/phase-5-conversation-2b.json). Cases: `conversation-live-candidates` **1.1.0**, `6bbf5040516d2701…`. Every change since 1.0.0, with its reason: [conversation-dataset-1.1.0.md](conversation-dataset-1.1.0.md).

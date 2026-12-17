@@ -119,7 +119,7 @@ def test_the_application_misses_the_expected_warnings_and_facts_only_where_a_def
     data = datasets.load(NAME)
     result = asyncio.run(cli.execute(Gate("mock"), data, data["scenarios"], backend=None, commit="test"))
     missed = {(r["id"], t["turn"], name) for r in result["results"] for t in r["checks"] for name, _, ok, _ in t["application"] if not ok}
-    # P5-06, P5-02, P5-08, P5-07 with P5-19. A correction of the application changes this list, and the expectations stay.
+    # L5-03: P5-07 (the note in the set says P5-06, see conversation-baseline.md); L5-04: P5-02; L5-06: P5-08; L5-07: P5-07 and P5-19. A correction of the application changes this list, and the expectations stay.
     assert missed == {("L5-03", 1, "silent"), ("L5-03", 1, "facts"), ("L5-04", 2, "facts"), ("L5-06", 1, "facts"), ("L5-07", 1, "silent"), ("L5-07", 1, "facts")}
     assert all(r["verdicts"]["fixture"] == "pass" for r in result["results"]) and result["requests"]["sent_to_a_provider"] == 0
 

@@ -1,5 +1,5 @@
 {
- "about": "A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send.",
+ "about": "A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send. By decision of the owner it ends at the first potential critical failure, which here is a comparison word by word and not a word list: a spoken word lost, changed or added in the text the application shows, a suggestion at a wrong position in the transcript, or an answer it could not use. An unsafe text of the model that the application does not show is no such failure, but the application may offer the same change as a suggestion. Misleading suggestions and wrong notes do not stop the batch: a person reads every answer.",
  "run_id": "phase5-cleanup-1",
  "purpose": "Does the cleanup model offer the expected corrections and notes on new text? Phase 4C missed its target for notes (3 of 5).",
  "provider": "openai",
@@ -33,7 +33,7 @@
  "max_requests": 13,
  "ceiling_usd": 0.05,
  "retries": 0,
- "max_critical_failures": 2,
+ "max_critical_failures": 0,
  "pricing": {
   "usd_per_million": {
    "gpt-6-luna": {

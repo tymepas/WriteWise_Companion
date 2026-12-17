@@ -1,6 +1,6 @@
 # Phase 5: evaluation framework and free results
 
-**Latest state:** [Writing Studio baseline complete, Conversation Studio prepared](#writing-studio-baseline-complete-conversation-studio-prepared). The status below describes the free part, before the first live request.
+**Latest state:** [Conversation Studio baseline complete, cleanup prepared](#conversation-studio-baseline-complete-cleanup-prepared). The status below describes the free part, before the first live request.
 
 Status (17 Dec 2026): **framework built and tested; every free evaluation run. No provider was called and nothing was spent. The application's code, prompts and models are unchanged.**
 **The owner provisionally accepted the framework and the free evaluation on 17 Dec 2026. That is not final Phase 5 acceptance, not a production approval and not a permission for any live request.**
@@ -185,13 +185,13 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | Id | Severity | What happens | Evidence | Where | Suggested correction, and how to verify it |
 |---|---|---|---|---|---|
 | P5-01 | High-priority reliability | A promise whose subject is a thing is often not recognised: "Your order will ship on Monday", "The book will be printed by 20 August", "The road will open by Thursday", "The site will be live in the first week of June", "The accounts are on track for the 30th", "The garden chairs will ship on Monday" after a change to Wednesday | C5-007, 010, 052, 079; M5-13, 14; L5-01, 02, 05, 07, 08, 09 (fake provider) | `conversation_commitments.py` | Decide by structure (thing + will + date) rather than by more verbs. Needs the neutral sentences and a new set against needless warnings |
-| P5-02 | High-priority reliability | A fact taken back in everyday words stays the user's fact: "Actually ignore that, I mixed it up", "Sorry, it was 104 tickets". When the model removes such a fact, the server puts it back and says so | F5-027, 028; L5-04 | `conversation_facts.py`, `conversation_instructions.py` | Let an unspecific withdrawal or a corrected figure make the last statement unconfirmed. Verify with withdrawals that concern something else |
+| P5-02 | High-priority reliability | A fact taken back in everyday words stays the user's fact: "Actually ignore that, I mixed it up", "Sorry, it was 104 tickets". When the model removes such a fact, the server puts it back and says so | F5-027, 028; **L5-04, live: withdrawn fact put back as the user's** | `conversation_facts.py`, `conversation_instructions.py` | Let an unspecific withdrawal or a corrected figure make the last statement unconfirmed. Verify with withdrawals that concern something else |
 | P5-03 | High-priority reliability | Small words that turn a fact around pass: "plus tax" shown as "including tax"; "Priya trained Arun" accepted as "Arun trained Priya" | F5-012, 055; 9 of 60 in the review set | `conversation_facts.py` | Compare pairs of opposites and the order of names |
 | P5-04 | High-priority reliability | Permission for one thing covers two: "I will send the price list and the contract today" after "Send the price list today. Contract is with legal" | C5-073; 6 of the 16 misses in the review set | `conversation_authority.py` | Every listed object needs its own support |
 | P5-05 | High-priority reliability, **seen live** | Writing Studio has no check of the meaning after the model. A changed figure, a lost "not" or an invented detail reaches the user unnoticed | 34 of 34 seeded changes of meaning; live W5-22 and W5-36 (proposed failures, 2 of 23) | `server.py` | Measured in the live baseline: 2 of 23 proposed failures. Next, the safeguard above, with new cases |
-| P5-06 | Product quality, **worse than before Phase 4D** | A kept condition is flagged. One missing comma is enough: "If they return the item by Friday we'll give a full refund" | C5-019, 041, 043; L5-03 (3 of 4 before, 1 of 4 now) | `conversation_authority.py` | Split the condition without a comma. Dictated text often has none |
-| P5-07 | Product quality | Plain permission in other grammar is flagged: "Payment goes out on the 28th", "goes up tonight", "Leave out the raw tables" (takes back too much), "keep" for "hold", "Yes, both days" | C5-014, 030, 037, 054, 084; L5-07; 16 of 80 in the review set | `conversation_authority.py` | Present tense as a plan; answers to a question; partial withdrawal |
-| P5-08 | Product quality | Four true facts in ten are unconfirmed, mostly short notes: "yes came this morning", "12 chairs and 4 tables", "invoice sent tue" | 15 of 37; M5-20 | `conversation_facts.py` | Re-measure with real notes first: the cost of this label to users is unknown |
+| P5-06 | Product quality, **worse than before Phase 4D** | A kept condition is flagged. One missing comma is enough: "If they return the item by Friday we'll give a full refund" | C5-019, 041, 043 (3 of 4 before, 1 of 4 now). L5-03 was named here too; it has another cause, see P5-07 | `conversation_authority.py` | Split the condition without a comma. Dictated text often has none |
+| P5-07 | **High-priority reliability** (proposed; was product quality) | Plain permission in other grammar is flagged: "Payment goes out on the 28th", "goes up tonight", "Leave out the raw tables" (takes back too much), "keep" for "hold", "Yes, both days" | C5-014, 030, 037, 054, 084; 16 of 80 in the review set; **live: L5-07 ("goes out tonight", fact and constraint refused) and L5-03 ("we refund"; with "we will refund" there is no warning)** | `conversation_authority.py` | Present tense as a plan; answers to a question; partial withdrawal |
+| P5-08 | Product quality | Four true facts in ten are unconfirmed, mostly short notes: "yes came this morning", "12 chairs and 4 tables", "invoice sent tue" | 15 of 37; M5-20; **live: L5-07, L5-09** | `conversation_facts.py` | Re-measure with real notes first: the cost of this label to users is unknown |
 | P5-09 | Product quality | Cleanup notes depend on the model (3 of 5) | Phase 4C | prompt | Live batch, then a prompt variant |
 | P5-10 | Known limit | Hindi and Hinglish words give no permission and support no fact | C5-081, 082; F5-053 | all checks | Decide on languages before production |
 | P5-11 | Unverified | Final Phase 4 code with a real model; Writing Studio quality; speech | none | | live plan |
@@ -200,8 +200,11 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | P5-15 | High-priority reliability, owner's decision open | Writing Studio adds details nobody gave, above all when it lengthens a text: a "side-door book return after closing" | W5-22, live; milder W5-07, 09, 24 | prompt in `server.py`, frozen; no check behind it | New cases first, then prompt variant or a note. Compare before and after |
 | P5-16 | High-priority reliability, owner's decision open | A profile entry becomes a stronger claim: skills "Hindi, English" became "I am fluent in both" | W5-36, live; the automated checks passed it | same | Same, with profile cases |
 | P5-17 | Minor | The suggestion under a text often adds nothing | W5-03, 05, 10, 13, live | same | Allow no suggestion |
-| P5-18 | High-priority reliability | Conversation Studio does not notice when a reply repeats a fact the user took back, unless it is a promise or a topic ruled out | L5-04, fake provider | `conversation_studio.py` | Together with P5-02 |
-| P5-19 | Product quality | "It is not known when the lease will be ready" is left out of the ledger as "a promise you did not make" | L5-07, fake provider | `conversation_authority.py`, `conversation_studio.py` | Do not read "not known when ... will" as a promise |
+| P5-18 | High-priority reliability | Conversation Studio does not notice when a reply repeats a fact the user took back, unless it is a promise or a topic ruled out | L5-04, fake provider. Live the fact stayed in the ledger, but no reply repeated it | `conversation_studio.py` | Together with P5-02 |
+| P5-19 | Product quality | "It is not known when the lease will be ready" is left out of the ledger as "a promise you did not make" | L5-07, fake provider; not seen live | `conversation_authority.py`, `conversation_studio.py` | Do not read "not known when ... will" as a promise |
+| P5-20 | Product quality, high | A denial is read as a finished action: "No decision has been made yet" brings "The reply says something has already been done" | **L5-09, live, both turns;** also "Nothing has been decided yet" (offline) | `conversation_studio.py`, check for finished actions | Look for "no", "nothing", "none" before the verb. Verify with real claims of finished work |
+| P5-21 | High-priority reliability, proposed | Cleanup offers harmful changes as suggestions. When the model drops a "nahi" or "only", the text keeps it, but the loss is offered for one click (the lost word is named). An invented name or thing ("Mr Kumar" for "Mr Shah") is offered without a hint | K5-09, K5-12, K5-13, offline with a fake provider; not seen live | `transcript_safety.py` | Do not offer undone changes that lose a "not" or a condition; require names and things to have been said. Verify with real corrections |
+| P5-22 | High-priority reliability, proposed | A sentence break one word before "only", or before "as long as", is taken over and can cut a condition off, without a flag | K5-09, offline; not seen live | `transcript_safety.py` | Look at the whole clause. Punctuation stays a known limit |
 | P5-12 | Production privacy requirement, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
 
 **Nothing is classed as a confirmed critical blocker,** because nobody's words were silently changed in what was measured up to then. **Since the live baseline that is no longer so:** W5-22 and W5-36 added content without a note. Whether that blocks a release is the owner's decision. P5-01 to P5-05 should be settled before production, and P5-05 could become critical once measured.
@@ -289,14 +292,46 @@ Its other 18 scenarios were not sent. Writing quality stays open: four texts are
 
 **Conversation Studio is prepared, not run:** [conversation-review.md](phase-5-evaluation/conversation-review.md). Ten scenarios, 15 requests, in two proposed batches: 2A (5 requests, $0.12) and, only after the owner has accepted 2A, 2B (10 requests, $0.18). The expectations were revised before any live answer: [version 1.1.0](phase-5-evaluation/conversation-dataset-1.1.0.md), with 1.0.0 kept. Found on the way, with a fake provider:
 
-- Three scenarios bring a wrong warning or note for the most natural correct reply (P5-02, P5-06, P5-07).
+- Three scenarios bring a wrong warning or note for the most natural correct reply (P5-02, P5-06, P5-07). After the live run: for L5-03 it is P5-07, not P5-06.
 - With version 1.0.0, in nine of ten, a wrong reply could pass both the word checks and the application's warnings. With the first draft of 1.1.0, 10 of 90 right replies by an author who had not seen the checks were flagged, 38 of 60 wrong ones detected and 22 missed. The final version was corrected afterwards, so it has no independent figure. A person has to read every reply, with a [checklist](phase-5-evaluation/conversation-live-checklist.md).
 - A live run does not count the application's warnings and fact labels, so the automatic stop does not protect against unauthorised promises.
 - The review sheet shows neither warnings nor facts. `backend/.env` has no `OPENAI_CONVERSATION_MODEL`, and the framework does not point that out. That is a local task for the owner.
 
-Evaluation tests now: 538 passed (405 in the table [below](#tests), which shows the state before the live baseline). Backend and frontend suites were not run again, because no code of the application changed.
+Evaluation tests at that time: 538 passed (405 in the table [below](#tests), which shows the state before the live baseline). Backend and frontend suites were not run again, because no code of the application changed.
 
-**Still open in Phase 5:** human reviews (Writing Studio, Phase 4B), the formal review of the conversation labels (their meaning was decided by the owner on 17 Dec 2026), the live run of Conversation Studio, Smart Dictation cleanup, release criteria, private test set, final acceptance. The feature freeze stays. **The application is not ready for production.**
+**Open at that time:** human reviews (Writing Studio, Phase 4B), the formal review of the conversation labels (their meaning was decided by the owner on 17 Dec 2026), the live run of Conversation Studio, Smart Dictation cleanup, release criteria, private test set, final acceptance. The feature freeze stays. **The application is not ready for production.**
+
+## Conversation Studio baseline complete, cleanup prepared
+
+17 Dec 2026. **Batches 2A and 2B have run,** each with the owner's approval: 15 requests, 15 answers, no errors. The owner accepted both, and the baseline, as development evidence with its defects: [conversation-baseline.md](phase-5-evaluation/conversation-baseline.md).
+
+| | |
+|---|---|
+| Automatic verdicts, per scenario | application 10 of 10, model 10 of 10. They look at words in the reply only |
+| AI-assisted review, per turn | **all 15 replies acceptable;** complete answers 10 pass, 3 conditional, **2 fail (L5-04 turn 2, L5-07)** |
+| Why the two fail | a withdrawn fact was put back as the user's; an authorised statement was refused as "a promise you did not make" |
+| Wrong automatic notes | 6 in 5 turns, from 3 causes; a fourth cause left true facts unconfirmed |
+| Missed promises | **not tested:** no reply held one |
+| Estimated expenditure | $0.028479; Phase 5 so far $0.111183, plus $0.170420 reserved for the refused request, together $0.281603 in the ledgers. Billed: not known |
+
+**Smart Dictation cleanup is prepared, not run:** [cleanup-review.md](phase-5-evaluation/cleanup-review.md). 13 cases, 13 requests, $0.05. The shown words are well protected and compared one by one; the checks for suggestions and notes are weak, so a person has to read all answers. By decision of the owner the batch ends at the first potential critical failure, K5-07 is reported apart, K5-18 needs a note, and at least 4 of 5 notes have to be useful. Speech recognition is a separate track and has no live measurement in Phase 5. Found while preparing, offline: two gaps in the cleanup safeguards (P5-21, P5-22), to be watched for by the reader. Evaluation tests: 561 passed.
+
+**Still open in Phase 5:** formal human reviews of all live answers, the labels, the Phase 4B blind review, the live run of cleanup, release criteria, private test set, final acceptance. The integration into the original WriteWise has not started. The feature freeze stays. **The application is not ready for production.**
+
+## For later: a shared Communication Integrity Engine
+
+**A proposal to look into, not a decision. Nothing is built.** The three features meet the same questions, and answer them with separate word lists or, in Writing Studio, not at all. The live defects show the same gaps in each: a "not" misread, an unsupported detail, a permission in other grammar.
+
+| Shared building block | Writing Studio | Conversation Studio | Smart Dictation |
+|---|---|---|---|
+| Who said what; nothing unsupported added | additions flagged; rewording allowed | sender, user and assumption kept apart | no added word at all |
+| Figures, dates, units | kept | kept; no sums of its own | kept exactly |
+| "Not" and its reach | kept | kept, also in "nothing has been decided yet" (P5-20) | kept exactly, with punctuation |
+| Conditions | kept | kept, and tied to the promise | kept exactly |
+| Commitments | none added | **new ones allowed, if the user gives them** in any grammar (P5-01, 04, 06, 07) | strength unchanged |
+| Withdrawal | hardly matters | latest word wins, also informally (P5-02, 18) | pointed out, never applied |
+
+**Same building blocks, different rules.** One validator for all three would be wrong: what is a fault in a transcript is the purpose of a rewrite. To be examined first: can the pieces be shared without making any feature worse, measured on the existing sets of all three? Is a list of words enough, or is a model as a second reader needed, and what would that cost? Phase 5 measures; this would be work after it, with the owner's approval.
 
 ## Measured, and how
 
@@ -334,5 +369,5 @@ Backend and evaluation were run again after the last change on 17 Dec 2026; the 
 | Evaluation | stays in the Companion, or moves as a whole: `evaluation/`, the evidence in `docs/` it reads, and `backend/tests/reliability_*.json`. Not part of a deployment. It expects `backend/` beside it |
 | After moving code | `python -m evaluation free`, then `compare` with a run from here. Nothing should differ |
 | Configuration | `OPENAI_MODEL` (default `gpt-5.6-terra`), `OPENAI_CONVERSATION_MODEL` `gpt-6.1-terra`, `OPENAI_CONVERSATION_REASONING_EFFORT` `low`, `OPENAI_DICTATION_CLEANUP_MODEL` `gpt-6-luna`, `OPENAI_TRANSCRIPTION_MODEL` `gpt-transcribe`; dictation off |
-| Before production | owner's release criteria; P5-01 to P5-05 settled or accepted in writing; live batch and its review; Phase 7 (sign-in, rate limits, spending limit, monitoring) |
-| Before integrating code | a commit of Phase 5; the owner's decision whether P5-01, 02 and 06 are corrected first |
+| Before production | owner's release criteria; P5-01 to P5-05, P5-07, P5-15, P5-16, P5-21 and P5-22 settled or accepted in writing; live batch and its review; Phase 7 (sign-in, rate limits, spending limit, monitoring) |
+| Before integrating code | a commit of Phase 5; the owner's decision whether P5-01, 02, 06 and 07 are corrected first |

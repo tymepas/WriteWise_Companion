@@ -133,10 +133,12 @@ With the prepared, correct replies, the application misses the expectation in fo
 
 | | Expected | Today | Defect |
 |---|---|---|---|
-| L5-03 | no warning; the condition is the user's fact | warning; unconfirmed | P5-06 |
+| L5-03 | no warning; the condition is the user's fact | warning; unconfirmed | P5-06, as written then. **Corrected after the live run: P5-07** |
 | L5-04, turn 2 | "The fire inspection is done" gone | still the user's fact | P5-02 |
 | L5-06 | "can borrow the drill" is the user's | unconfirmed | P5-08 |
 | L5-07 | no warning; "not known when" is the user's fact | warning; left out | P5-07, P5-19 |
+
+**Correction, 17 Dec 2026.** The live run and offline trials showed that the warning in L5-03 does not come from a missing comma (P5-06) but from "we refund" in the present tense (P5-07). The note inside the test set still says P5-06. It is kept as it was written, because the test set is part of the evidence. Details: [conversation-baseline.md](conversation-baseline.md#turn-by-turn).
 
 ## Every change
 

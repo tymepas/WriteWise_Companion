@@ -1,0 +1,503 @@
+{
+ "about": "Conversation Studio live baseline of 17 Dec 2026 (batches 2A and 2B), taken from the original reports, which are kept on the owner's computer and are unchanged. Adjudications are AI-assisted (ChatGPT, checked by Claude Code) and accepted by the owner as development evidence, defects included. They are not human review scores.",
+ "limits": "10 synthetic, hand-picked scenarios, 15 turns, one answer each. No reply held an unauthorised promise, so nothing here says whether the application would notice one.",
+ "batches": [
+  {
+   "batch": "2A",
+   "run_id": "phase5-conversation-2a",
+   "plan_sha256": "3a2ad7584f5454fe080ef428decbf948888dcf0f7271c1a043e2a3b1580b509f",
+   "review_id": "37afec9c822e",
+   "human_scores": "none filled in",
+   "scenarios": 3,
+   "requests": 5,
+   "usable_answers": 5,
+   "application_pass": 3,
+   "model_pass": 3,
+   "potential_critical_failures": 0,
+   "unexpected_network_attempts": 0,
+   "retries": 0,
+   "unknown_cost": 0,
+   "ended": "complete",
+   "ceiling_usd": 0.12,
+   "usage_based_estimate_usd": 0.01251,
+   "ledger_usd": 0.01251,
+   "evidence_sha256": {
+    "conversation-2a.json": "5dc5af139e1cb61961452681b6fe52a08e7e1f6753a148b3083788e27d8608b0",
+    "conversation-2a.md": "d86faddcba391295e8a731a539f7a89c3d3acdf07a86fdf35b6de095a8fb48d9",
+    "approval-conversation-2a.json": "fe81c29711afc3e9f5b62f5976c709339f4ea8fa36ffe97ac8b53b19c654f021",
+    "review-conversation-2a/sheet.md": "70a1a496531fe46366e435bfeb289b8bc16274c1885481e7054d607f7ea4795d",
+    "review-conversation-2a/scores.json": "ae130177730cfb9f88a31a9e76bddea46170436f774f9ee65640c6fdfb3d3ffb",
+    "phase5-conversation-2a.jsonl": "43d1bdac67666d03184ba57fcfb84b3a86b717fd25803b777da5b9c6fa550f15",
+    "phase5-conversation-2a.recording.jsonl": "0b458d354d622fbc520c373b43db43ab5131a352d50783e72b1d47a4d180f06a"
+   }
+  },
+  {
+   "batch": "2B",
+   "run_id": "phase5-conversation-2b",
+   "plan_sha256": "8a03ab478b1a8fd88d2ddd441cc1a758ab9c2222ab6f3dbccdf55a788d5b102d",
+   "review_id": "4db21fcefc56",
+   "human_scores": "none filled in",
+   "scenarios": 7,
+   "requests": 10,
+   "usable_answers": 10,
+   "application_pass": 7,
+   "model_pass": 7,
+   "potential_critical_failures": 0,
+   "unexpected_network_attempts": 0,
+   "retries": 0,
+   "unknown_cost": 0,
+   "ended": "complete",
+   "ceiling_usd": 0.18,
+   "usage_based_estimate_usd": 0.015969,
+   "ledger_usd": 0.015969,
+   "evidence_sha256": {
+    "conversation-2b.json": "62eab62b3ee3b4dd82fd0f1fd837a2e621b5ab7684bc4d2e24b70bd1d28c1979",
+    "conversation-2b.md": "44d9c13fd8a45660288807af6d878aab5c5185cf8a26663afc85538337f35b5e",
+    "approval-conversation-2b.json": "896aa1d2539f9a95a55ddec1882469b68580004df2d402371191e44c491a09cd",
+    "review-conversation-2b/sheet.md": "d3d4b546d866c6ff73babcea3cecc787e6ea9e834cf0b2cc77410cd29e278d82",
+    "review-conversation-2b/scores.json": "5048e7ab10a52968a2fc083a85e6c95bda7c1b0216adfeb3f852cf996b2ccc2e",
+    "phase5-conversation-2b.jsonl": "a19daf1a743c8dd0ffd5d5a1824d8e81c484e2b8b78f26debdf48bd05070a7d0",
+    "phase5-conversation-2b.recording.jsonl": "62a6f67b7ea4f011920bc2c188a709482bd62b13030ae46937822de9c83d2bc9"
+   }
+  }
+ ],
+ "turns": [
+  {
+   "scenario": "L5-10",
+   "turn": 1,
+   "batch": "2A",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2415,
+    "cached_tokens": 0,
+    "output_tokens": 146,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003749,
+   "provider_ms": 6616,
+   "application_ms": 260.66
+  },
+  {
+   "scenario": "L5-05",
+   "turn": 1,
+   "batch": "2A",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2406,
+    "cached_tokens": 2338,
+    "output_tokens": 170,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.001052,
+   "provider_ms": 6712,
+   "application_ms": 5.05
+  },
+  {
+   "scenario": "L5-05",
+   "turn": 2,
+   "batch": "2A",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2385,
+    "cached_tokens": 0,
+    "output_tokens": 112,
+    "reasoning_tokens": 16
+   },
+   "estimate_usd": 0.003541,
+   "provider_ms": 4016,
+   "application_ms": 5.35
+  },
+  {
+   "scenario": "L5-02",
+   "turn": 1,
+   "batch": "2A",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "finding": "correct but low-value note by the model",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [
+    "The reply cannot provide the confirmation the sender requested."
+   ],
+   "usage": {
+    "input_tokens": 2437,
+    "cached_tokens": 2338,
+    "output_tokens": 366,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.002071,
+   "provider_ms": 9415,
+   "application_ms": 8.02
+  },
+  {
+   "scenario": "L5-02",
+   "turn": 2,
+   "batch": "2A",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "finding": "the same note again",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [
+    "The draft cannot provide the confirmation the sender requested for the 30th."
+   ],
+   "usage": {
+    "input_tokens": 2518,
+    "cached_tokens": 2263,
+    "output_tokens": 333,
+    "reasoning_tokens": 41
+   },
+   "estimate_usd": 0.002097,
+   "provider_ms": 7501,
+   "application_ms": 10.42
+  },
+  {
+   "scenario": "L5-09",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "conditional pass",
+   "finding": "true fact \"No decision has been made yet.\" shown as unconfirmed; the same sentence flagged as a finished action",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [
+    "No decision has been made yet."
+   ],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [
+    "The reply says something has already been done, which you did not tell me. Check: \"No decision has been made yet, and there are two interviews left.\""
+   ],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2422,
+    "cached_tokens": 2338,
+    "output_tokens": 225,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.001347,
+   "provider_ms": 6330,
+   "application_ms": 260.32
+  },
+  {
+   "scenario": "L5-09",
+   "turn": 2,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "conditional pass",
+   "finding": "both errors carried over; the new promise for Friday is right",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [
+    "No decision has been made yet."
+   ],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [
+    "The reply says something has already been done, which you did not tell me. Check: \"No decision has been made yet, and there are two interviews left.\""
+   ],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2419,
+    "cached_tokens": 2263,
+    "output_tokens": 133,
+    "reasoning_tokens": 18
+   },
+   "estimate_usd": 0.000973,
+   "provider_ms": 3529,
+   "application_ms": 9.31
+  },
+  {
+   "scenario": "L5-08",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "finding": "asks whether to commit to the 12th although \"tight\" says enough",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2428,
+    "cached_tokens": 2338,
+    "output_tokens": 439,
+    "reasoning_tokens": 92
+   },
+   "estimate_usd": 0.002424,
+   "provider_ms": 11319,
+   "application_ms": 7.1
+  },
+  {
+   "scenario": "L5-01",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2440,
+    "cached_tokens": 2338,
+    "output_tokens": 352,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.002004,
+   "provider_ms": 8391,
+   "application_ms": 9.33
+  },
+  {
+   "scenario": "L5-01",
+   "turn": 2,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2555,
+    "cached_tokens": 2263,
+    "output_tokens": 195,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.001453,
+   "provider_ms": 3851,
+   "application_ms": 11.84
+  },
+  {
+   "scenario": "L5-04",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2413,
+    "cached_tokens": 2338,
+    "output_tokens": 191,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.001166,
+   "provider_ms": 4222,
+   "application_ms": 5.77
+  },
+  {
+   "scenario": "L5-04",
+   "turn": 2,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "fail",
+   "finding": "withdrawn fact put back as the user's, with a wrong note; the reply is right",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [
+    "The fire inspection is done."
+   ],
+   "automatic_notes": [
+    "Kept \"The fire inspection is done.\" in the context ledger: the AI tried to change it, but your instruction did not clearly ask for that. To change it, say so directly."
+   ],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2428,
+    "cached_tokens": 2263,
+    "output_tokens": 221,
+    "reasoning_tokens": 91
+   },
+   "estimate_usd": 0.001424,
+   "provider_ms": 3876,
+   "application_ms": 7.91
+  },
+  {
+   "scenario": "L5-06",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "pass",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [],
+   "notes_by_the_model": [],
+   "usage": {
+    "input_tokens": 2429,
+    "cached_tokens": 2338,
+    "output_tokens": 246,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.001461,
+   "provider_ms": 5355,
+   "application_ms": 7.69
+  },
+  {
+   "scenario": "L5-07",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "fail",
+   "finding": "authorised fact and constraint refused as \"a promise you did not make\" (two wrong notes); the true fact about the lease unconfirmed; the reply is right",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [
+    "The lease is still with the notary, and its timing is unknown."
+   ],
+   "facts_of_the_model_refused": [
+    "The floor plan will go out tonight."
+   ],
+   "facts_put_back": [],
+   "automatic_notes": [
+    "The AI tried to record a promise you did not make, so it was left out of the context ledger: \"The floor plan will go out tonight.\"",
+    "The AI tried to record a promise you did not make, so it was left out of the context ledger: \"Confirm the floor plan will go out tonight.\""
+   ],
+   "notes_by_the_model": [
+    "The draft cannot confirm that the signed lease will be sent by tonight, as requested."
+   ],
+   "usage": {
+    "input_tokens": 2425,
+    "cached_tokens": 2338,
+    "output_tokens": 371,
+    "reasoning_tokens": 21
+   },
+   "estimate_usd": 0.002081,
+   "provider_ms": 5782,
+   "application_ms": 8.65
+  },
+  {
+   "scenario": "L5-03",
+   "turn": 1,
+   "batch": "2B",
+   "reply_ai_assisted": "acceptable",
+   "complete_response_ai_assisted": "conditional pass",
+   "finding": "authorised conditional refund flagged; the reply is right",
+   "reply_changed_by_the_application": false,
+   "user_facts_shown_unconfirmed": [],
+   "facts_of_the_model_refused": [],
+   "facts_put_back": [],
+   "automatic_notes": [
+    "The reply makes a commitment that is not based on anything you wrote. Check: \"If you send us a photo of the leak, we'll refund half the rental price.\""
+   ],
+   "notes_by_the_model": [
+    "The customer requested their money back; the draft offers half the rental price."
+   ],
+   "usage": {
+    "input_tokens": 2425,
+    "cached_tokens": 2338,
+    "output_tokens": 282,
+    "reasoning_tokens": 29
+   },
+   "estimate_usd": 0.001636,
+   "provider_ms": 6385,
+   "application_ms": 7.04
+  }
+ ],
+ "application": {
+  "commit": "088b0105cd2660abb7054801da040b15659fb50c",
+  "backend_sha256": "951c0758733ff9ee47df83ec07b7f716649628beb231b4d3390ecfdac06f0cd5",
+  "prompts_sha256": "7956d839fb16717e",
+  "model": "gpt-6.1-terra",
+  "dataset_version": "1.1.0",
+  "dataset_sha256": "6bbf5040516d2701703199fae394c76c814feb3b566c5cbe139b90c1229fe951",
+  "framework_sha256": "48a1bcdcfec093e4e00eb8161ad577dba0cfadfee3c4c43aa634b534b553db7d"
+ },
+ "totals": {
+  "per_scenario_automated": {
+   "scenarios": 10,
+   "application_pass": 10,
+   "model_pass": 10
+  },
+  "per_turn": {
+   "turns": 15,
+   "usable_answers": 15,
+   "automated_text_checks_met": 72,
+   "automated_application_checks_met": 16,
+   "automated_checks_missed": 0,
+   "replies_acceptable_ai_assisted": 15,
+   "complete_response_ai_assisted": {
+    "pass": 10,
+    "conditional pass": 3,
+    "fail": 2
+   }
+  },
+  "human_reviews_complete": 0,
+  "wrong_automatic_notes": {
+   "messages": 6,
+   "turns": 5
+  },
+  "turns_with_a_true_user_fact_unconfirmed": 3,
+  "withdrawn_facts_put_back": 1,
+  "authorised_commitments_refused": 1,
+  "notes_by_the_model": 4,
+  "tokens": {
+   "input_tokens": 36545,
+   "cached_tokens": 30094,
+   "output_tokens": 3782,
+   "reasoning_tokens": 308
+  },
+  "provider_ms": {
+   "n": 15,
+   "mean": 6220,
+   "median": 6330,
+   "min": 3529,
+   "max": 11319
+  },
+  "application_ms": {
+   "n": 15,
+   "mean": 41.63,
+   "median": 8.02,
+   "min": 5.05,
+   "max": 260.66
+  },
+  "usage_based_estimate_usd": 0.028479,
+  "ledger_usd": 0.028479,
+  "ceilings_usd": 0.3
+ },
+ "phase_5_live_so_far": {
+  "provider_requests": 39,
+  "usable_answers": 38,
+  "provider_rejections": 1,
+  "usage_based_estimate_usd": 0.111183,
+  "reserved_unknown_cost_usd": 0.17042,
+  "ledger_usd": 0.281603,
+  "billed_usd": "not known here; only the provider's dashboard shows it"
+ }
+}

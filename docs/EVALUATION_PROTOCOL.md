@@ -52,22 +52,23 @@ With two result files it shows pairs, unlabelled, in random and balanced order. 
 | | |
 |---|---|
 | Proposed release criteria with reasons, none approved | [owner-review.md](phase-5-evaluation/owner-review.md#4-release-criteria) |
-| Live batches 1A (3 requests, $0.60) and 1B (20 requests, provisionally $1.00), Writing Studio, not approved | [live-batch-1a-1b.md](phase-5-evaluation/live-batch-1a-1b.md) |
+| Writing Studio, live, complete: 1A, 1B and the recovery batch, 23 answers; human review open | [writing-baseline.md](phase-5-evaluation/writing-baseline.md), plan [live-batch-1a-1b.md](phase-5-evaluation/live-batch-1a-1b.md) |
+| Conversation Studio: the ten scenarios, what the checks miss, proposed batches 2A (5 requests, $0.12) and 2B (10, $0.18, only after 2A is accepted), not approved | [conversation-review.md](phase-5-evaluation/conversation-review.md) |
 | The first plan for all 23, historical | [live-batch-1-writing.md](phase-5-evaluation/live-batch-1-writing.md) |
 
 Later, each with its own approval:
 
 | | Conversation Studio | Cleanup |
 |---|---|---|
-| Plan | `evaluation/plans/phase-5-conversation.json` | `phase-5-cleanup.json` |
+| Plan | `evaluation/plans/phase-5-conversation-2a.json`, `-2b.json`; the first plan for all 15, `phase-5-conversation.json`, is history | `phase-5-cleanup.json` |
 | Question | How does the final Phase 4 code do on fresh sessions? | Are corrections and notes offered? |
 | Why needed | final corrections were never run live | note target missed (3 of 5) |
-| Scenarios | L5-01 to L5-10 of `conversation-live-candidates` 1.0.0; **the owner reviews them first** | K5-04, 05, 06, 07, 09, 11, 12, 13, 14, 16, 17, 18, 19 of `cleanup-dev` 1.1.0 |
+| Scenarios | L5-01 to L5-10 of `conversation-live-candidates` 1.1.0; **the owner reviews them first** | K5-04, 05, 06, 07, 09, 11, 12, 13, 14, 16, 17, 18, 19 of `cleanup-dev` 1.1.0 |
 | Requests | 15 | 13 |
 | Model, effort | `gpt-6.1-terra`, low | `gpt-6-luna`, low |
 | Output limit | 4,000 (application: 8,000; no recorded turn needed more than 500) | 3,000 (6,000) |
-| Expected cost | $0.04 to $0.08 | under $0.01 |
-| Worst case of all requests; ceiling | $0.62; **$0.30** | $0.03; **$0.05** |
+| Expected cost | $0.05 to $0.09 | under $0.01 |
+| Worst case of all requests; ceiling | $0.62; **$0.12 and $0.18** | $0.03; **$0.05** |
 
 Prices per million tokens (input, cached, cache write, output): `gpt-6.1-terra` $1, $0.05, $1.25, $5; `gpt-6-luna` $0.10, $0.01, $0.125, $0.50. Official page, Standard, read on 16 Dec 2026; check again on the day.
 The models are the ones in use. No other is proposed: there is no measured weakness yet that a larger model would answer. For each conversation turn, a person says whether a warning was right, needless or missing; that cannot be computed, because the model decides what the reply says.

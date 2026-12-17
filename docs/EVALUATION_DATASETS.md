@@ -7,7 +7,7 @@ All data is synthetic; a dataset that does not say so is refused. Listed in `eva
 | `conversation-dev` 1.1.0 | development | 166 | 87 replies (127 labelled sentences), 55 facts, 24 sessions |
 | `writing-dev` 1.2.0 | development | 36 | all 11 modes, at least 3 each; 40 seeded defects, 34 of which change the meaning |
 | `cleanup-dev` 1.1.0 | development | 19 | English, Hindi, Hinglish; 28 damaged answers |
-| `conversation-live-candidates` 1.0.0 | candidate golden | 10 | sessions with 15 turns for the proposed live batch; **waits for the owner's review** |
+| `conversation-live-candidates` 1.1.0 | candidate golden | 10 | sessions with 15 turns for the proposed live batches 2A and 2B; **waits for the owner's review**. Version 1.0.0 is kept in `evaluation/datasets/archive/`; [changes](phase-5-evaluation/conversation-dataset-1.1.0.md) |
 | `phase4-heldout` 1.0.0 | regression | 160 | `backend/tests/reliability_heldout.json`, read in place |
 | `phase4-review` 1.0.0 | regression | 300 | `backend/tests/reliability_review.json`, read in place, without its 50 promise shapes, which the backend's tests cover |
 | `phase4c-cleanup` 1.0.2 | regression | 29 | `docs/dictation-evaluation/phase-4c-cleanup-dataset-v1.json`, read in place |

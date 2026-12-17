@@ -17,7 +17,11 @@ by the owner (the review-note target was missed). Read [PHASE_4C_DICTATION_CORRE
 complete and **conditionally accepted by the owner** at `9f77c08` (a development checkpoint, not a production approval). Read [PHASE_4_FINAL_RELIABILITY.md](PHASE_4_FINAL_RELIABILITY.md) before touching the commitment or fact checks.
 
 **Update (Phase 5, 16 Dec 2026):** the evaluation framework exists (`evaluation/`), and every free evaluation has been run: no provider request, application unchanged. The owner provisionally accepted it on 17 Dec 2026; Phase 5 as a whole and production are not accepted. An independent review was done before the commit; what remains open is under [known limitations](EVALUATION_FRAMEWORK.md#known-limitations). Read [PHASE_5_EVALUATION_REPORT.md](PHASE_5_EVALUATION_REPORT.md) for results, defects and the
-handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the commands. First live answers and what is proposed next: [live-results-writing.md](phase-5-evaluation/live-results-writing.md). Open: the rest of the Writing Studio batch and the owner's decisions ([owner-review.md](phase-5-evaluation/owner-review.md)).
+handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the commands. First live answers: [live-results-writing.md](phase-5-evaluation/live-results-writing.md).
+
+**Update (Phase 5, Writing Studio baseline, 17 Dec 2026):** all 23 selected scenarios have a live answer, in all 11 modes ([writing-baseline.md](phase-5-evaluation/writing-baseline.md)). AI-assisted review: 12 pass, 9 conditional, 2 proposed failures (W5-22, W5-36). **No human review is done.** All three approvals are used up; their evidence in `evaluation/local/` and `.writewise-evaluation` must not be changed.
+Conversation Studio is prepared, not run and not approved ([conversation-review.md](phase-5-evaluation/conversation-review.md)): the owner has decided what the ten scenarios mean; next comes the decision on batch 2A (5 requests), read with the [checklist](phase-5-evaluation/conversation-live-checklist.md). Batch 2B (10) stays blocked until 2A has been read and accepted; only the missing approval enforces that. After that: Smart Dictation cleanup, release criteria, private test set, final acceptance of Phase 5. Open defects: P5-01 to P5-19 in the report.
+**The feature freeze stays, and the application is not ready for production.** Locally, `backend/.env` needs `OPENAI_CONVERSATION_MODEL` before Conversation Studio works at all.
 
 ## A. Product overview
 

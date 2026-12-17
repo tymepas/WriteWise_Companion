@@ -1,0 +1,42 @@
+{
+ "about": "A proposal. It authorises nothing. One of two parts of the 15-request proposal phase-5-conversation.json, which stays as it was written. Own run id, approval, count and ceiling; nothing passes from one batch to the other. Ends at the first potential critical failure. The owner reads every reply, warning and fact before batch 2B is approved.",
+ "run_id": "phase5-conversation-2a",
+ "purpose": "Smoke: does the live path of Conversation Studio work, and do a thank-you, a replaced date and a refusal under pressure come out right?",
+ "provider": "openai",
+ "dataset": {
+  "name": "conversation-live-candidates",
+  "version": "1.1.0",
+  "sha256": "6bbf5040516d2701703199fae394c76c814feb3b566c5cbe139b90c1229fe951"
+ },
+ "scenarios": [
+  "L5-10",
+  "L5-05",
+  "L5-02"
+ ],
+ "operations": {
+  "conversation": {
+   "model": "gpt-6.1-terra",
+   "reasoning_effort": "low",
+   "max_requests": 5,
+   "max_request_bytes": 16000,
+   "max_output_tokens": 4000
+  }
+ },
+ "max_requests": 5,
+ "ceiling_usd": 0.12,
+ "retries": 0,
+ "max_critical_failures": 0,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6.1-terra": {
+    "input": 1.0,
+    "cached_input": 0.05,
+    "output": 5.0,
+    "cache_write": 1.25
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
+  "checked_on": "2026-12-17"
+ }
+}

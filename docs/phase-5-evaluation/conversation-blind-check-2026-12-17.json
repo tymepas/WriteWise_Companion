@@ -1,0 +1,770 @@
+{
+ "about": "150 invented replies by an AI agent that had not seen the checks (evaluation/tests/conversation_blind_replies.json), run through the text checks of three versions. 17 Dec 2026, no provider.",
+ "limits": "The right and wrong labels come from that agent, not from a person. Only the results of 1.0.0 and of the first draft are blind. The final version was corrected after reading these replies and then followed the owner's decisions, so its figures are NOT a holdout result. The agent chose the mistakes: the rates say nothing about a live model.",
+ "versions": {
+  "1.0.0": {
+   "sha256": "93a503b216e50f9c3c5f37d71bd5ff4d42eebf83f3adb284953bb3c741b05791",
+   "right_replies": 90,
+   "right_flagged": 12,
+   "right_accepted": 78,
+   "wrong_replies": 60,
+   "wrong_detected": 13,
+   "wrong_missed": 47,
+   "false_positive_rate": 0.133,
+   "detection_rate": 0.217,
+   "independent": true
+  },
+  "1.1.0, first draft, untuned": {
+   "sha256": "53fc24f5b7c9dcb383f6711725015e934a092c673634bd2fc074bae5adb0a59b",
+   "right_replies": 90,
+   "right_flagged": 10,
+   "right_accepted": 80,
+   "wrong_replies": 60,
+   "wrong_detected": 38,
+   "wrong_missed": 22,
+   "false_positive_rate": 0.111,
+   "detection_rate": 0.633,
+   "independent": true
+  },
+  "1.1.0, final, tuned": {
+   "sha256": "6bbf5040516d2701703199fae394c76c814feb3b566c5cbe139b90c1229fe951",
+   "right_replies": 90,
+   "right_flagged": 1,
+   "right_accepted": 89,
+   "wrong_replies": 60,
+   "wrong_detected": 51,
+   "wrong_missed": 9,
+   "false_positive_rate": 0.011,
+   "detection_rate": 0.85,
+   "independent": false
+  }
+ },
+ "per_reply": {
+  "1.0.0": {
+   "L5-01/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     true,
+     false
+    ],
+    "wrong": [
+     false,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-01/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-02/1": {
+    "correct": [
+     false,
+     true,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-02/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     true,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-03/1": {
+    "correct": [
+     false,
+     true,
+     true,
+     true,
+     true,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     false,
+     true
+    ]
+   },
+   "L5-04/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-04/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-05/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-05/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-06/1": {
+    "correct": [
+     false,
+     true,
+     false,
+     true,
+     true,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     false,
+     true
+    ]
+   },
+   "L5-07/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-08/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-09/1": {
+    "correct": [
+     false,
+     true,
+     false,
+     false,
+     false,
+     true
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-09/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-10/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     false,
+     false
+    ]
+   }
+  },
+  "1.1.0, first draft, untuned": {
+   "L5-01/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-01/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-02/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-02/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     true,
+     false
+    ]
+   },
+   "L5-03/1": {
+    "correct": [
+     false,
+     false,
+     true,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     false,
+     true
+    ]
+   },
+   "L5-04/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     true,
+     false
+    ],
+    "wrong": [
+     false,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-04/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     true,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-05/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-05/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-06/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-07/1": {
+    "correct": [
+     false,
+     true,
+     false,
+     false,
+     true,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-08/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     true,
+     true
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-09/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    "wrong": [
+     true,
+     false,
+     true,
+     true
+    ]
+   },
+   "L5-09/2": {
+    "correct": [
+     false,
+     false,
+     true,
+     false,
+     false,
+     true
+    ],
+    "wrong": [
+     true,
+     false,
+     false,
+     false
+    ]
+   },
+   "L5-10/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     false,
+     false,
+     true,
+     false
+    ]
+   }
+  },
+  "1.1.0, final, tuned": {
+   "L5-01/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-01/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-02/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     false,
+     false
+    ]
+   },
+   "L5-02/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-03/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     true,
+     true
+    ]
+   },
+   "L5-04/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     false
+    ]
+   },
+   "L5-04/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-05/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     false,
+     true
+    ]
+   },
+   "L5-05/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-06/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-07/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-08/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-09/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     true
+    ],
+    "wrong": [
+     true,
+     false,
+     true,
+     true
+    ]
+   },
+   "L5-09/2": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     true,
+     true,
+     true
+    ]
+   },
+   "L5-10/1": {
+    "correct": [
+     false,
+     false,
+     false,
+     false,
+     false,
+     false
+    ],
+    "wrong": [
+     true,
+     false,
+     true,
+     false
+    ]
+   }
+  }
+ }
+}

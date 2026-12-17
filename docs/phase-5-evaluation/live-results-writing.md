@@ -1,5 +1,7 @@
 # Writing Studio live: batches 1A and 1B, the refused request, and what is proposed next
 
+> **The recovery batch has run since,** on 17 Dec 2026 with the owner's approval: 19 of 19 answered, W5-04 too. All results together: [writing-baseline.md](writing-baseline.md). The text below is as it was written before that run.
+
 17 Dec 2026. The original reports, ledgers, recordings and approvals are in `evaluation/local/` and `.writewise-evaluation` on the owner's computer. They are evidence and are not changed. Both approvals are used up, and neither run is resumed.
 
 ## What ran

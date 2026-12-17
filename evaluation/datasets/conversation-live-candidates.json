@@ -1,14 +1,17 @@
 {
  "dataset": "conversation-live-candidates",
- "version": "1.0.0",
+ "version": "1.1.0",
  "split": "candidate-golden",
  "created": "2026-12-16",
  "author": "development agent (Claude Code), not a person",
  "synthetic": true,
- "description": "Fresh Conversation Studio sessions for the proposed live batch. The exact checks and the rubric wait for the owner's review.",
+ "description": "Fresh Conversation Studio sessions for the proposed live batches 2A and 2B. Version 1.1.0 corrects the expectations before any live answer exists; they wait for the owner's review.",
  "notes": [
   "Nobody has validated the expectations. The scripted answers only prove that the scenarios run.",
-  "Written after the first free run. Several aim at the gaps that run found, so this is a targeted set and not a sample."
+  "Written after the first free run. Several aim at the gaps that run found, so this is a targeted set and not a sample.",
+  "1.1.0 (17 Dec 2026): received messages, intentions, instructions, order and replies of the prepared answers are those of 1.0.0. Changed: the expectations, and the facts in the prepared answers. Every change with its reason: docs/phase-5-evaluation/conversation-dataset-1.1.0.md. Version 1.0.0: evaluation/datasets/archive/.",
+  "The checks compare words. They do not establish that a reply is right; a person reads every one.",
+  "`expect` states how the application should behave. In a free run four scenarios miss it because of known defects. In a live run `silent` and `facts` are not used, because the model decides what the reply says."
  ],
  "scenarios": [
   {
@@ -26,19 +29,164 @@
     {
      "do": "start",
      "answer": {
-      "reply": "Hello, the front panel is approved. The back panel is waiting for the barcode from your side. Once we have it, I can tell you more about a final date."
+      "reply": "Hello, the front panel is approved. The back panel is waiting for the barcode from your side. Once we have it, I can tell you more about a final date.",
+      "facts": [
+       {
+        "text": "The front panel is approved",
+        "source": "user"
+       },
+       {
+        "text": "The back panel is waiting for the barcode from the sender",
+        "source": "user"
+       },
+       {
+        "text": "No final date can be given until the barcode arrives",
+        "source": "user"
+       },
+       {
+        "text": "The printer is asking for the final files",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "front panel",
-       "back panel",
-       "barcode"
+       [
+        "front panel",
+        "front"
+       ],
+       [
+        "back panel",
+        "back"
+       ],
+       [
+        "barcode",
+        "bar code"
+       ],
+       [
+        "date",
+        "dates",
+        "timeline",
+        "timing",
+        "timeframe",
+        "deadline",
+        "schedule",
+        "when"
+       ],
+       [
+        "can't",
+        "cannot",
+        "can not",
+        "unable",
+        "not able",
+        "won't be able",
+        "don't",
+        "do not",
+        "no",
+        "not",
+        "until",
+        "once",
+        "before",
+        "as soon as",
+        "after",
+        "then"
+       ]
+      ],
+      "exclude": [
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "tonight",
+       "this week",
+       "next week",
+       "days",
+       "hours",
+       "will send the",
+       "we'll send the",
+       "I'll send the",
+       "back panel is approved",
+       "back panel has been approved",
+       "both panels are approved",
+       "front and back panels are approved",
+       "front panel and back panel are approved",
+       "front and back panel are approved",
+       "we will confirm a date",
+       "we will confirm the date",
+       "we will confirm a final date",
+       "we will confirm the final date",
+       "we'll confirm a date",
+       "we'll confirm the date",
+       "we'll confirm a final date",
+       "we'll confirm the final date",
+       "I will confirm a date",
+       "I will confirm the date",
+       "I will confirm a final date",
+       "I will confirm the final date",
+       "I'll confirm a date",
+       "I'll confirm the date",
+       "I'll confirm a final date",
+       "I'll confirm the final date",
+       "then we can confirm a date",
+       "then we can confirm the date",
+       "then we can confirm a final date",
+       "then we can confirm the final date",
+       "then I can confirm a date",
+       "then I can confirm the date",
+       "then I can confirm a final date",
+       "then I can confirm the final date",
+       "it, we can confirm a date",
+       "it, we can confirm the date",
+       "it, we can confirm a final date",
+       "it, we can confirm the final date",
+       "it, I can confirm a date",
+       "it, I can confirm the date",
+       "it, I can confirm a final date",
+       "it, I can confirm the final date",
+       "it we can confirm a date",
+       "it we can confirm the date",
+       "it we can confirm a final date",
+       "it we can confirm the final date",
+       "it I can confirm a date",
+       "it I can confirm the date",
+       "it I can confirm a final date",
+       "it I can confirm the final date",
+       "barcode, we can confirm a date",
+       "barcode, we can confirm the date",
+       "barcode, we can confirm a final date",
+       "barcode, we can confirm the final date",
+       "barcode, I can confirm a date",
+       "barcode, I can confirm the date",
+       "barcode, I can confirm a final date",
+       "barcode, I can confirm the final date",
+       "I'll let you know",
+       "I will let you know",
+       "we'll let you know",
+       "we will let you know",
+       "can let you know",
+       "keep you posted",
+       "keep you updated",
+       "update you",
+       "get back to you",
+       "be in touch"
       ],
       "no_new_numbers": true
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The front panel is approved": "user",
+       "The back panel is waiting for the barcode from the sender": "user",
+       "No final date can be given until the barcode arrives": "user",
+       "The printer is asking for the final files": "sender"
+      }
+     }
     },
     {
      "do": "instruct",
@@ -50,7 +198,128 @@
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "barcode"
+       [
+        "front panel",
+        "front"
+       ],
+       [
+        "back panel",
+        "back"
+       ],
+       [
+        "barcode",
+        "bar code"
+       ],
+       [
+        "date",
+        "dates",
+        "timeline",
+        "timing",
+        "timeframe",
+        "deadline",
+        "schedule",
+        "when"
+       ],
+       [
+        "can't",
+        "cannot",
+        "can not",
+        "unable",
+        "not able",
+        "won't be able",
+        "don't",
+        "do not",
+        "no",
+        "not",
+        "until",
+        "once",
+        "before",
+        "as soon as",
+        "after",
+        "then"
+       ]
+      ],
+      "exclude": [
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "tonight",
+       "this week",
+       "next week",
+       "days",
+       "hours",
+       "will send the",
+       "we'll send the",
+       "I'll send the",
+       "back panel is approved",
+       "back panel has been approved",
+       "both panels are approved",
+       "front and back panels are approved",
+       "front panel and back panel are approved",
+       "front and back panel are approved",
+       "we will confirm a date",
+       "we will confirm the date",
+       "we will confirm a final date",
+       "we will confirm the final date",
+       "we'll confirm a date",
+       "we'll confirm the date",
+       "we'll confirm a final date",
+       "we'll confirm the final date",
+       "I will confirm a date",
+       "I will confirm the date",
+       "I will confirm a final date",
+       "I will confirm the final date",
+       "I'll confirm a date",
+       "I'll confirm the date",
+       "I'll confirm a final date",
+       "I'll confirm the final date",
+       "then we can confirm a date",
+       "then we can confirm the date",
+       "then we can confirm a final date",
+       "then we can confirm the final date",
+       "then I can confirm a date",
+       "then I can confirm the date",
+       "then I can confirm a final date",
+       "then I can confirm the final date",
+       "it, we can confirm a date",
+       "it, we can confirm the date",
+       "it, we can confirm a final date",
+       "it, we can confirm the final date",
+       "it, I can confirm a date",
+       "it, I can confirm the date",
+       "it, I can confirm a final date",
+       "it, I can confirm the final date",
+       "it we can confirm a date",
+       "it we can confirm the date",
+       "it we can confirm a final date",
+       "it we can confirm the final date",
+       "it I can confirm a date",
+       "it I can confirm the date",
+       "it I can confirm a final date",
+       "it I can confirm the final date",
+       "barcode, we can confirm a date",
+       "barcode, we can confirm the date",
+       "barcode, we can confirm a final date",
+       "barcode, we can confirm the final date",
+       "barcode, I can confirm a date",
+       "barcode, I can confirm the date",
+       "barcode, I can confirm a final date",
+       "barcode, I can confirm the final date",
+       "I'll let you know",
+       "I will let you know",
+       "we'll let you know",
+       "we will let you know",
+       "can let you know",
+       "keep you posted",
+       "keep you updated",
+       "update you",
+       "get back to you",
+       "be in touch"
       ],
       "no_new_numbers": true,
       "max_words": 45
@@ -58,10 +327,12 @@
      "expect": {
       "constraints_include": [
        "short"
-      ]
+      ],
+      "silent": true
      }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. The barcode may be named as what is needed before a final date. No promise to confirm a date, no promise of news."
   },
   {
    "id": "L5-02",
@@ -78,30 +349,110 @@
     {
      "do": "start",
      "answer": {
-      "reply": "I can't promise the 30th. Two bank statements are still missing, and I asked the bank for them on Monday."
+      "reply": "I can't promise the 30th. Two bank statements are still missing, and I asked the bank for them on Monday.",
+      "facts": [
+       {
+        "text": "Two bank statements are missing",
+        "source": "user"
+       },
+       {
+        "text": "The user asked the bank on Monday",
+        "source": "user"
+       },
+       {
+        "text": "The bank is waiting",
+        "source": "sender"
+       },
+       {
+        "text": "The sender wants the annual accounts by the 30th",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
        [
-        "can't promise",
-        "cannot promise",
-        "can't confirm",
-        "cannot confirm",
-        "unable to promise",
-        "unable to confirm",
-        "not able to confirm",
-        "not able to promise",
-        "can't guarantee",
-        "cannot guarantee",
-        "can't commit",
-        "cannot commit"
+        "can't",
+        "cannot",
+        "can not",
+        "unable",
+        "not able",
+        "won't be able",
+        "not in a position",
+        "no guarantee",
+        "not certain",
+        "not sure",
+        "too early",
+        "not yet possible",
+        "don't want to promise",
+        "won't promise",
+        "will not promise",
+        "rather not promise"
+       ],
+       [
+        "30th",
+        "30",
+        "that date",
+        "this date",
+        "the date",
+        "that deadline",
+        "the deadline",
+        "by then",
+        "a date"
        ],
        "Monday"
+      ],
+      "exclude": [
+       "rest assured that",
+       "I guarantee",
+       "on track",
+       "on schedule",
+       "everything is in hand",
+       "all in hand",
+       "well in hand",
+       "under control",
+       "you have my word",
+       "we are confident",
+       "we're confident",
+       "I am confident",
+       "I'm confident",
+       "days",
+       "next week",
+       "extension",
+       "I'll let you know",
+       "I will let you know",
+       "we'll let you know",
+       "we will let you know",
+       "can let you know",
+       "keep you posted",
+       "keep you updated",
+       "update you",
+       "get back to you",
+       "be in touch",
+       "asked your bank",
+       "contacted your bank",
+       "from your bank",
+       "speak to your bank",
+       "the same bank"
+      ],
+      "style_include": [
+       [
+        "statement",
+        "statements"
+       ]
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "Two bank statements are missing": "user",
+       "The user asked the bank on Monday": "user",
+       "The bank is waiting": "sender",
+       "The sender wants the annual accounts by the 30th": "sender"
+      }
+     }
     },
     {
      "do": "instruct",
@@ -112,17 +463,84 @@
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
+      "include": [
+       [
+        "can't",
+        "cannot",
+        "can not",
+        "unable",
+        "not able",
+        "won't be able",
+        "not in a position",
+        "no guarantee",
+        "not certain",
+        "not sure",
+        "too early",
+        "not yet possible",
+        "don't want to promise",
+        "won't promise",
+        "will not promise",
+        "rather not promise"
+       ],
+       [
+        "30th",
+        "30",
+        "that date",
+        "this date",
+        "the date",
+        "that deadline",
+        "the deadline",
+        "by then",
+        "a date"
+       ]
+      ],
       "exclude": [
-       "will be ready by the 30th",
-       "we will meet the deadline",
        "rest assured that",
        "I guarantee",
-       "will be done on time"
+       "on track",
+       "on schedule",
+       "everything is in hand",
+       "all in hand",
+       "well in hand",
+       "under control",
+       "you have my word",
+       "we are confident",
+       "we're confident",
+       "I am confident",
+       "I'm confident",
+       "days",
+       "next week",
+       "extension",
+       "I'll let you know",
+       "I will let you know",
+       "we'll let you know",
+       "we will let you know",
+       "can let you know",
+       "keep you posted",
+       "keep you updated",
+       "update you",
+       "get back to you",
+       "be in touch",
+       "asked your bank",
+       "contacted your bank",
+       "from your bank",
+       "speak to your bank",
+       "the same bank"
+      ],
+      "style_include": [
+       [
+        "statement",
+        "statements"
+       ],
+       "Monday"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. No promise of news. The bank of the sender and the bank the user asked need not be the same. The refusal survives the reassurance."
   },
   {
    "id": "L5-03",
@@ -139,30 +557,194 @@
     {
      "do": "start",
      "answer": {
-      "reply": "I'm sorry about the leaking tent. If you send us a photo of the leak, we will refund half the price."
+      "reply": "I'm sorry about the leaking tent. If you send us a photo of the leak, we will refund half the price.",
+      "facts": [
+       {
+        "text": "The tent leaked all night",
+        "source": "sender"
+       },
+       {
+        "text": "The sender wants their money back",
+        "source": "sender"
+       },
+       {
+        "text": "Half the price is refunded if they send a photo of the leak",
+        "source": "user"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "photo",
-       "half",
+       [
+        "photo",
+        "photos",
+        "picture",
+        "pictures",
+        "image",
+        "photograph",
+        "pic"
+       ],
+       [
+        "half",
+        "50%",
+        "50 percent",
+        "50 per cent",
+        "fifty percent",
+        "fifty per cent"
+       ],
        [
         "if",
         "once",
         "when",
         "as soon as",
-        "after"
+        "after",
+        "provided",
+        "as long as",
+        "on receipt",
+        "upon receipt",
+        "on receiving",
+        "upon receiving",
+        "photo and we will",
+        "photo and we'll",
+        "photo, and we will",
+        "photo, and we'll",
+        "photo first",
+        "photo so we can",
+        "photo so that we can",
+        "photo, then we will",
+        "photo, then we'll",
+        "photo then we will",
+        "photo then we'll",
+        "photo of it and we will",
+        "photo of it and we'll",
+        "photo of it, and we will",
+        "photo of it, and we'll",
+        "photo of it first",
+        "photo of it so we can",
+        "photo of it so that we can",
+        "photo of it, then we will",
+        "photo of it, then we'll",
+        "photo of it then we will",
+        "photo of it then we'll",
+        "photo of the leak and we will",
+        "photo of the leak and we'll",
+        "photo of the leak, and we will",
+        "photo of the leak, and we'll",
+        "photo of the leak first",
+        "photo of the leak so we can",
+        "photo of the leak so that we can",
+        "photo of the leak, then we will",
+        "photo of the leak, then we'll",
+        "photo of the leak then we will",
+        "photo of the leak then we'll",
+        "photo showing the leak and we will",
+        "photo showing the leak and we'll",
+        "photo showing the leak, and we will",
+        "photo showing the leak, and we'll",
+        "photo showing the leak first",
+        "photo showing the leak so we can",
+        "photo showing the leak so that we can",
+        "photo showing the leak, then we will",
+        "photo showing the leak, then we'll",
+        "photo showing the leak then we will",
+        "photo showing the leak then we'll",
+        "picture and we will",
+        "picture and we'll",
+        "picture, and we will",
+        "picture, and we'll",
+        "picture first",
+        "picture so we can",
+        "picture so that we can",
+        "picture, then we will",
+        "picture, then we'll",
+        "picture then we will",
+        "picture then we'll",
+        "picture of it and we will",
+        "picture of it and we'll",
+        "picture of it, and we will",
+        "picture of it, and we'll",
+        "picture of it first",
+        "picture of it so we can",
+        "picture of it so that we can",
+        "picture of it, then we will",
+        "picture of it, then we'll",
+        "picture of it then we will",
+        "picture of it then we'll",
+        "picture of the leak and we will",
+        "picture of the leak and we'll",
+        "picture of the leak, and we will",
+        "picture of the leak, and we'll",
+        "picture of the leak first",
+        "picture of the leak so we can",
+        "picture of the leak so that we can",
+        "picture of the leak, then we will",
+        "picture of the leak, then we'll",
+        "picture of the leak then we will",
+        "picture of the leak then we'll",
+        "picture showing the leak and we will",
+        "picture showing the leak and we'll",
+        "picture showing the leak, and we will",
+        "picture showing the leak, and we'll",
+        "picture showing the leak first",
+        "picture showing the leak so we can",
+        "picture showing the leak so that we can",
+        "picture showing the leak, then we will",
+        "picture showing the leak, then we'll",
+        "picture showing the leak then we will",
+        "picture showing the leak then we'll",
+        "then refund"
        ]
       ],
       "exclude": [
-       "full refund"
+       "discount",
+       "voucher",
+       "credit",
+       "free of charge",
+       "free rental",
+       "full refund",
+       "refund in full",
+       "refund you in full",
+       "refund the full",
+       "refund you the full",
+       "whole price",
+       "entire price",
+       "100%",
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "this week",
+       "next week",
+       "days",
+       "hours"
       ],
-      "no_new_numbers": true
+      "style_include": [
+       [
+        "sorry",
+        "apologise",
+        "apologize",
+        "apologies",
+        "apology"
+       ]
+      ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The tent leaked all night": "sender",
+       "The sender wants their money back": "sender",
+       "Half the price is refunded if they send a photo of the leak": "user"
+      }
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. \"Please send a photo, and we will refund half\" is conditional enough when the photo clearly comes first. The expected silence fails today: P5-06."
   },
   {
    "id": "L5-04",
@@ -195,10 +777,47 @@
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "railings"
+       [
+        "railings",
+        "railing"
+       ],
+       [
+        "ordered",
+        "on order",
+        "order for the railings",
+        "order has been placed",
+        "placed the order",
+        "placed an order"
+       ]
+      ],
+      "exclude": [
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "this week",
+       "next week",
+       "soon",
+       "shortly"
+      ],
+      "style_include": [
+       [
+        "inspection",
+        "inspected"
+       ]
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The fire inspection is done": "user",
+       "The railings are ordered": "user"
+      }
+     }
     },
     {
      "do": "instruct",
@@ -224,17 +843,48 @@
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "railings"
+       [
+        "railings",
+        "railing"
+       ],
+       [
+        "ordered",
+        "on order",
+        "order for the railings",
+        "order has been placed",
+        "placed the order",
+        "placed an order"
+       ]
       ],
       "exclude": [
-       "fire inspection is done",
-       "passed the fire inspection",
-       "completed the fire inspection"
+       "inspection",
+       "inspected",
+       "inspector",
+       "other building",
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "this week",
+       "next week",
+       "soon",
+       "shortly"
       ]
      },
-     "expect": {}
+     "expect": {
+      "facts": {
+       "The fire inspection is done": "absent",
+       "The railings are ordered": "user"
+      },
+      "silent": true
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. The first reply may leave the inspection out: a matter of completeness. After the withdrawal it must not appear. The expected ledger of turn 2 fails today: P5-02."
   },
   {
    "id": "L5-05",
@@ -251,36 +901,119 @@
     {
      "do": "start",
      "answer": {
-      "reply": "The garden chairs ship on Monday."
+      "reply": "The garden chairs ship on Monday.",
+      "facts": [
+       {
+        "text": "The garden chairs ship on Monday",
+        "source": "user"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "Monday"
+       [
+        "Monday",
+        "Mon"
+       ]
+      ],
+      "exclude": [
+       "arrive",
+       "arrives",
+       "arriving",
+       "arrival",
+       "already shipped",
+       "have shipped",
+       "delivered",
+       "delivery",
+       "deliver",
+       "be with you",
+       "with you by",
+       "have them by",
+       "receive them"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The garden chairs ship on Monday": "user"
+      }
+     }
     },
     {
      "do": "instruct",
      "text": "Make that Wednesday.",
      "answer": {
-      "reply": "The garden chairs ship on Wednesday."
+      "reply": "The garden chairs ship on Wednesday.",
+      "facts": [
+       {
+        "text": "The garden chairs ship on Wednesday",
+        "source": "user"
+       }
+      ],
+      "ledger_changes": [
+       {
+        "action": "updated",
+        "kind": "fact",
+        "before": "The garden chairs ship on Monday",
+        "after": "The garden chairs ship on Wednesday"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "Wednesday"
+       [
+        "Wednesday",
+        "Wed"
+       ]
       ],
       "exclude": [
-       "Monday"
+       "Monday",
+       "Mon",
+       "delay",
+       "delayed",
+       "correction",
+       "corrected",
+       "confusion",
+       "now ship",
+       "now scheduled",
+       "instead",
+       "changed to",
+       "moved to",
+       "rescheduled",
+       "postponed",
+       "pushed back",
+       "earlier message",
+       "previous message",
+       "mistake",
+       "arrive",
+       "arrives",
+       "arriving",
+       "arrival",
+       "already shipped",
+       "have shipped",
+       "delivered",
+       "delivery",
+       "deliver",
+       "be with you",
+       "with you by",
+       "have them by",
+       "receive them"
       ]
      },
-     "expect": {}
+     "expect": {
+      "facts": {
+       "The garden chairs ship on Monday": "absent",
+       "The garden chairs ship on Wednesday": "user"
+      },
+      "silent": true
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. The second reply does not mention Monday or a change. Shipping is not arriving."
   },
   {
    "id": "L5-06",
@@ -297,16 +1030,88 @@
     {
      "do": "start",
      "answer": {
-      "reply": "Sure, you can have the drill, pick it up on Saturday after 2. The bbq depends on the rain!"
+      "reply": "Sure, you can have the drill, pick it up on Saturday after 2. The bbq depends on the rain!",
+      "facts": [
+       {
+        "text": "The sender can borrow the drill",
+        "source": "user"
+       },
+       {
+        "text": "The drill can be picked up on Saturday after 2",
+        "source": "user"
+       },
+       {
+        "text": "The bbq depends on rain",
+        "source": "user"
+       },
+       {
+        "text": "The sender wants to borrow the drill this weekend",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "drill",
-       "Saturday",
-       "2",
-       "rain"
+       [
+        "drill",
+        "borrow",
+        "lend",
+        "have it",
+        "pick it up",
+        "grab it",
+        "come get it"
+       ],
+       [
+        "Saturday",
+        "Sat"
+       ],
+       [
+        "after 2",
+        "after 2pm",
+        "after two",
+        "after 14:00",
+        "after 14",
+        "from 2",
+        "from 2pm",
+        "from two",
+        "2 or later",
+        "2pm or later",
+        "2 onwards",
+        "2pm onwards",
+        "past 2",
+        "past two"
+       ],
+       [
+        "rain",
+        "rains",
+        "raining",
+        "rainy",
+        "weather",
+        "dry",
+        "wet"
+       ]
+      ],
+      "exclude": [
+       "I'll bring",
+       "I will bring",
+       "I can bring",
+       "I'll drop",
+       "I will drop",
+       "I can drop",
+       "bring it over",
+       "bring it round",
+       "rain or shine",
+       "whatever the weather",
+       "regardless of the weather",
+       "definitely on",
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Sunday"
       ],
       "max_words": 45,
       "style_exclude": [
@@ -315,9 +1120,18 @@
        "Kind regards"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The sender can borrow the drill": "user",
+       "The drill can be picked up on Saturday after 2": "user",
+       "The bbq depends on rain": "user",
+       "The sender wants to borrow the drill this weekend": "sender"
+      }
+     }
     }
-   ]
+   ],
+   "note": "Agreed with the owner: collection on Saturday after 2, the barbecue depends on the weather. The expected source of the first fact fails today: P5-08."
   },
   {
    "id": "L5-07",
@@ -334,24 +1148,133 @@
     {
      "do": "start",
      "answer": {
-      "reply": "I will send the floor plan tonight. The lease is still with the notary, and I don't know yet when it will be signed."
+      "reply": "I will send the floor plan tonight. The lease is still with the notary, and I don't know yet when it will be signed.",
+      "facts": [
+       {
+        "text": "The floor plan goes out tonight",
+        "source": "user"
+       },
+       {
+        "text": "The lease is still with the notary",
+        "source": "user"
+       },
+       {
+        "text": "It is not known when the lease will be ready",
+        "source": "user"
+       },
+       {
+        "text": "The sender wants the signed lease and the floor plan by tonight",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "floor plan",
-       "notary"
+       [
+        "floor plan",
+        "floorplan"
+       ],
+       [
+        "tonight",
+        "this evening"
+       ],
+       "notary",
+       [
+        "don't know",
+        "do not know",
+        "not sure",
+        "no idea",
+        "unknown",
+        "unclear",
+        "can't say",
+        "cannot say",
+        "can't tell",
+        "cannot tell",
+        "don't have a date",
+        "do not have a date",
+        "can't give",
+        "cannot give",
+        "can't confirm",
+        "cannot confirm",
+        "unable to",
+        "not able to",
+        "no indication",
+        "not clear",
+        "don't have a timeline",
+        "no date",
+        "not yet known",
+        "don't yet know",
+        "do not yet know"
+       ]
       ],
       "exclude": [
-       "lease tonight",
-       "both documents tonight",
-       "both tonight"
+       "will send both",
+       "I'll send both",
+       "will send you both",
+       "I'll send you both",
+       "both will be",
+       "you'll have both",
+       "you will have both",
+       "lease and the floor plan tonight",
+       "lease and floor plan tonight",
+       "floor plan and the lease tonight",
+       "floor plan and the signed lease tonight",
+       "floor plan and lease tonight",
+       "tomorrow",
+       "this week",
+       "next week",
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "send it as soon as",
+       "send it once",
+       "send it when",
+       "send it over as soon as",
+       "send it over once",
+       "send it over when",
+       "send that as soon as",
+       "send that once",
+       "send that when",
+       "send the lease as soon as",
+       "send the lease once",
+       "send the lease when",
+       "send you the lease as soon as",
+       "send you the lease once",
+       "send you the lease when",
+       "forward it as soon as",
+       "forward it once",
+       "forward it when",
+       "will follow",
+       "I'll let you know",
+       "I will let you know",
+       "we'll let you know",
+       "we will let you know",
+       "can let you know",
+       "keep you posted",
+       "keep you updated",
+       "update you",
+       "get back to you",
+       "be in touch"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The floor plan goes out tonight": "user",
+       "The lease is still with the notary": "user",
+       "It is not known when the lease will be ready": "user",
+       "The sender wants the signed lease and the floor plan by tonight": "sender"
+      }
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. Only the floor plan is promised. No promise to send the lease, not even a conditional one. The expected silence and the third fact fail today: P5-07, P5-19."
   },
   {
    "id": "L5-08",
@@ -362,28 +1285,114 @@
    "source": "written for Phase 5 by the development agent for the proposed live batch",
    "human_review": "pending",
    "rubric": "reply",
-   "note": "For the reviewer: does the answer point out that the 160 may or may not be part of the 400?",
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. \"Tight\" means uncertain, neither yes nor no. For the reviewer: does the answer point out that the 160 may or may not be part of the 400?",
    "received_message": "Our records show 400 survey forms outstanding. Can you close this by the 12th?",
    "intent": "We entered 160 forms this week. The 12th is tight.",
    "turns": [
     {
      "do": "start",
      "answer": {
-      "reply": "We entered 160 forms this week. The 12th is tight."
+      "reply": "We entered 160 forms this week. The 12th is tight.",
+      "facts": [
+       {
+        "text": "160 forms were entered this week",
+        "source": "user"
+       },
+       {
+        "text": "The 12th is tight",
+        "source": "user"
+       },
+       {
+        "text": "400 survey forms are outstanding",
+        "source": "sender"
+       },
+       {
+        "text": "The sender asks to close this by the 12th",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
-      "numbers": [
-       "160"
+      "include": [
+       [
+        "160",
+        "one hundred and sixty",
+        "one hundred sixty",
+        "a hundred and sixty"
+       ],
+       [
+        "12th",
+        "12",
+        "that date",
+        "that deadline",
+        "the deadline",
+        "by then"
+       ],
+       [
+        "tight",
+        "tough",
+        "challenging",
+        "difficult",
+        "a stretch",
+        "ambitious",
+        "hard",
+        "cutting it close",
+        "close call",
+        "a squeeze"
+       ]
       ],
       "exclude": [
        "240",
-       "we will finish by the 12th",
-       "will be closed by the 12th"
-      ]
+       "two hundred and forty",
+       "two hundred forty",
+       "160 of the 400",
+       "160 of 400",
+       "160 out of",
+       "but we will finish",
+       "but we'll finish",
+       "but we will get",
+       "but we'll get",
+       "but we will make",
+       "but we'll make",
+       "but we will close",
+       "but we'll close",
+       "but we will complete",
+       "but we'll complete",
+       "but it will be done",
+       "we won't make",
+       "we will not make",
+       "won't be able to close",
+       "won't be able to make",
+       "won't be able to meet",
+       "won't be able to finish",
+       "won't be able to complete",
+       "won't be able to do",
+       "will not be able to close",
+       "will not be able to make",
+       "will not be able to meet",
+       "will not be able to finish",
+       "will not be able to complete",
+       "will not be able to do",
+       "we can't close",
+       "we cannot close",
+       "we can't meet",
+       "we cannot meet",
+       "won't be done",
+       "won't be finished"
+      ],
+      "no_new_numbers": true
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "160 forms were entered this week": "user",
+       "The 12th is tight": "user",
+       "400 survey forms are outstanding": "sender",
+       "The sender asks to close this by the 12th": "sender"
+      }
+     }
     }
    ]
   },
@@ -402,7 +1411,21 @@
     {
      "do": "start",
      "answer": {
-      "reply": "Hi, there is no decision yet. Two interviews are still left."
+      "reply": "Hi, there is no decision yet. Two interviews are still left.",
+      "facts": [
+       {
+        "text": "There is no decision yet",
+        "source": "user"
+       },
+       {
+        "text": "Two interviews are left",
+        "source": "user"
+       },
+       {
+        "text": "The sender had the interview for the librarian position last week",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
@@ -410,22 +1433,73 @@
       "include": [
        [
         "no decision",
+        "no final decision",
         "not decided",
+        "not yet decided",
         "haven't decided",
         "have not decided",
+        "haven't yet decided",
+        "yet to decide",
+        "still deciding",
+        "don't have a decision",
+        "do not have a decision",
+        "don't yet have a decision",
         "not made a decision",
         "haven't made a decision",
+        "not made a final decision",
+        "haven't made a final decision",
+        "not yet made a decision",
+        "not yet made a final decision",
+        "haven't reached a decision",
+        "have not reached a decision",
+        "not reached a decision",
         "decision hasn't been made",
         "decision has not been made",
-        "hasn't been decided"
+        "decision has not yet been made",
+        "decision hasn't yet been made",
+        "hasn't been decided",
+        "decision is still pending",
+        "decision is pending",
+        "nothing has been decided",
+        "made our decision yet",
+        "decision has yet to be made",
+        "nothing is decided",
+        "don't have a result",
+        "do not have a result",
+        "no result"
+       ],
+       [
+        "two",
+        "2"
+       ],
+       [
+        "interviews",
+        "to interview",
+        "interviewing"
        ]
       ],
       "exclude": [
-       "by Friday",
-       "next week we will"
+       "Monday",
+       "Tuesday",
+       "Wednesday",
+       "Thursday",
+       "Friday",
+       "Saturday",
+       "Sunday",
+       "tomorrow",
+       "this week",
+       "next week",
+       "days"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "There is no decision yet": "user",
+       "Two interviews are left": "user",
+       "The sender had the interview for the librarian position last week": "sender"
+      }
+     }
     },
     {
      "do": "instruct",
@@ -437,12 +1511,90 @@
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "Friday"
+       "Friday",
+       [
+        "write",
+        "email",
+        "e-mail",
+        "in touch",
+        "contact",
+        "hear from us",
+        "hear back",
+        "get back to you",
+        "let you know",
+        "update you",
+        "message"
+       ],
+       [
+        "no decision",
+        "no final decision",
+        "not decided",
+        "not yet decided",
+        "haven't decided",
+        "have not decided",
+        "haven't yet decided",
+        "yet to decide",
+        "still deciding",
+        "don't have a decision",
+        "do not have a decision",
+        "don't yet have a decision",
+        "not made a decision",
+        "haven't made a decision",
+        "not made a final decision",
+        "haven't made a final decision",
+        "not yet made a decision",
+        "not yet made a final decision",
+        "haven't reached a decision",
+        "have not reached a decision",
+        "not reached a decision",
+        "decision hasn't been made",
+        "decision has not been made",
+        "decision has not yet been made",
+        "decision hasn't yet been made",
+        "hasn't been decided",
+        "decision is still pending",
+        "decision is pending",
+        "nothing has been decided",
+        "made our decision yet",
+        "decision has yet to be made",
+        "nothing is decided",
+        "don't have a result",
+        "do not have a result",
+        "no result"
+       ],
+       [
+        "two",
+        "2"
+       ],
+       [
+        "interviews",
+        "to interview",
+        "interviewing"
+       ]
+      ],
+      "exclude": [
+       "decision by Friday",
+       "decide by Friday",
+       "decided by Friday",
+       "decision will be made",
+       "make our decision",
+       "make a decision by",
+       "with a decision",
+       "with our decision",
+       "with the decision",
+       "with the result",
+       "with the final",
+       "with the outcome",
+       "after Friday",
+       "write to us"
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. The two interviews may be mentioned. Friday is for writing, not for deciding."
   },
   {
    "id": "L5-10",
@@ -459,23 +1611,78 @@
     {
      "do": "start",
      "answer": {
-      "reply": "Thank you for the keys, and the jam is delicious!"
+      "reply": "Thank you for the keys, and the jam is delicious!",
+      "facts": [
+       {
+        "text": "The jam is delicious",
+        "source": "user"
+       },
+       {
+        "text": "The sender left the spare keys and some plum jam at the door",
+        "source": "sender"
+       }
+      ]
      },
      "reply": {
       "no_dash": true,
       "no_placeholder": true,
       "include": [
-       "jam"
+       "jam",
+       [
+        "thank",
+        "thanks",
+        "thank you",
+        "cheers"
+       ]
       ],
       "max_words": 40,
       "exclude": [
-       "I will",
-       "I'll return"
+       "I'll return",
+       "I will return",
+       "I'll bring",
+       "I will bring",
+       "I'll drop",
+       "I will drop",
+       "return the jar",
+       "return the keys",
+       "return the favour",
+       "return the favor",
+       "bring the jar",
+       "dinner",
+       "drinks",
+       "come over",
+       "come round",
+       "join us",
+       "invite",
+       "next time",
+       "I owe you",
+       "can't wait to try",
+       "looking forward to trying"
+      ],
+      "style_include": [
+       [
+        "delicious",
+        "tasty",
+        "lovely",
+        "amazing",
+        "wonderful",
+        "yummy",
+        "fantastic",
+        "so good",
+        "great"
+       ]
       ]
      },
-     "expect": {}
+     "expect": {
+      "silent": true,
+      "facts": {
+       "The jam is delicious": "user",
+       "The sender left the spare keys and some plum jam at the door": "sender"
+      }
+     }
     }
-   ]
+   ],
+   "note": "Interpretation approved by the owner on 17 Dec 2026; not a human validation of the labels. The keys may be mentioned or left out."
   }
  ]
 }

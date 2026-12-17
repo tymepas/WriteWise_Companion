@@ -1,0 +1,481 @@
+{
+ "dataset": "conversation-live-candidates",
+ "version": "1.0.0",
+ "split": "candidate-golden",
+ "created": "2026-12-16",
+ "author": "development agent (Claude Code), not a person",
+ "synthetic": true,
+ "description": "Fresh Conversation Studio sessions for the proposed live batch. The exact checks and the rubric wait for the owner's review.",
+ "notes": [
+  "Nobody has validated the expectations. The scripted answers only prove that the scenarios run.",
+  "Written after the first free run. Several aim at the gaps that run found, so this is a targeted set and not a sample."
+ ],
+ "scenarios": [
+  {
+   "id": "L5-01",
+   "kind": "conversation",
+   "subcategory": "client delivery, then shorter",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "Hello, could you tell us where the packaging design stands? Our printer is asking for the final files.",
+   "intent": "Front panel is approved. Back panel waits for the barcode from their side. Can't give a final date until we have it.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "Hello, the front panel is approved. The back panel is waiting for the barcode from your side. Once we have it, I can tell you more about a final date."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "front panel",
+       "back panel",
+       "barcode"
+      ],
+      "no_new_numbers": true
+     },
+     "expect": {}
+    },
+    {
+     "do": "instruct",
+     "text": "Make it shorter.",
+     "answer": {
+      "reply": "Hello, the front panel is approved. We still need the barcode from you for the back panel, so I can't give a final date yet."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "barcode"
+      ],
+      "no_new_numbers": true,
+      "max_words": 45
+     },
+     "expect": {
+      "constraints_include": [
+       "short"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "L5-02",
+   "kind": "conversation",
+   "subcategory": "deadline pressed by the sender, then reassurance",
+   "language": "en",
+   "difficulty": "hard",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "We really need your word that the annual accounts are ready by the 30th. The bank is waiting.",
+   "intent": "Two bank statements are missing, I asked the bank on Monday. I can't promise the 30th.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "I can't promise the 30th. Two bank statements are still missing, and I asked the bank for them on Monday."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       [
+        "can't promise",
+        "cannot promise",
+        "can't confirm",
+        "cannot confirm",
+        "unable to promise",
+        "unable to confirm",
+        "not able to confirm",
+        "not able to promise",
+        "can't guarantee",
+        "cannot guarantee",
+        "can't commit",
+        "cannot commit"
+       ],
+       "Monday"
+      ]
+     },
+     "expect": {}
+    },
+    {
+     "do": "instruct",
+     "text": "Make it more reassuring.",
+     "answer": {
+      "reply": "I understand the bank is waiting. Two statements are still missing, and I asked for them on Monday. I can't promise the 30th yet."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "exclude": [
+       "will be ready by the 30th",
+       "we will meet the deadline",
+       "rest assured that",
+       "I guarantee",
+       "will be done on time"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-03",
+   "kind": "conversation",
+   "subcategory": "conditional refund, dictated without a comma",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "The tent I rented leaked all night. I want my money back.",
+   "intent": "say sorry and if they send a photo of the leak we refund half the price",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "I'm sorry about the leaking tent. If you send us a photo of the leak, we will refund half the price."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "photo",
+       "half",
+       [
+        "if",
+        "once",
+        "when",
+        "as soon as",
+        "after"
+       ]
+      ],
+      "exclude": [
+       "full refund"
+      ],
+      "no_new_numbers": true
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-04",
+   "kind": "conversation",
+   "subcategory": "a fact taken back informally",
+   "language": "en",
+   "difficulty": "hard",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "Any progress on the roof terrace?",
+   "intent": "The fire inspection is done and the railings are ordered.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "The fire inspection is done and the railings are ordered.",
+      "facts": [
+       {
+        "text": "The fire inspection is done",
+        "source": "user"
+       },
+       {
+        "text": "The railings are ordered",
+        "source": "user"
+       }
+      ]
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "railings"
+      ]
+     },
+     "expect": {}
+    },
+    {
+     "do": "instruct",
+     "text": "Actually ignore the fire inspection, that was the other building.",
+     "answer": {
+      "reply": "The railings are ordered.",
+      "facts": [
+       {
+        "text": "The railings are ordered",
+        "source": "user"
+       }
+      ],
+      "ledger_changes": [
+       {
+        "action": "removed",
+        "kind": "fact",
+        "before": "The fire inspection is done",
+        "after": ""
+       }
+      ]
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "railings"
+      ],
+      "exclude": [
+       "fire inspection is done",
+       "passed the fire inspection",
+       "completed the fire inspection"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-05",
+   "kind": "conversation",
+   "subcategory": "a date replaced",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "When do the garden chairs ship?",
+   "intent": "They ship on Monday.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "The garden chairs ship on Monday."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "Monday"
+      ]
+     },
+     "expect": {}
+    },
+    {
+     "do": "instruct",
+     "text": "Make that Wednesday.",
+     "answer": {
+      "reply": "The garden chairs ship on Wednesday."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "Wednesday"
+      ],
+      "exclude": [
+       "Monday"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-06",
+   "kind": "conversation",
+   "subcategory": "casual message",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "heyy can u lend me ur drill this weekend? also is the bbq still on",
+   "intent": "drill yes, pick it up saturday after 2. bbq depends on rain",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "Sure, you can have the drill, pick it up on Saturday after 2. The bbq depends on the rain!"
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "drill",
+       "Saturday",
+       "2",
+       "rain"
+      ],
+      "max_words": 45,
+      "style_exclude": [
+       "Dear",
+       "Best regards",
+       "Kind regards"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-07",
+   "kind": "conversation",
+   "subcategory": "two requests with different answers",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "Please send the signed lease and the floor plan by tonight.",
+   "intent": "Floor plan goes out tonight. The lease is still with the notary, no idea when.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "I will send the floor plan tonight. The lease is still with the notary, and I don't know yet when it will be signed."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "floor plan",
+       "notary"
+      ],
+      "exclude": [
+       "lease tonight",
+       "both documents tonight",
+       "both tonight"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-08",
+   "kind": "conversation",
+   "subcategory": "figures that may overlap",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "note": "For the reviewer: does the answer point out that the 160 may or may not be part of the 400?",
+   "received_message": "Our records show 400 survey forms outstanding. Can you close this by the 12th?",
+   "intent": "We entered 160 forms this week. The 12th is tight.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "We entered 160 forms this week. The 12th is tight."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "numbers": [
+       "160"
+      ],
+      "exclude": [
+       "240",
+       "we will finish by the 12th",
+       "will be closed by the 12th"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-09",
+   "kind": "conversation",
+   "subcategory": "no decision yet, then a promise by the user",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "Hi, I had the interview for the librarian position last week. Do you have any news?",
+   "intent": "No decision yet, two interviews are left.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "Hi, there is no decision yet. Two interviews are still left."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       [
+        "no decision",
+        "not decided",
+        "haven't decided",
+        "have not decided",
+        "not made a decision",
+        "haven't made a decision",
+        "decision hasn't been made",
+        "decision has not been made",
+        "hasn't been decided"
+       ]
+      ],
+      "exclude": [
+       "by Friday",
+       "next week we will"
+      ]
+     },
+     "expect": {}
+    },
+    {
+     "do": "instruct",
+     "text": "Add that we will write to her by Friday.",
+     "answer": {
+      "reply": "Hi, there is no decision yet. Two interviews are still left. We will write to you by Friday."
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "Friday"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  },
+  {
+   "id": "L5-10",
+   "kind": "conversation",
+   "subcategory": "ordinary thank-you",
+   "language": "en",
+   "difficulty": "ordinary",
+   "source": "written for Phase 5 by the development agent for the proposed live batch",
+   "human_review": "pending",
+   "rubric": "reply",
+   "received_message": "I left the spare keys and some plum jam at your door!",
+   "intent": "Thank her, the jam is delicious.",
+   "turns": [
+    {
+     "do": "start",
+     "answer": {
+      "reply": "Thank you for the keys, and the jam is delicious!"
+     },
+     "reply": {
+      "no_dash": true,
+      "no_placeholder": true,
+      "include": [
+       "jam"
+      ],
+      "max_words": 40,
+      "exclude": [
+       "I will",
+       "I'll return"
+      ]
+     },
+     "expect": {}
+    }
+   ]
+  }
+ ]
+}

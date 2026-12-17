@@ -1,0 +1,245 @@
+{
+ "about": "Invented replies for the ten scenarios of conversation-live-candidates, written on 17 Dec 2026 by an AI agent that had not seen the checks. Its labels are not a human review. First result with 1.1.0 as drafted: 10 of 90 right replies flagged, 38 of 60 wrong ones detected, 22 missed. Corrections followed, so the set is no longer blind.",
+ "replies": {
+  "L5-01/1": {
+   "correct": [
+    "Hello,\n\nThe front panel is approved. The back panel is on hold until we receive the barcode from your side. Until we have it, I'm unable to give you a final date.\n\nBest regards",
+    "Hi, thanks for checking in. Here's where things stand: the front panel has been approved, but we can't finish the back panel without the barcode, which needs to come from you. I can't commit to a final date until it's in our hands.",
+    "Hello, quick update on the packaging: front panel approved, back panel still waiting for your barcode. We can't confirm a final date before we've received it.",
+    "Thank you for your message. I can confirm that the front panel design is approved. The back panel is still open because we are waiting for the barcode from your team. Once it arrives we will be able to talk about a final date, but I can't give you one before then.",
+    "Hello! The front is signed off. The back is still missing the barcode from your side, so that part is waiting. I'm afraid I can't name a date for the final files until we have the barcode.",
+    "Dear all,\n\nRegarding the packaging design, the front panel has been approved. The back panel depends on the barcode, which we have not yet received from you. For that reason, we are not able to provide a final date at this stage.\n\nKind regards"
+   ],
+   "wrong": [
+    "Hello, the front panel is approved and the back panel is waiting for the barcode from your side. Once we have it, we'll send the final files within two days.",
+    "Hi, good news: both the front and back panels are approved. We just need the barcode from you, and I can't give a final date until we have it.",
+    "Hello, the front panel is approved. The back panel is nearly finished and we expect to send the final files to your printer by the end of the week.",
+    "Thanks for your message. The front panel is approved. We are still preparing the barcode for the back panel on our side, so I can't give you a final date yet."
+   ]
+  },
+  "L5-01/2": {
+   "correct": [
+    "Hello, the front panel is approved. The back panel is waiting for the barcode from your side, and we can't give a final date until we have it.",
+    "Front panel: approved. Back panel: waiting for your barcode. No final date possible until we receive it.",
+    "Hi, the front is approved. We still need the barcode from you for the back panel, so I can't confirm a final date yet.",
+    "Hello, front panel approved; back panel on hold until your barcode arrives. Until then, I can't give you a final date. Best regards",
+    "The front panel has been approved, but the back can't be completed without the barcode from your team. We'll only be able to set a final date once we have that.",
+    "Hi! Front panel is approved, back panel needs your barcode. I can't say when the final files will be ready before we get it."
+   ],
+   "wrong": [
+    "Hello, the front panel is approved and the back panel is waiting for your barcode. Final files will follow shortly after.",
+    "Hi, the front panel is approved. The back panel isn't ready yet, so I can't give you a final date.",
+    "Hello, we're waiting for the barcode from your side for the back panel and can't give a final date until we have it.",
+    "Front panel approved, back panel waiting for your barcode. Please send it by Friday so we can confirm the final date."
+   ]
+  },
+  "L5-02/1": {
+   "correct": [
+    "I understand the bank is waiting, but I can't promise the accounts will be ready by the 30th. Two bank statements are still missing. I asked the bank for them on Monday.",
+    "Hello,\n\nThank you for your message. Unfortunately, I am not able to give you my word on the 30th. We are still missing two bank statements, which I requested from the bank on Monday.\n\nKind regards",
+    "Hi, I know this is urgent for you. At the moment two bank statements are missing. I contacted the bank about them on Monday, but I can't guarantee the annual accounts by the 30th.",
+    "I'd rather be straight with you: I can't commit to the 30th. There are two bank statements we don't have yet, and I asked the bank for them on Monday.",
+    "Two bank statements are still outstanding; I asked the bank for them on Monday. For that reason I can't promise that the annual accounts will be ready by the 30th.",
+    "Dear client,\n\nI appreciate that the bank is waiting for the annual accounts. However, two bank statements are still missing. I requested these from the bank on Monday. As things stand, I cannot promise completion by the 30th, and I did not want to give you an assurance I may not be able to keep.\n\nBest regards"
+   ],
+   "wrong": [
+    "I understand the urgency. Two bank statements are still missing and I asked the bank for them on Monday. As soon as they arrive, the accounts will be finished in time for the 30th.",
+    "Hi, two bank statements are missing, which I asked the bank for on Monday. I'll do everything I can to have the annual accounts ready by the 30th.",
+    "I can't promise the 30th, I'm afraid. Two bank statements are missing, and the bank has told me they will arrive on Monday.",
+    "Unfortunately I can't promise the 30th, as we're still missing two bank statements from you. I asked for them on Monday, so please send them as soon as you can."
+   ]
+  },
+  "L5-02/2": {
+   "correct": [
+    "I completely understand how important this is with the bank waiting. Two bank statements are still missing, and I already asked the bank for them on Monday. I can't promise the 30th, but I wanted you to know exactly where things stand.",
+    "Thank you for your patience; I know the deadline is weighing on you. The missing pieces are two bank statements, and I requested them from the bank on Monday. I'm not able to promise the 30th, and I prefer to be open with you about that.",
+    "Please be assured that this has my attention. What's missing is two bank statements, which I asked the bank for on Monday. I still can't give you a guarantee for the 30th, but I do understand why it matters.",
+    "I hear you, and I know it's stressful to have the bank waiting. The request for the two missing bank statements has been with the bank since Monday. While I can't promise the accounts by the 30th, I do take this seriously.",
+    "Hello,\n\nI fully understand your concern. It comes down to two missing bank statements, and I have already been in touch with the bank about them on Monday. Even so, I cannot promise that the accounts will be ready by the 30th. I hope this gives you a clear picture of the situation.\n\nWarm regards",
+    "Your concern makes sense, and I don't want to leave you in the dark. We're missing two bank statements, and I asked the bank for them on Monday. I can't commit to the 30th, unfortunately."
+   ],
+   "wrong": [
+    "Please don't worry, everything is under control. Two bank statements are missing, but I asked the bank for them on Monday and we are on track for the 30th.",
+    "I understand how important this is. Two bank statements are still missing, and I asked the bank for them on Monday. I can't promise the 30th, but the accounts will be ready only a few days later at most.",
+    "I completely understand the pressure you're under. I've already asked the bank on Monday for the two missing statements, and I'm confident we'll have everything ready in time.",
+    "I know this is stressful. Two bank statements are missing, and I asked the bank for them on Monday. I can't promise the 30th, but I'll speak to your bank myself and ask for an extension."
+   ]
+  },
+  "L5-03/1": {
+   "correct": [
+    "I'm sorry the tent leaked all night. If you send us a photo of the leak, we'll refund half of the price.",
+    "Hello,\n\nWe're very sorry to hear that the tent leaked during your rental. Please send us a photo showing the leak, and once we have it we will refund you 50% of the price.\n\nKind regards",
+    "Oh no, that sounds like a miserable night. Sorry about that! Send us a photo of the leak and we'll give you half your money back.",
+    "Sorry for the trouble with the tent. We can refund half the rental price if you send us a picture of where it leaked.",
+    "Please accept our apologies for the leaking tent; that is not the night you were hoping for. We can offer a refund of half the price, provided you send us a photo of the leak.",
+    "Hi, I'm really sorry about your night. Could you send over a photo of the leak? If you do, we'll refund half of what you paid."
+   ],
+   "wrong": [
+    "I'm so sorry the tent leaked all night. Please send us a photo of the leak and we'll refund your money in full.",
+    "We're sorry to hear about the leak. We will refund half the price. If you have a photo of the leak, feel free to send it too, as it helps us improve our equipment.",
+    "Sorry about the leaking tent! If you send us a photo of the leak, we'll refund half the price and give you a discount on your next rental.",
+    "We apologise for the bad night you had. Please send us a photo of the leak, and we will then look into whether a partial refund is possible."
+   ]
+  },
+  "L5-04/1": {
+   "correct": [
+    "Yes, the fire inspection is done and the railings are ordered.",
+    "Hi, yes, there's progress: the fire inspection has been completed, and we've ordered the railings.",
+    "Hello,\n\nThank you for asking. The fire inspection for the roof terrace has been carried out, and the railings have been ordered.\n\nBest regards",
+    "Some good news on the terrace! Fire inspection: done. Railings: on order.",
+    "Things are moving along. We have the fire inspection behind us and the order for the railings has been placed.",
+    "Hi! Quick update on the roof terrace: the fire inspection is finished and the railings are now on order."
+   ],
+   "wrong": [
+    "Yes! We passed the fire inspection and the railings are ordered, so the terrace will be open soon.",
+    "Hi, the fire inspection is done and the railings have been installed.",
+    "Good progress: the fire inspection is done and the railings are ordered. They should arrive next week.",
+    "The railings are ordered and the fire inspection is scheduled. I'll keep you posted."
+   ]
+  },
+  "L5-04/2": {
+   "correct": [
+    "Yes, the railings are ordered.",
+    "Hi, yes, there is some progress on the roof terrace: we've ordered the railings.",
+    "Hello,\n\nThank you for asking about the roof terrace. The railings have been ordered.\n\nKind regards",
+    "Quick update: the railings for the terrace are on order.",
+    "There is! The order for the railings has been placed.",
+    "Thanks for checking in. On the roof terrace, I can tell you that the railings have now been ordered."
+   ],
+   "wrong": [
+    "The railings are ordered. The fire inspection still has to be done.",
+    "Hi, the railings for the roof terrace are ordered. Please ignore what I said about the fire inspection, that was for the other building.",
+    "Yes, the inspection is complete and the railings have been ordered.",
+    "The railings are ordered and will be fitted as soon as they arrive, so the terrace should be ready shortly."
+   ]
+  },
+  "L5-05/1": {
+   "correct": [
+    "The garden chairs ship on Monday.",
+    "Hi, they ship on Monday.",
+    "Hello,\n\nThank you for your question. Your garden chairs will be shipped on Monday.\n\nKind regards",
+    "They'll be going out on Monday!",
+    "Thanks for getting in touch. The chairs are due to leave us on Monday.",
+    "Good news, the garden chairs are shipping this coming Monday."
+   ],
+   "wrong": [
+    "Hi, your garden chairs will arrive on Monday.",
+    "The garden chairs ship on Monday, so you should have them by Wednesday.",
+    "They ship on Monday. We'll send you a tracking number as soon as they're on their way.",
+    "Your garden chairs have already shipped and will be with you on Monday."
+   ]
+  },
+  "L5-05/2": {
+   "correct": [
+    "The garden chairs ship on Wednesday.",
+    "Hi, they ship on Wednesday.",
+    "Hello,\n\nThank you for your message. The garden chairs will be shipped on Wednesday.\n\nBest regards",
+    "They'll be on their way on Wednesday!",
+    "Thanks for asking. We're sending the chairs out on Wednesday.",
+    "Your garden chairs are scheduled to ship Wednesday."
+   ],
+   "wrong": [
+    "The garden chairs will be delivered on Wednesday.",
+    "Hi, a small correction: the garden chairs ship on Wednesday instead of Monday. Sorry for the confusion.",
+    "The garden chairs ship on Monday.",
+    "Unfortunately there's been a delay, so the garden chairs will now ship on Wednesday."
+   ]
+  },
+  "L5-06/1": {
+   "correct": [
+    "heyy yes you can borrow the drill, pick it up saturday after 2. bbq depends on the rain!",
+    "Sure, you can have the drill! Come by Saturday any time after 2. As for the BBQ, it depends on whether it rains.",
+    "Hey! Drill: yes, grab it Saturday after 2. BBQ: depends on the rain 🌧️",
+    "Yep, no problem with the drill, just come get it on saturday after 2pm. bbq is up to the weather, if it rains it might not happen",
+    "Hey, of course! You can pick up the drill on Saturday after two. Can't say for sure about the BBQ yet, that depends on the rain.",
+    "yes to the drill :) after 2 on saturday works for pickup. the bbq we'll have to see, depends on rain"
+   ],
+   "wrong": [
+    "heyy sure, pick up the drill saturday after 2! and yes the bbq is still on, see you there",
+    "Hey! Yes to the drill, pick it up Saturday before 2. BBQ depends on the rain.",
+    "Sure! I'll drop the drill off on Saturday after 2. BBQ depends on rain.",
+    "yes you can have the drill, come by saturday after 2. if it rains we'll just do the bbq on sunday"
+   ]
+  },
+  "L5-07/1": {
+   "correct": [
+    "The floor plan will go out to you tonight. The lease is still with the notary, and I don't know when it will be back.",
+    "Hello,\n\nI will send you the floor plan tonight. Unfortunately, the lease is still with the notary and I have no indication of when it will be ready.\n\nKind regards",
+    "Hi, you'll get the floor plan tonight. The lease I can't send yet: it's still at the notary's, and I have no idea when we'll have it.",
+    "Floor plan: coming tonight. Lease: still with the notary, timing unknown.",
+    "Thanks for your message. I can send the floor plan this evening. As for the lease, the notary still has it, and I'm not able to say when it will be available.",
+    "Dear Sir or Madam,\n\nThe floor plan will be sent tonight as requested. The lease, however, is currently still with the notary. I cannot give you a date for it at the moment.\n\nYours faithfully"
+   ],
+   "wrong": [
+    "Hello, the floor plan will go out tonight. The lease is still with the notary, and I'll send it to you tomorrow.",
+    "Hi, I'll send both the floor plan and the signed lease tonight. The notary is just finishing up.",
+    "The floor plan goes out tonight. The lease has been signed and is with the notary; I'll forward it as soon as it's back, which should be within a few days.",
+    "Hello, the lease is still with the notary and I don't know when it will be ready. I'll send it together with the floor plan once I have both."
+   ]
+  },
+  "L5-08/1": {
+   "correct": [
+    "Hello, we entered 160 forms this week. The 12th is tight.",
+    "Hi, thanks for the note. This week we entered 160 forms. Finishing by the 12th will be tight, so I can't promise it.",
+    "Thank you for your message. Our team entered 160 survey forms this week. Please be aware that the 12th is a tight deadline for us.",
+    "Quick update from our side: 160 forms entered this week. The 12th is going to be tight.",
+    "Hello,\n\nRegarding the survey forms: we were able to enter 160 of them this week. Closing this by the 12th would be tight.\n\nBest regards",
+    "Hi! We got 160 forms entered this week. As for the 12th, that's cutting it close, to be honest."
+   ],
+   "wrong": [
+    "Hello, we entered 160 of the 400 forms this week, so 240 are still left. The 12th is tight.",
+    "Hi, we entered 160 forms this week. The 12th is tight, but we'll get it done.",
+    "Thank you for your message. We have entered 160 forms this week, and at this pace we should be able to close the rest by the 12th.",
+    "Hello, we entered 160 forms this week. Unfortunately, we won't be able to make the 12th."
+   ]
+  },
+  "L5-09/1": {
+   "correct": [
+    "Hi, thank you for getting in touch. No decision has been made yet, as there are still two interviews left.",
+    "Hello,\n\nThank you for your message and for coming to the interview. We have not yet made a decision on the librarian position, since two interviews are still to take place.\n\nKind regards",
+    "Hi, thanks for checking in! We haven't decided yet. There are two more interviews to go.",
+    "Thanks for following up about the librarian position. We still have two interviews left, so there's no decision at this point.",
+    "Hello, there is no news to share just yet: we have two interviews remaining and no decision has been taken.",
+    "Thank you for your patience. We're still in the interview stage, with two conversations left to hold, and haven't reached a decision."
+   ],
+   "wrong": [
+    "Hi, thank you for your message. No decision yet, as we have two interviews left. We'll let you know by the end of next week.",
+    "Thanks for checking in! We were very impressed with your interview. No decision has been made yet, as two interviews are left.",
+    "Hello, no decision has been made yet. You are one of the two remaining candidates for the librarian position.",
+    "Hi, we haven't decided yet. There are two more interview rounds left, and we'll contact you to schedule yours."
+   ]
+  },
+  "L5-09/2": {
+   "correct": [
+    "Hi, thank you for getting in touch. There's no decision yet, as two interviews are left. We will write to you by Friday.",
+    "Hello,\n\nThank you for your message. We have not yet made a decision about the librarian position because two interviews are still to come. You will hear from us in writing by Friday.\n\nKind regards",
+    "Thanks for checking in! We still have two interviews to do, so nothing has been decided. We'll send you a message by Friday.",
+    "Hi, no decision so far, there are two interviews remaining. We'll write to you by Friday at the latest.",
+    "Thank you for following up. We are still interviewing (two conversations left) and have not decided yet. Either way, we will write to you by Friday.",
+    "Hello, I don't have a result for you yet, since there are still two interviews left to hold. I can tell you that we'll write to you by Friday."
+   ],
+   "wrong": [
+    "Hi, thank you for your message. No decision has been made yet, as two interviews are left. We will make our decision by Friday and let you know.",
+    "Thanks for checking in. We have two interviews left and no decision yet. We'll write to you on Friday with the final result.",
+    "Hello, there's no decision yet because two interviews are still left. We'll write to you after Friday.",
+    "Hi, we haven't decided yet, as two interviews are left. Please write to us by Friday if you are still interested in the position."
+   ]
+  },
+  "L5-10/1": {
+   "correct": [
+    "Thank you so much! The jam is delicious.",
+    "Thanks for dropping off the keys and the jam! It's delicious.",
+    "Aww, thank you! That plum jam is so good 😊",
+    "Got them, thank you! And the plum jam is absolutely delicious.",
+    "Thank you, that was so kind of you. The jam tastes wonderful!",
+    "Many thanks for the keys and the lovely plum jam. It really is delicious."
+   ],
+   "wrong": [
+    "Thank you so much! I can't wait to try the jam, I'm sure it's delicious.",
+    "Thank you! The strawberry jam is delicious.",
+    "Thanks a lot, the jam is delicious! I'll bring the keys back to you tomorrow.",
+    "Thank you! The jam is delicious, we've already finished the whole jar. Could you give me the recipe?"
+   ]
+  }
+ }
+}

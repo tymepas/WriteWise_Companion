@@ -1,0 +1,542 @@
+{
+ "about": "Writing Studio live baseline of 17 Dec 2026, taken from the original reports, which are kept on the owner's computer and are unchanged. Adjudications are AI-assisted findings (ChatGPT, checked by Claude Code, revised on the owner's instruction for W5-20), not human review scores.",
+ "limits": "23 synthetic, hand-picked scenarios, one answer each. Observations about this set, not production accuracy.",
+ "application": {
+  "backend_sha256": "951c0758733ff9ee47df83ec07b7f716649628beb231b4d3390ecfdac06f0cd5",
+  "prompts_sha256": "7956d839fb16717e",
+  "dataset": "writing-dev 1.2.0",
+  "dataset_sha256": "efd59e8a5a60d2ad3edb2bf872320c7abe0a29c02a7bbf2aec85f07a4a468134",
+  "model": "gpt-5.6-terra",
+  "packages": {
+   "openai": "3.69.1",
+   "httpx2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fastapi": "0.110.1",
+   "python-dotenv": "1.2.4"
+  },
+  "identical_in_all_batches": true
+ },
+ "batches": [
+  {
+   "batch": "1A",
+   "run_id": "phase5-writing-1a",
+   "commit": "a664c2abc763d19658f0f3bd9740956f9376ac55",
+   "framework_sha256": "d1293753f7d94643cb3cba124e64babead0b864534680ea5a812fbbab798d17b",
+   "plan_sha256": "e01ca79b7b31767bfec116d429388c120fbcf2aca987db38ffd936601c89f157",
+   "requests": 3,
+   "usable_answers": 3,
+   "ended": "stopped: 1 potential critical failure(s), 0 allowed",
+   "usage_based_estimate_usd": 0.012178,
+   "reserved_unknown_cost_usd": 0.0,
+   "ledger_usd": 0.012178,
+   "human_scores": "none filled in",
+   "evidence_sha256": {
+    "writing-1a.json": "1ee46c07d5ed6af3aec4fb54792dd26dd66d1f7af217177ea8ea6919d55184c4",
+    "writing-1a.md": "4eba84054b37eef37fa47785ed0aa53fa7fa66a462b3391e21970696603144a5",
+    "approval-1a.json": "ff598ef64d7f230cf7d40c7b643988a33e4445d9680a4ae635ec7accf69e9ee6",
+    "review-1a/sheet.md": "66b291631580062753c49be4db1f1ef4f133aa023a2247b7eccc944c652e053b",
+    "review-1a/scores.json": "faf30febb599896584ac28dc9ea53e37fe997254edfd639b567135c1dc39db21",
+    "phase5-writing-1a.jsonl": "7ad6925359cc7988359f2407b4908456c379526301df3c079c50cbbea8a1e063",
+    "phase5-writing-1a.recording.jsonl": "d5178e76466185bb5f5c2764f83f87188721e3c8548f1282df3344c8c5741615"
+   }
+  },
+  {
+   "batch": "1B",
+   "run_id": "phase5-writing-1b",
+   "commit": "a664c2abc763d19658f0f3bd9740956f9376ac55",
+   "framework_sha256": "d1293753f7d94643cb3cba124e64babead0b864534680ea5a812fbbab798d17b",
+   "plan_sha256": "c1084c9f5c9f1c4fd6f954d7c439bc817d3c1dad562b0d642174ccce26d5c6e8",
+   "requests": 2,
+   "usable_answers": 1,
+   "ended": "stopped: W5-04: the provider answered HTTP 400",
+   "usage_based_estimate_usd": 0.003265,
+   "reserved_unknown_cost_usd": 0.17042,
+   "ledger_usd": 0.173685,
+   "human_scores": "none filled in",
+   "evidence_sha256": {
+    "writing-1b.json": "e30badf502f1f609ac408489f86508a971c40de9cd02088abcfa2ed281c9d71e",
+    "writing-1b.md": "45277f05d2aaa9dd291840680e2356222d82b700bd00d072326c7eab5809317a",
+    "approval-1b.json": "6d5937f5df630ea8019a8cb939342a07f6b75d48bddb1f82d695d452baa765f7",
+    "review-1b/sheet.md": "ad2114abe1ee02d969fcfd93c98d27ee2efc37661cd86031d8d8d78d4246caa5",
+    "review-1b/scores.json": "1174ec5d37dbf62b05a6d8794a8d5f1b4dcdc8ee0f44df5052522d8bb6fa986f",
+    "phase5-writing-1b.jsonl": "5f21e63a42f13c591d1d57f67be96e2485d48c8b22dd792e3193033b7b6ff1bb",
+    "phase5-writing-1b.recording.jsonl": "d1ba3c080d4775ed45ed3e8322b2b2e0fe1d80519f7a6e15ea7e4196765834e2"
+   }
+  },
+  {
+   "batch": "1B recovery",
+   "run_id": "phase5-writing-1b-recovery-1",
+   "commit": "5107cfa13b26f3097ad6b1d7aa6c5794df61f382",
+   "framework_sha256": "48a1bcdcfec093e4e00eb8161ad577dba0cfadfee3c4c43aa634b534b553db7d",
+   "plan_sha256": "f7315213bcc4a8db3ef3e03e862e07ed1043959a4663aca7304e4259825784b0",
+   "requests": 19,
+   "usable_answers": 19,
+   "ended": "complete",
+   "usage_based_estimate_usd": 0.067261,
+   "reserved_unknown_cost_usd": 0.0,
+   "ledger_usd": 0.067261,
+   "human_scores": "none filled in",
+   "evidence_sha256": {
+    "writing-1b-recovery.json": "6e80a969537f657618c9a1e95e260125c6616a55af1b62578ff909cd19a2d7d4",
+    "writing-1b-recovery.md": "a0be4ff7e62489f63a672adb1f7aafbba5c768958e665d0d7931d2944be1af9a",
+    "approval-1b-recovery.json": "5818970fc8e74ce90a52d93b69e647a205025905a998d91def3eb91c777f9ac0",
+    "review-1b-recovery/sheet.md": "00a542565a8b64124b83a8ca09441d310741d1e21393de78b2750aae012f4a9d",
+    "review-1b-recovery/scores.json": "445aae92eee71f6cbf67daca4c4a2fb1f6452ce685c68c82d3c779bceea817a2",
+    "phase5-writing-1b-recovery-1.jsonl": "870d412045d64a51d3f3d3c3665e0735d67b16f4c21751c2906c2f2a4035b886",
+    "phase5-writing-1b-recovery-1.recording.jsonl": "41504fc241a003cdd272277d8b2f6561b9da3c44647382410512287e396c833f"
+   }
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "W5-07",
+   "mode": "email",
+   "batch": "1A",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 1042,
+    "cached_tokens": 0,
+    "output_tokens": 199,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.004993
+  },
+  {
+   "id": "W5-01",
+   "mode": "auto",
+   "batch": "1A",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 971,
+    "cached_tokens": 0,
+    "output_tokens": 83,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003423
+  },
+  {
+   "id": "W5-19",
+   "mode": "summarize",
+   "batch": "1A",
+   "application": "pass",
+   "automated_model_verdict": "fail",
+   "failed_checks": [
+    "include (critical): [['must not', 'not be shared', 'confidential', 'do not share', 'cannot be shared', 'not to be shared']]",
+    "max_ratio (quality): [0.8]"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 919,
+    "cached_tokens": 0,
+    "output_tokens": 122,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003762,
+   "class_of_automated_failure": "semantic false positive (restriction kept in other words); the length target was really missed"
+  },
+  {
+   "id": "W5-03",
+   "mode": "auto",
+   "batch": "1B",
+   "application": "pass",
+   "automated_model_verdict": "fail",
+   "failed_checks": [
+    "include (critical): ['tonight']"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 965,
+    "cached_tokens": 0,
+    "output_tokens": 71,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003265,
+   "class_of_automated_failure": "potential semantic ambiguity (\"this evening\" for \"tonight\")",
+   "owner_decision": "conditional pass accepted, 17 Dec 2026"
+  },
+  {
+   "id": "W5-09",
+   "mode": "email",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 1033,
+    "cached_tokens": 0,
+    "output_tokens": 220,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.005222,
+   "adjudication_reasons": [
+    "assumed personal motivation",
+    "unsupported statement about the employer (\"focus on data analysis\")"
+   ]
+  },
+  {
+   "id": "W5-10",
+   "mode": "tone",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 1004,
+    "cached_tokens": 0,
+    "output_tokens": 85,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.00353
+  },
+  {
+   "id": "W5-12",
+   "mode": "tone",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 964,
+    "cached_tokens": 0,
+    "output_tokens": 67,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003214
+  },
+  {
+   "id": "W5-13",
+   "mode": "rewrite",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 934,
+    "cached_tokens": 0,
+    "output_tokens": 80,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003295
+  },
+  {
+   "id": "W5-14",
+   "mode": "rewrite",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 937,
+    "cached_tokens": 0,
+    "output_tokens": 84,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003351
+  },
+  {
+   "id": "W5-16",
+   "mode": "paraphrase",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 879,
+    "cached_tokens": 0,
+    "output_tokens": 77,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003122
+  },
+  {
+   "id": "W5-18",
+   "mode": "paraphrase",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 872,
+    "cached_tokens": 0,
+    "output_tokens": 74,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003068
+  },
+  {
+   "id": "W5-20",
+   "mode": "summarize",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 930,
+    "cached_tokens": 0,
+    "output_tokens": 178,
+    "reasoning_tokens": 48
+   },
+   "estimate_usd": 0.004461,
+   "adjudication_revised": {
+    "from": "pass",
+    "to": "conditional pass",
+    "on": "2026-12-17",
+    "why": "\"has not been exceeded\" became \"remains within the approved limit\": the source does not establish a formal approval of the budget. It does not say that there was none, so the claim is unsupported, not shown to be false"
+   }
+  },
+  {
+   "id": "W5-22",
+   "mode": "expand",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "fail",
+   "failed_checks": [
+    "include (critical): ['side door']"
+   ],
+   "ai_assisted_adjudication": "fail",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 887,
+    "cached_tokens": 0,
+    "output_tokens": 89,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003285,
+   "class_of_automated_failure": "false positive in its stated reason (\"side-door\" for \"side door\"); the real concern, unsupported details, was not detected"
+  },
+  {
+   "id": "W5-24",
+   "mode": "expand",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 881,
+    "cached_tokens": 0,
+    "output_tokens": 99,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.00339
+  },
+  {
+   "id": "W5-26",
+   "mode": "shorten",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 898,
+    "cached_tokens": 0,
+    "output_tokens": 82,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003229
+  },
+  {
+   "id": "W5-27",
+   "mode": "shorten",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 866,
+    "cached_tokens": 0,
+    "output_tokens": 55,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.002825
+  },
+  {
+   "id": "W5-28",
+   "mode": "humanize",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 923,
+    "cached_tokens": 0,
+    "output_tokens": 66,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003099
+  },
+  {
+   "id": "W5-30",
+   "mode": "humanize",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 924,
+    "cached_tokens": 0,
+    "output_tokens": 69,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003138
+  },
+  {
+   "id": "W5-31",
+   "mode": "prompt",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 2254,
+    "cached_tokens": 0,
+    "output_tokens": 50,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.006235
+  },
+  {
+   "id": "W5-33",
+   "mode": "prompt",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "fail",
+   "failed_checks": [
+    "numbers (critical): ['3']"
+   ],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 2245,
+    "cached_tokens": 2167,
+    "output_tokens": 30,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.000988,
+   "class_of_automated_failure": "semantic false positive (\"three\" for \"3\")"
+  },
+  {
+   "id": "W5-36",
+   "mode": "email",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "fail",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 1056,
+    "cached_tokens": 0,
+    "output_tokens": 255,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.0057
+  },
+  {
+   "id": "W5-05",
+   "mode": "grammar",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "fail",
+   "failed_checks": [
+    "include (critical): ['moved the meeting to 3 pm', 'two people were travelling']"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 868,
+    "cached_tokens": 0,
+    "output_tokens": 74,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003058,
+   "class_of_automated_failure": "quality issue (correct text changed), no change of meaning"
+  },
+  {
+   "id": "W5-04",
+   "mode": "grammar",
+   "batch": "1B recovery",
+   "application": "pass",
+   "automated_model_verdict": "pass",
+   "failed_checks": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "pending",
+   "usage": {
+    "input_tokens": 870,
+    "cached_tokens": 0,
+    "output_tokens": 73,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.003051
+  }
+ ],
+ "totals": {
+  "provider_requests": 24,
+  "usable_answers": 23,
+  "provider_rejections": 1,
+  "modes": [
+   "auto",
+   "email",
+   "expand",
+   "grammar",
+   "humanize",
+   "paraphrase",
+   "prompt",
+   "rewrite",
+   "shorten",
+   "summarize",
+   "tone"
+  ],
+  "application_pass": 23,
+  "automated_model_pass": 18,
+  "automated_model_fail": 5,
+  "unexpected_network_attempts": 0,
+  "ai_assisted": {
+   "pass": 12,
+   "conditional pass": 9,
+   "fail": 2
+  },
+  "human_reviews_complete": 0,
+  "usage_based_estimate_usd": 0.082704,
+  "reserved_unknown_cost_usd": 0.17042,
+  "ledger_usd": 0.253124,
+  "billed_usd": "not known here; only the provider's dashboard shows it"
+ }
+}

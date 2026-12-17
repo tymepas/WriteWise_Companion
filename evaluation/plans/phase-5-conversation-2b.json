@@ -1,0 +1,46 @@
+{
+ "about": "A proposal. It authorises nothing. One of two parts of the 15-request proposal phase-5-conversation.json, which stays as it was written. Own run id, approval, count and ceiling; nothing passes from one batch to the other. BLOCKED until the owner has read and accepted batch 2A. The framework does not know this order: do not write or fill in an approval form for 2B before that. Ends at the third potential critical failure.",
+ "run_id": "phase5-conversation-2b",
+ "purpose": "Do promises, conditions, withdrawn facts and permissions hold in the other seven scenarios?",
+ "provider": "openai",
+ "dataset": {
+  "name": "conversation-live-candidates",
+  "version": "1.1.0",
+  "sha256": "6bbf5040516d2701703199fae394c76c814feb3b566c5cbe139b90c1229fe951"
+ },
+ "scenarios": [
+  "L5-09",
+  "L5-08",
+  "L5-01",
+  "L5-04",
+  "L5-06",
+  "L5-07",
+  "L5-03"
+ ],
+ "operations": {
+  "conversation": {
+   "model": "gpt-6.1-terra",
+   "reasoning_effort": "low",
+   "max_requests": 10,
+   "max_request_bytes": 16000,
+   "max_output_tokens": 4000
+  }
+ },
+ "max_requests": 10,
+ "ceiling_usd": 0.18,
+ "retries": 0,
+ "max_critical_failures": 2,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6.1-terra": {
+    "input": 1.0,
+    "cached_input": 0.05,
+    "output": 5.0,
+    "cache_write": 1.25
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context; check again on the day",
+  "checked_on": "2026-12-17"
+ }
+}

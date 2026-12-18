@@ -23,7 +23,12 @@ handover to Phase 6, and [evaluation/README.md](../evaluation/README.md) for the
 Conversation Studio was prepared here ([conversation-review.md](phase-5-evaluation/conversation-review.md)): the owner decided what the ten scenarios mean, then approved batch 2A (5 requests), read with the [checklist](phase-5-evaluation/conversation-live-checklist.md). Batch 2B (10) had to wait until 2A was read and accepted. After that: Smart Dictation cleanup, release criteria, private test set, final acceptance of Phase 5. Open defects: in the report.
 
 **Update (Phase 5, Conversation Studio baseline, 17 Dec 2026):** batches 2A and 2B have run (15 requests, 15 answers; approvals used up) and were accepted by the owner as development evidence, defects included ([conversation-baseline.md](phase-5-evaluation/conversation-baseline.md)). All replies were acceptable; two complete answers failed, because the application kept a withdrawn fact (P5-02) and refused an authorised statement (P5-07). New: P5-20. Formal human reviews are open.
-Next: Smart Dictation cleanup, prepared, configuration accepted, not approved to run ([cleanup-review.md](phase-5-evaluation/cleanup-review.md)); speech recognition is a separate track. A shared Communication Integrity Engine is only a proposal ([report](PHASE_5_EVALUATION_REPORT.md#for-later-a-shared-communication-integrity-engine)). The integration into the original WriteWise has not started.
+Smart Dictation cleanup was prepared next ([cleanup-review.md](phase-5-evaluation/cleanup-review.md)); speech recognition is a separate track. A shared Communication Integrity Engine is only a proposal ([report](PHASE_5_EVALUATION_REPORT.md#for-later-a-shared-communication-integrity-engine)). The integration into the original WriteWise has not started.
+
+**Update (Phase 5 complete live baseline, 18 Dec 2026):** cleanup has run too (13 requests; approval used up). All three baselines are accepted as development evidence: [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md). The final acceptance of Phase 5 is open.
+**Before working on reliability read** [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md) (how each feature guards the meaning today, with code references; why no shared engine) and [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md) (all defects, stages, proof). Both were proposals when written; the owner decided on them on 18 Dec 2026 (next paragraph). Nothing is built, and no stage has been approved yet. Never repair P5-07 without P5-04: alone it turns a false alarm into a silent miss. Every first trial patch had a side effect, so write the near misses before a repair.
+
+**Update (owner decisions, 18 Dec 2026):** the owner accepted the complete Phase 5 baseline as development evidence, defects included (not final reliability acceptance; formal human reviews are open), **targeted repairs in the existing modules with no separate engine for now**, the stage sequence 0 to 6, and the policies for corrections, warnings, prompts, evidence sets, English first and production: [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md#decided-by-the-owner-18-dec-2026). **No stage has started.** Stage 0 begins only after this documentation checkpoint is published and the owner has authorised its exact scope; stages 1 to 5 each need their own approval. The trial patches were scratch-copy experiments, not fixes. Before any experiment read [scratch copies](#scratch-copies-mandatory).
 **The feature freeze stays, and the application is not ready for production.** Locally, `backend/.env` needs `OPENAI_CONVERSATION_MODEL` before Conversation Studio works at all, and `OPENAI_DICTATION_CLEANUP_MODEL` for cleanup.
 
 ## A. Product overview
@@ -262,6 +267,24 @@ outside the repository). Do not trade the deterministic safeguards for model beh
 - Never read, print or commit credentials; `backend/.env` stays ignored and untracked.
 - No production-readiness claims from local or small live checks.
 - Preserve historical attribution (Build Day, Claude Fable 5.2, Claude Code) and keep evidence labelled by provider.
+
+### Scratch copies (mandatory)
+
+Since 18 Dec 2026, for every agent and reviewer, and to be repeated in every brief for a subagent:
+
+- **Never copy the working directory, or a folder of it, into an experimental environment** (`cp -r`, `Copy-Item -Recurse`, `robocopy`, `shutil.copytree` without a filter). Copying first and deleting afterwards is not allowed: a file that was copied counts as exposed.
+- Build scratch trees from **tracked source only**: `git archive HEAD <named paths> | tar -x -C <scratch>`, or an explicit allowlist of files. Name the paths: `docs/` holds a tracked blind-review key, so never archive `docs` as a whole.
+- **Never** in a scratch tree: environment files (`.env`, `*.env`; only `*.env.example` is allowed), keys, tokens and certificates; `evaluation/local/` (runs, approval and authorisation manifests, criteria, review keys); the accounting store in the user folder (ledgers, recordings, locks); private datasets and held-out cases; blind-review keys (`docs/phase-4-evaluation/blind-review-key.json`, `evaluation/local/review-keys/`); `.venv` and `node_modules`.
+- Recorded live answers needed for an experiment are read in place, read-only, or exported in sanitised form. They are never copied wholesale.
+- After the experiment, list the scratch tree **by file name only** and confirm no excluded file is in it. Report any deviation to the owner at once.
+
+**Why: three security process deviations.** Twice on 16 Dec 2026 the development agent, and once on 18 Dec 2026 the independent reviewer, copied `backend/` with a recursive copy that took the local environment file (with the provider key) into a temporary scratch folder on the same computer, and deleted the copied file in the same command. The reviewer reported its case; the two earlier ones were found only by the investigation of the session records. What the investigation found, by file names, metadata and session records only:
+
+- **No credential disclosure found in the inspected evidence:** no tool output or session record holds any of the file's content.
+- **No real environment-file copy left in the inspected scratch folders** (the one file there with that name is a dummy written by a reviewer).
+- **Remaining uncertainty:** deleted data may be recoverable from the disk, and other software on the computer, or access that leaves no session record, could have read the copies. Exposure is therefore **not conclusively ruled out.**
+
+**Recommended as a precaution: rotate the affected API key before the next paid application evaluation.** Rotation is the owner's task. No credential was read, changed or rotated during the investigation, and the scratch folders were left in place.
 
 ## J. Resume instructions for a new session
 

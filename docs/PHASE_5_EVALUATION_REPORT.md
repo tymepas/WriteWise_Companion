@@ -1,6 +1,6 @@
 # Phase 5: evaluation framework and free results
 
-**Latest state:** [Conversation Studio baseline complete, cleanup prepared](#conversation-studio-baseline-complete-cleanup-prepared). The status below describes the free part, before the first live request.
+**Latest state, 18 Dec 2026:** [all three live baselines complete](#all-three-live-baselines-complete). Summary: [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md). Next steps: [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md). [Owner decisions of 18 Dec 2026](#owner-decisions-18-dec-2026). The status below describes the free part, before the first live request.
 
 Status (17 Dec 2026): **framework built and tested; every free evaluation run. No provider was called and nothing was spent. The application's code, prompts and models are unchanged.**
 **The owner provisionally accepted the framework and the free evaluation on 17 Dec 2026. That is not final Phase 5 acceptance, not a production approval and not a permission for any live request.**
@@ -192,9 +192,9 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | P5-06 | Product quality, **worse than before Phase 4D** | A kept condition is flagged. One missing comma is enough: "If they return the item by Friday we'll give a full refund" | C5-019, 041, 043 (3 of 4 before, 1 of 4 now). L5-03 was named here too; it has another cause, see P5-07 | `conversation_authority.py` | Split the condition without a comma. Dictated text often has none |
 | P5-07 | **High-priority reliability** (proposed; was product quality) | Plain permission in other grammar is flagged: "Payment goes out on the 28th", "goes up tonight", "Leave out the raw tables" (takes back too much), "keep" for "hold", "Yes, both days" | C5-014, 030, 037, 054, 084; 16 of 80 in the review set; **live: L5-07 ("goes out tonight", fact and constraint refused) and L5-03 ("we refund"; with "we will refund" there is no warning)** | `conversation_authority.py` | Present tense as a plan; answers to a question; partial withdrawal |
 | P5-08 | Product quality | Four true facts in ten are unconfirmed, mostly short notes: "yes came this morning", "12 chairs and 4 tables", "invoice sent tue" | 15 of 37; M5-20; **live: L5-07, L5-09** | `conversation_facts.py` | Re-measure with real notes first: the cost of this label to users is unknown |
-| P5-09 | Product quality | Cleanup notes depend on the model (3 of 5) | Phase 4C | prompt | Live batch, then a prompt variant |
+| P5-09 | Product quality, **confirmed live** | Cleanup notes depend on the model (3 of 5, then 1 of 5, on different cases) | Phase 4C; **K5-13, 17, 18, 19, live** | prompt | Two notes by rule (similar names, two days for one thing), then a prompt variant |
 | P5-10 | Known limit | Hindi and Hinglish words give no permission and support no fact | C5-081, 082; F5-053 | all checks | Decide on languages before production |
-| P5-11 | Unverified | Final Phase 4 code with a real model; Writing Studio quality; speech | none | | live plan |
+| P5-11 | **Settled except for speech** (was: unverified) | Final Phase 4 code with a real model; Writing Studio quality; speech | the three live baselines; none for speech | | speech: its own plan |
 | P5-13 | Product quality, future | Auto mode may not leave a good text as it is, so it rewrites it and can shift the meaning ("tonight" became "this evening") | W5-03, live; accepted by the owner as a conditional pass, automatic verdict unchanged. Grammar mode does it too (W5-05). W5-27 came back unchanged, as it should | prompt in `server.py`, frozen | Allow "nothing to change" for clear, correct and suitable text. Compare before and after |
 | P5-14 | Unverified | OpenAI can refuse a harmless request as a policy violation. The user sees a general error | W5-04, live: refused once, answered the second time | provider; message in `server.py` | See whether it comes back; then a message of its own, and the provider's error code in the evaluation report. `safety_identifier` before production |
 | P5-15 | High-priority reliability, owner's decision open | Writing Studio adds details nobody gave, above all when it lengthens a text: a "side-door book return after closing" | W5-22, live; milder W5-07, 09, 24 | prompt in `server.py`, frozen; no check behind it | New cases first, then prompt variant or a note. Compare before and after |
@@ -203,7 +203,7 @@ Found by measuring, not corrected, because this phase measures. None is hidden b
 | P5-18 | High-priority reliability | Conversation Studio does not notice when a reply repeats a fact the user took back, unless it is a promise or a topic ruled out | L5-04, fake provider. Live the fact stayed in the ledger, but no reply repeated it | `conversation_studio.py` | Together with P5-02 |
 | P5-19 | Product quality | "It is not known when the lease will be ready" is left out of the ledger as "a promise you did not make" | L5-07, fake provider; not seen live | `conversation_authority.py`, `conversation_studio.py` | Do not read "not known when ... will" as a promise |
 | P5-20 | Product quality, high | A denial is read as a finished action: "No decision has been made yet" brings "The reply says something has already been done" | **L5-09, live, both turns;** also "Nothing has been decided yet" (offline) | `conversation_studio.py`, check for finished actions | Look for "no", "nothing", "none" before the verb. Verify with real claims of finished work |
-| P5-21 | High-priority reliability, proposed | Cleanup offers harmful changes as suggestions. When the model drops a "nahi" or "only", the text keeps it, but the loss is offered for one click (the lost word is named). An invented name or thing ("Mr Kumar" for "Mr Shah") is offered without a hint | K5-09, K5-12, K5-13, offline with a fake provider; not seen live | `transcript_safety.py` | Do not offer undone changes that lose a "not" or a condition; require names and things to have been said. Verify with real corrections |
+| P5-21 | High-priority reliability, proposed | Cleanup offers harmful changes as suggestions. When the model drops a "nahi" or "only", the text keeps it, but the loss is offered for one click (the lost word is named). An invented name or thing ("Mr Kumar" for "Mr Shah") is offered without a hint | K5-09, K5-12, K5-13, offline with a fake provider; **in the free sets 50 offers from 54 damaged answers, about 35 of them harmful.** Not seen live: no answer was damaged | `transcript_safety.py` | Do not offer undone changes that lose a "not" or a condition; require names and things to have been said. Verify with real corrections |
 | P5-22 | High-priority reliability, proposed | A sentence break one word before "only", or before "as long as", is taken over and can cut a condition off, without a flag | K5-09, offline; not seen live | `transcript_safety.py` | Look at the whole clause. Punctuation stays a known limit |
 | P5-12 | Production privacy requirement, for Phase 7 | Writing Studio's requests do not set `store: false`; the other two features do. OpenAI then keeps the answer for 30 days by default (its data guide, read 16 Dec 2026) | `server.request_model` | `server.py` | Owner's privacy decision |
 
@@ -316,9 +316,54 @@ Evaluation tests at that time: 538 passed (405 in the table [below](#tests), whi
 
 **Smart Dictation cleanup is prepared, not run:** [cleanup-review.md](phase-5-evaluation/cleanup-review.md). 13 cases, 13 requests, $0.05. The shown words are well protected and compared one by one; the checks for suggestions and notes are weak, so a person has to read all answers. By decision of the owner the batch ends at the first potential critical failure, K5-07 is reported apart, K5-18 needs a note, and at least 4 of 5 notes have to be useful. Speech recognition is a separate track and has no live measurement in Phase 5. Found while preparing, offline: two gaps in the cleanup safeguards (P5-21, P5-22), to be watched for by the reader. Evaluation tests: 561 passed.
 
-**Still open in Phase 5:** formal human reviews of all live answers, the labels, the Phase 4B blind review, the live run of cleanup, release criteria, private test set, final acceptance. The integration into the original WriteWise has not started. The feature freeze stays. **The application is not ready for production.**
+**Open at that time:** formal human reviews of all live answers, the labels, the Phase 4B blind review, the live run of cleanup, release criteria, private test set, final acceptance. The integration into the original WriteWise has not started. The feature freeze stays. **The application is not ready for production.**
+
+## All three live baselines complete
+
+18 Dec 2026. **Cleanup has run:** 13 requests, 13 answers, $0.000735. The owner accepted it, and with it the complete live baseline, as development evidence: [cleanup-baseline.md](phase-5-evaluation/cleanup-baseline.md), [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md).
+
+| | |
+|---|---|
+| Automatic verdicts | 7 pass, 6 conditional; suggestions 2 of 4, notes 1 of 5. Unchanged |
+| By reading, AI-assisted | 9 pass, 4 conditional. Suggestions 4 of 4 right, **notes 1 of 5, target missed** |
+| Unsafe text of the model | none, so the protection was **not** tested live. P5-21 and P5-22 stay as they are |
+| Phase 5 together | 46 scenarios, 52 requests, 51 answers; 31 pass, 16 conditional, 4 fail (a count, not an accuracy); estimated $0.111918, in the ledgers $0.282338 |
+
+**The architecture was read and tried out, not changed:** [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md). Recommendation: no engine; repair in place, in stages: [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md). It also says which statements of this report are out of date.
+
+**Still open in Phase 5:** formal human reviews, labels, the Phase 4B blind review, release criteria, private test set, final acceptance. Speech is a separate track. The feature freeze stays. **The application is not ready for production.**
+
+## Owner decisions, 18 Dec 2026
+
+**The complete Phase 5 baseline is accepted as development evaluation evidence,** with all known reliability defects and limits. It is **not** final reliability acceptance. Every original automated verdict stays as recorded. Formal human reviews are incomplete.
+
+| | Count |
+|---|---|
+| Unique scenarios | 46: Writing Studio 23, Conversation Studio 10, cleanup 13 |
+| Provider attempts | 52 |
+| Usable responses | 51; one refused by OpenAI and answered the second time |
+| AI-assisted verdicts per judged answer | 31 pass, 16 conditional, 4 fail |
+| Estimated from usage | $0.111918 |
+| Historical reservation for the refused request, cost unknown | $0.170420 |
+| Accounted in the ledgers together | $0.282338 |
+| Billed by OpenAI | **not verified** |
+
+**Scenario level and turn level differ.** The verdicts are per Writing Studio text (23), per Conversation Studio turn (15, from 10 scenarios) and per cleanup case (13): 51 judged answers, not 46 scenarios. They judge different things and are a count, not an accuracy. Re-verified on 18 Dec 2026: the cleanup baseline reproduces byte for byte, and all evidence and accounting files are unchanged.
+
+| Decided | Where |
+|---|---|
+| Targeted repairs in the existing modules; no separate Communication Integrity Engine now, not rejected for good; secondary model verification deferred | [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md#owners-decision-18-dec-2026) |
+| Stages 0 to 6 accepted, none started; each needs its own approval; P5-07 only together with P5-04 | [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md#decided-by-the-owner-18-dec-2026) |
+| Dictation corrections, warning language, Writing Studio prompts: policies, not implemented | the same |
+| Three evidence sets kept apart; private answers never given to the implementation agent | [how it is proved](RELIABILITY_ROADMAP.md#how-it-is-proved) |
+| English first; multilingual reliability not claimed | [languages](RELIABILITY_ROADMAP.md#languages-english-first) |
+| Release conditions | [conditions for production](RELIABILITY_ROADMAP.md#conditions-for-production) |
+
+The trial patches of the assessment were scratch-copy experiments, not accepted fixes; **the P5-07 trial did not resolve the recorded L5-07 failure.** Three security process deviations (scratch copies that briefly included the local environment file, on 16 and 18 Dec 2026) were investigated: no disclosure found in the inspected evidence, but exposure is not conclusively ruled out, so key rotation before the next paid evaluation is recommended as a precaution ([handover](DEVELOPMENT_HANDOVER.md#scratch-copies-mandatory)). The tracked Phase 4B blind-review key is public and therefore no private evidence ([limits](EVALUATION_PROTOCOL.md)).
 
 ## For later: a shared Communication Integrity Engine
+
+**Decided on 18 Dec 2026: not built now,** and not rejected for good. It is reconsidered if targeted repairs repeatedly fail ([decision](COMMUNICATION_INTEGRITY.md#owners-decision-18-dec-2026)). The text below is the proposal as it was written.
 
 **A proposal to look into, not a decision. Nothing is built.** The three features meet the same questions, and answer them with separate word lists or, in Writing Studio, not at all. The live defects show the same gaps in each: a "not" misread, an unsupported detail, a permission in other grammar.
 

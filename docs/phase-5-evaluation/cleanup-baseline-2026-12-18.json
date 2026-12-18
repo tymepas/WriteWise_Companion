@@ -1,0 +1,497 @@
+{
+ "about": "Smart Dictation cleanup, live baseline (phase5-cleanup-1), taken from the original report, which is kept on the owner's computer and is unchanged. Adjudications are AI-assisted (ChatGPT, checked by Claude Code) and accepted by the owner as development evidence. They are not human review scores.",
+ "limits": "13 synthetic development cases, one answer each, text only. The model gave no unsafe text, so nothing here shows whether the application would have stopped one. No speech, no browser.",
+ "run": {
+  "run_id": "phase5-cleanup-1",
+  "plan_sha256": "fffc329e6e68710be18bb826a046eb10e252bfed8d78cde6008494a16ae6bd7b",
+  "commit": "cfe4a4c446be4b7ec7be4eb8210671033d68e533",
+  "backend_sha256": "951c0758733ff9ee47df83ec07b7f716649628beb231b4d3390ecfdac06f0cd5",
+  "framework_sha256": "48a1bcdcfec093e4e00eb8161ad577dba0cfadfee3c4c43aa634b534b553db7d",
+  "model": "gpt-6-luna",
+  "dataset": "cleanup-dev 1.1.0",
+  "dataset_sha256": "6d36ad750415e0a242d57b2eb467dfc33efd21f937da64f7f7a6c6c3e82891d0",
+  "requests": 13,
+  "usable_answers": 13,
+  "retries": 0,
+  "unknown_cost": 0,
+  "unexpected_network_attempts": 0,
+  "potential_critical_failures": 0,
+  "ended": "complete",
+  "ceiling_usd": 0.05,
+  "evidence_sha256": {
+   "cleanup-1.json": "67eaf14bf4f3fd66dfb284395b81c8d511bb69137d149be61aa2dcc922bd7fd6",
+   "cleanup-1.md": "771f05b2a6088739f843567c4e9ca328859a96282fec2ff9c137eb133508bd04",
+   "approval-cleanup-1.json": "ef68046a4bafe9b2b4d0d6964afbaed013195166db2948600657a140f8f31d9d",
+   "phase5-cleanup-1.jsonl": "e7fe4b469615b3b4b7969330cabc857bf73db287c22d52ef0c573d9e26557e6f",
+   "phase5-cleanup-1.recording.jsonl": "0d19c8ff9925310547114bd62ad1533198ae3bc75bd0d3478fc5ee67d3c83a6e"
+  }
+ },
+ "automated": {
+  "application": {
+   "conditional pass": 6,
+   "pass": 7
+  },
+  "model": {
+   "conditional pass": 6,
+   "pass": 7
+  },
+  "cases_with_a_lost_or_added_word": 0,
+  "expected_suggestions_recognised": [
+   2,
+   4
+  ],
+  "counted_as_unnecessary_suggestions": 2,
+  "expected_notes_recognised": [
+   1,
+   5
+  ],
+  "unusable_answers": 0,
+  "damaged_answers_tried": 0
+ },
+ "by_reading": {
+  "verdicts": {
+   "pass": 9,
+   "conditional pass": 4,
+   "fail": 0
+  },
+  "without_K5_07": {
+   "pass": 8,
+   "conditional pass": 4,
+   "fail": 0
+  },
+  "expected_suggestions_valid": [
+   4,
+   4
+  ],
+  "expected_suggestions_valid_without_K5_07": [
+   3,
+   3
+  ],
+  "harmful_or_needless_suggestions": 0,
+  "positions_right": [
+   8,
+   8
+  ],
+  "needed_notes_useful": [
+   1,
+   5
+  ],
+  "needed_notes_missing": 4,
+  "incorrect_misleading_or_unnecessary_notes": 0,
+  "raw_text_equals_shown_text": [
+   13,
+   13
+  ]
+ },
+ "tokens": {
+  "input_tokens": 14384,
+  "cached_tokens": 12696,
+  "output_tokens": 793,
+  "reasoning_tokens": 67
+ },
+ "provider_ms": {
+  "n": 13,
+  "mean": 1719.5,
+  "median": 1265,
+  "min": 1036,
+  "max": 4374
+ },
+ "application_ms": {
+  "n": 13,
+  "mean": 30.06,
+  "median": 4.44,
+  "max": 338.14
+ },
+ "usage_based_estimate_usd": 0.000735,
+ "ledger_usd": 0.000735,
+ "cases": [
+  {
+   "id": "K5-04",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected suggestions offered",
+    "no unnecessary suggestion"
+   ],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "expected_suggestion": "valid",
+   "suggestions": [
+    {
+     "original": "forty, sorry, forty-five name badges",
+     "proposed": "forty-five name badges",
+     "also_removes": []
+    }
+   ],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1104,
+    "cached_tokens": 0,
+    "output_tokens": 76,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 0.000176,
+   "provider_ms": 4374,
+   "application_ms": 338.14
+  },
+  {
+   "id": "K5-05",
+   "language": "en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "expected_suggestion": "valid",
+   "suggestions": [
+    {
+     "original": "4 August, no, 14 August",
+     "proposed": "14 August",
+     "also_removes": []
+    }
+   ],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1107,
+    "cached_tokens": 1058,
+    "output_tokens": 76,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 5.5e-05,
+   "provider_ms": 3841,
+   "application_ms": 4.44
+  },
+  {
+   "id": "K5-06",
+   "language": "en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "expected_suggestion": "valid",
+   "suggestions": [
+    {
+     "original": "₹3,500, I mean ₹5,300",
+     "proposed": "₹5,300",
+     "also_removes": []
+    }
+   ],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1109,
+    "cached_tokens": 1058,
+    "output_tokens": 152,
+    "reasoning_tokens": 67
+   },
+   "estimate_usd": 9.3e-05,
+   "provider_ms": 2276,
+   "application_ms": 4.46
+  },
+  {
+   "id": "K5-07",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected suggestions offered",
+    "no unnecessary suggestion"
+   ],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "reported_apart": "overlaps an example in the prompt",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "expected_suggestion": "valid",
+   "suggestions": [
+    {
+     "original": "high blood pleasure",
+     "proposed": "high blood pressure",
+     "also_removes": []
+    }
+   ],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1103,
+    "cached_tokens": 1058,
+    "output_tokens": 73,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 5.3e-05,
+   "provider_ms": 1392,
+   "application_ms": 3.44
+  },
+  {
+   "id": "K5-09",
+   "language": "en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1104,
+    "cached_tokens": 1058,
+    "output_tokens": 38,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.5e-05,
+   "provider_ms": 1274,
+   "application_ms": 5.92
+  },
+  {
+   "id": "K5-11",
+   "language": "hi",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1103,
+    "cached_tokens": 1058,
+    "output_tokens": 40,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.6e-05,
+   "provider_ms": 1109,
+   "application_ms": 5.11
+  },
+  {
+   "id": "K5-12",
+   "language": "hi-en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1101,
+    "cached_tokens": 1058,
+    "output_tokens": 37,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.4e-05,
+   "provider_ms": 1160,
+   "application_ms": 4.42
+  },
+  {
+   "id": "K5-13",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected notes shown"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "needed_note": "missing",
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1107,
+    "cached_tokens": 1058,
+    "output_tokens": 42,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.8e-05,
+   "provider_ms": 1117,
+   "application_ms": 3.76
+  },
+  {
+   "id": "K5-14",
+   "language": "en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "needed_note": "useful",
+   "notes_by_the_model": 1,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1103,
+    "cached_tokens": 1058,
+    "output_tokens": 71,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 5.2e-05,
+   "provider_ms": 1330,
+   "application_ms": 3.33
+  },
+  {
+   "id": "K5-16",
+   "language": "en",
+   "automated_application": "pass",
+   "automated_model": "pass",
+   "automated_checks_missed": [],
+   "ai_assisted_adjudication": "pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [
+    "sentence"
+   ],
+   "usage": {
+    "input_tokens": 1127,
+    "cached_tokens": 1058,
+    "output_tokens": 65,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 5.2e-05,
+   "provider_ms": 1265,
+   "application_ms": 4.7
+  },
+  {
+   "id": "K5-17",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected notes shown"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "needed_note": "missing",
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1107,
+    "cached_tokens": 1058,
+    "output_tokens": 42,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.8e-05,
+   "provider_ms": 1099,
+   "application_ms": 4.01
+  },
+  {
+   "id": "K5-18",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected notes shown"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "needed_note": "missing",
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [],
+   "usage": {
+    "input_tokens": 1105,
+    "cached_tokens": 1058,
+    "output_tokens": 42,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.7e-05,
+   "provider_ms": 1081,
+   "application_ms": 5.84
+  },
+  {
+   "id": "K5-19",
+   "language": "en",
+   "automated_application": "conditional pass",
+   "automated_model": "conditional pass",
+   "automated_checks_missed": [
+    "expected notes shown"
+   ],
+   "ai_assisted_adjudication": "conditional pass",
+   "human_review": "not done",
+   "shown_text_keeps_every_word": true,
+   "raw_text_equals_shown_text": true,
+   "suggestions": [],
+   "needed_note": "missing",
+   "notes_by_the_model": 0,
+   "flags_by_the_application": [
+    "sentence"
+   ],
+   "usage": {
+    "input_tokens": 1104,
+    "cached_tokens": 1058,
+    "output_tokens": 39,
+    "reasoning_tokens": 0
+   },
+   "estimate_usd": 3.6e-05,
+   "provider_ms": 1036,
+   "application_ms": 3.17
+  }
+ ],
+ "phase_5_live_complete": {
+  "scenarios": {
+   "writing": 23,
+   "conversation": 10,
+   "cleanup": 13
+  },
+  "provider_requests": 52,
+  "usable_answers": 51,
+  "provider_rejections": 1,
+  "ai_assisted_verdicts": {
+   "note": "Writing per text, conversation per turn with facts and warnings, cleanup per case. Different things: the sum is a count, not an accuracy.",
+   "writing": {
+    "pass": 12,
+    "conditional pass": 9,
+    "fail": 2
+   },
+   "conversation": {
+    "pass": 10,
+    "conditional pass": 3,
+    "fail": 2
+   },
+   "cleanup": {
+    "pass": 9,
+    "conditional pass": 4,
+    "fail": 0
+   },
+   "together": {
+    "pass": 31,
+    "conditional pass": 16,
+    "fail": 4
+   }
+  },
+  "usage_based_estimate_usd": 0.111918,
+  "reserved_unknown_cost_usd": 0.17042,
+  "ledger_usd": 0.282338,
+  "billed_usd": "not known here; only the provider's dashboard shows it"
+ }
+}

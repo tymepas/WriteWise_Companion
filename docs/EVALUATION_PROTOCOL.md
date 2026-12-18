@@ -47,6 +47,8 @@ With two result files it shows pairs, unlabelled, in random and balanced order. 
 
 **Waiting for the owner:** [blind-review.md](phase-4-evaluation/blind-review.md) from Phase 4B is unscored and its key unopened (the framework refuses to open that file); the labels of ten conversation scenarios; the release criteria. All of it is in [owner-review.md](phase-5-evaluation/owner-review.md).
 
+**Limits of the blinding (18 Dec 2026).** `docs/phase-4-evaluation/blind-review-key.json` belongs to the Phase 4B blinded review: it says which reply of each pair came from the old code and which from the new. It is **not** a private held-out answer key, and it holds no semantic labels. It has been tracked by Git since 16 Dec 2026 and is part of a public repository, so anybody, any program and any agent can read it; the blinding rests only on the reviewer not opening it first, and on the evaluation framework refusing to. A score sheet filled in by someone who may have seen the key is not a blind review. Keys made by `python -m evaluation review` go to `evaluation/local/review-keys/`, which Git ignores but programs and agents on this computer can read. The dataset `phase4-heldout` is tracked and known to the development agent: despite its name it is a regression set, not independent evidence. **Future private held-out labels and answer keys stay outside the public repository and out of reach of the implementation agent** ([three sets](RELIABILITY_ROADMAP.md#how-it-is-proved)). The existing key stays where it is, unopened; history is not rewritten.
+
 ## Release criteria and live batches
 
 | | |
@@ -54,10 +56,12 @@ With two result files it shows pairs, unlabelled, in random and balanced order. 
 | Proposed release criteria with reasons, none approved | [owner-review.md](phase-5-evaluation/owner-review.md#4-release-criteria) |
 | Writing Studio, live, complete: 1A, 1B and the recovery batch, 23 answers; human review open | [writing-baseline.md](phase-5-evaluation/writing-baseline.md), plan [live-batch-1a-1b.md](phase-5-evaluation/live-batch-1a-1b.md) |
 | Conversation Studio, live, complete: 2A and 2B, 15 answers; formal human review open | [conversation-baseline.md](phase-5-evaluation/conversation-baseline.md), prepared in [conversation-review.md](phase-5-evaluation/conversation-review.md) |
-| Smart Dictation cleanup: the 13 cases, what the checks can and cannot judge, checklist; ends at the first potential critical failure; not approved to run | [cleanup-review.md](phase-5-evaluation/cleanup-review.md) |
+| Smart Dictation cleanup, live, complete: 13 answers; human review open | [cleanup-baseline.md](phase-5-evaluation/cleanup-baseline.md), prepared in [cleanup-review.md](phase-5-evaluation/cleanup-review.md) |
+| All three together | [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md) |
+| Proposed proof and aims for the repairs | [RELIABILITY_ROADMAP.md](RELIABILITY_ROADMAP.md#how-it-is-proved) |
 | The first plan for all 23, historical | [live-batch-1-writing.md](phase-5-evaluation/live-batch-1-writing.md) |
 
-Conversation Studio has run; cleanup comes later, with its own approval:
+Both have run, each with its own approval:
 
 | | Conversation Studio | Cleanup |
 |---|---|---|
@@ -68,7 +72,7 @@ Conversation Studio has run; cleanup comes later, with its own approval:
 | Requests | 15 | 13 |
 | Model, effort | `gpt-6.1-terra`, low | `gpt-6-luna`, low |
 | Output limit | 4,000 (application: 8,000; no recorded turn needed more than 500) | 3,000 (6,000) |
-| Expected cost | $0.05 to $0.09; was $0.028 | under $0.01 |
+| Expected cost | $0.05 to $0.09; was $0.028 | under $0.01; was $0.0007 |
 | Worst case of all requests; ceiling | $0.62; **$0.12 and $0.18** | $0.03; **$0.05** |
 
 Prices per million tokens (input, cached, cache write, output): `gpt-6.1-terra` $1, $0.05, $1.25, $5; `gpt-6-luna` $0.10, $0.01, $0.125, $0.50. Official page, Standard, read on 16 Dec 2026; check again on the day.

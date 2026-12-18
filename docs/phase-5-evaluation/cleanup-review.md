@@ -1,5 +1,7 @@
 # Smart Dictation cleanup: review before the live evaluation
 
+> **It has run since,** on 18 Dec 2026 with the owner's approval, which is used up: [cleanup-baseline.md](cleanup-baseline.md). The text below is as it was written before.
+
 **For the owner. Nothing has been sent, no approval exists.** The owner has accepted the configuration **for preparation only.** Plan: [phase-5-cleanup.json](../../evaluation/plans/phase-5-cleanup.json), changed in one point: it ends at the first potential critical failure. Test set: `cleanup-dev` 1.1.0 (`6d36ad750415e0a2…`), unchanged. [Decisions](#decided-by-the-owner).
 
 **Text only.** The model gets a written transcript and returns a tidied one. No microphone, no recording, no speech recognition. Accepting and reversing suggestions happens in the browser and is **not** tested by this; that has its own Jest and Playwright tests. So the result will not be a validation of Smart Dictation from end to end.

@@ -1,6 +1,6 @@
 # Reliability roadmap: defects, order of work, proof
 
-18 Dec 2026. **The owner accepted this sequence on 18 Dec 2026** ([decisions](#decided-by-the-owner-18-dec-2026)). **No stage has been started.** Stage 0 may be proposed once this documentation checkpoint is published, and begins only when the owner has authorised its exact scope. Stages 1 to 5 each need a separate implementation approval. The feature freeze stays until the owner lifts it stage by stage. Why this shape and not an engine: [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md). What was measured: [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md). Every defect in detail: [evaluation report](PHASE_5_EVALUATION_REPORT.md#defects).
+18 Dec 2026. **The owner accepted this sequence on 18 Dec 2026** ([decisions](#decided-by-the-owner-18-dec-2026)). **Stage 0 was authorised and done on 20 Dec 2026** (tests and development cases only, no repair: [stage-0-regression-foundation.md](phase-5-evaluation/stage-0-regression-foundation.md)); the owner's decisions of that day are [below](#decided-by-the-owner-20-dec-2026). **No repair stage has been started.** Stages 1 to 5 each need a separate implementation approval. The feature freeze stays until the owner lifts it stage by stage. Why this shape and not an engine: [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md). What was measured: [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md). Every defect in detail: [evaluation report](PHASE_5_EVALUATION_REPORT.md#defects).
 
 ## The defects, sorted
 
@@ -113,7 +113,7 @@ Found and needlessly flagged are always given **together.** A repair that only s
 |---|---|---|---|---|
 | **Every stage** | all existing tests; no unexpected difference in the replays; no more misses **and** no more needless warnings in any older set, or each one explained and accepted; no new request or wait | | | the owner accepts the stage |
 | **1** | L5-04 right, no wrong note in L5-09; **every real claim of finished work is still flagged** | withdrawals at least 95%, with nothing removed that was not meant | withdrawn facts shown as the user's: at most 5% of 60 | |
-| **2** | **no offered suggestion that loses a "not" or a condition, or adds an unsaid figure, in any known damaged answer,** unless it is the speaker's own correction. All 25 right corrections stay: 15 listed and 10 applied silently | unsupported name substitutions offered: 0; other harmful offers at most 3 of the 35 | harmful offers at most 5% of 60; right corrections lost: at most 5% | read 13 live cases again |
+| **2** | **no offered suggestion that loses a "not" or a condition, or adds an unsaid figure, in any known damaged answer,** unless it is the speaker's own correction. All 25 right corrections stay: 15 listed and 10 applied silently | unsupported name substitutions offered: 0; other harmful offers at most 3 of the 32 classified harmful, the 2 uncertain ones reported apart (owner, 20 Dec 2026; was "of the 35", an estimate). An intermediate aim, not release acceptance | harmful offers at most 5% of 60; right corrections lost: at most 5% | read 13 live cases again |
 | **3** | L5-03 and L5-07 right; C5-038 still flagged | missed at most 2 of 43 (today 5) and flagged at most 5 of 36 (today 10); hard ones at most 10 of 100 (today 16) | missed at most 3% of 100 ordinary ones, at most 10% of hard ones; **taken back and not flagged: 0 in at least 30;** needless at most 5% ordinary, 10% plain permissions | |
 | **4** | no changed figure without a note | no invented place, step, offer or qualification in the Expand and e-mail cases | at least 60 live texts: no change of meaning without a note | at least 80% "would send", no more wrong notes than one in ten texts |
 | **5** | a clean text may come back unchanged | 4 of 5 notes useful, at most 1 needless in 10 clear texts | the same | usefulness |
@@ -238,6 +238,20 @@ No language option, runtime behaviour or interface was changed by this decision.
 - Formal human review; independent validation on the private set (stage 6).
 - Separate validation of speech recognition.
 - Final acceptance by the owner.
+
+### Decided by the owner, 20 Dec 2026
+
+After Stage 0. Recorded and tested in [stage-0-regression-foundation.md](phase-5-evaluation/stage-0-regression-foundation.md#decided-by-the-owner-20-dec-2026); **nothing is implemented,** and stages 1 to 5 still need their own approval. Where a figure or sentence above differs, this section holds; the text above stays as it was written.
+
+- **Stage 0** is accepted conditionally as the regression foundation. Its 273 expected failures are assertions about known defects, not 273 defects, and are never counted as passing tests.
+- **The 50 historical offers:** 32 harmful, 11 legitimate, 5 harmless, 2 uncertain (AI-assisted labels). These replace "about 35 harmful" wherever it stands above. Offers 26 and 48 stay uncertain and are not treated as verified safe corrections. The final requirement is that no known harmful correction is offered as a verified safe suggestion.
+- **Withdrawal and omission:** a clear withdrawal removes the fact from the user-confirmed context. Leaving a fact out of the reply does not make it false. An unclear withdrawal that may concern several facts deletes none of them: their origin is kept, they are not reused as confirmed until the user has said which is meant, and the user is asked. The two decoy instructions that fail today are in the proposed scope of stage 1.
+- **Authorisation:** a general statement ("We refund within 5 days") does not authorise a commitment for the case at hand, and "I can" does not authorise "I will". Ability, willingness, doubt, policy and an explicit commitment are kept apart. P5-07 and P5-04 stay coupled in stage 3.
+- **Dictation corrections:** the speaker's own corrections and justified terms stay. A lost "not", condition, doubt or fact is not offered merely because the lost words are named; a correction by the speaker is different from a deletion the model inferred. High-impact changes (obligations, "not", conditions) are never applied silently and need stronger explicit confirmation. A name elsewhere in the transcript supports a correction and does not prove it; unsupported name substitutions stay withheld. A useful note where a withheld correction leaves a material ambiguity, none for formatting.
+- **Final-text checks:** condition preservation is in the proposed scope of stage 2.
+- **Hard commitments:** the aim of at most 10 of 100 stays.
+- **Private set:** not written or seen by the implementation agent; separate authors, independent review, labels approved by the owner, kept outside the public repository.
+- **Evidence checks:** files that hold review keys are checked by size and time stamp only, unless the owner authorises more.
 
 ### Still open
 

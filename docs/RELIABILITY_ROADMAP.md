@@ -1,5 +1,7 @@
 # Reliability roadmap: defects, order of work, proof
 
+**Update, 20 Dec 2026 (later the same day): stages 1 to 5 are implemented and tested offline, accepted by the owner as a development candidate and committed locally in two commits (not pushed); nothing is validated independently or run against a model.** The owner authorised them as one coordinated implementation with offline verification (6A) and preparation of validation (6B). What was done, what it shows and what it does not: [stages-1-6a-implementation.md](phase-5-evaluation/stages-1-6a-implementation.md); what comes next: [stage-6b-validation-plan.md](phase-5-evaluation/stage-6b-validation-plan.md). Summary at the [end of this page](#stages-1-to-5-implemented-offline-20-dec-2026). Everything below this paragraph is kept as it was written.
+
 18 Dec 2026. **The owner accepted this sequence on 18 Dec 2026** ([decisions](#decided-by-the-owner-18-dec-2026)). **Stage 0 was authorised and done on 20 Dec 2026** (tests and development cases only, no repair: [stage-0-regression-foundation.md](phase-5-evaluation/stage-0-regression-foundation.md)); the owner's decisions of that day are [below](#decided-by-the-owner-20-dec-2026). **No repair stage has been started.** Stages 1 to 5 each need a separate implementation approval. The feature freeze stays until the owner lifts it stage by stage. Why this shape and not an engine: [COMMUNICATION_INTEGRITY.md](COMMUNICATION_INTEGRITY.md). What was measured: [phase-5-baseline.md](phase-5-evaluation/phase-5-baseline.md). Every defect in detail: [evaluation report](PHASE_5_EVALUATION_REPORT.md#defects).
 
 ## The defects, sorted
@@ -252,6 +254,28 @@ After Stage 0. Recorded and tested in [stage-0-regression-foundation.md](phase-5
 - **Hard commitments:** the aim of at most 10 of 100 stays.
 - **Private set:** not written or seen by the implementation agent; separate authors, independent review, labels approved by the owner, kept outside the public repository.
 - **Evidence checks:** files that hold review keys are checked by size and time stamp only, unless the owner authorises more.
+
+### Stages 1 to 5 implemented, offline (20 Dec 2026)
+
+Development figures on the cases the repairs were made with. They are not independent evidence and not a live result. Details and limits per defect: [stages-1-6a-implementation.md](phase-5-evaluation/stages-1-6a-implementation.md).
+
+| Stage | Result | Against the aim on development cases |
+|---|---|---|
+| 1 | 85 of 85 expected failures resolved. L5-04 right, no wrong note in L5-09, all 19 real claims of finished work still flagged | withdrawals: 59 of 59 assertions; nothing removed that was not meant |
+| 2 | 103 of 103 resolved (the Hindi-number case included, as the owner decided) | harmful offers 0 of 32 (aim: at most 3); unsupported name substitutions 0; legitimate corrections 11 of 11; the 2 uncertain ones not offered |
+| 3 | 82 of 85 resolved; RV-033, RV-039 and S0-07-04 stay open | missed 0 of 43 (aim at most 2); needless **8 of 36 (aim at most 5: not met**, since a present-tense plan always carries a note; 5 before that decision); hard ones 2 of 100 (aim at most 10); L5-03 right, the warning of L5-07 right, C5-038 still flagged |
+| 4 | prompts grounded; findings for ten kinds of word-level change | 29 of 34 seeded changes pointed at, 0 of 36 good answers flagged; on fresh text 13 of 90 faithful texts flagged at first contact. Invented content without a figure, date or promise is not found: **P5-05 is not closed** |
+| 5 | unchanged text allowed, suggestion optional, distinct error messages, the application's own notes | 3 of the 5 known notes by rule (aim 4, **not met offline**); 0 needless on 53 clear texts |
+| 6A | combined candidate, final files: backend 3,398 passed with 15 strict expected failures (3 of the original 273, 1 known limit, 11 permitted replies that are not quiet), evaluation tests 562, Jest 316, Playwright 111, integrated 9; replay of 91 recorded answers with 0 unexpected differences; 0 provider requests. Four independent AI reviews. The first found two serious defects (present-tense permission too wide; facts stuck waiting). The second and third found that the repairs were themselves defective, in part worse than `6553d1c`; the present-tense rule was rebuilt so that it lists nothing (every word of the reply is the user's and every word of the user's plan comes back). The fourth found that the rule still let 186 of 303 over-promising replies pass in silence where `6553d1c` warned. Since then permission that rests only on a present-tense plan always carries a note; P5-07 is half closed (the right note and the ledger, not silence). | |
+
+The private-set and people columns of ["When a stage is done"](#when-a-stage-is-done-proposed) are **all still open**. No release blocker is settled.
+
+**Final check before the commit (20 Dec 2026):** [section 10 of the implementation report](phase-5-evaluation/stages-1-6a-implementation.md#10-final-verification-before-the-commit-20-dec-2026). What it adds to this roadmap:
+
+- **A lesson for stage 6B.** Three rounds of listing what a present-tense sentence must not be (a doubt, a habit, somebody else) were each beaten by the next reviewer. A rule that says what has to be there held better than a list of what must not. The private set should hold many phrasings per defect, not one.
+- **Sending is not arriving (owner, 20 Dec 2026).** The frozen case S0-07-04 lets "Floor plan goes out tonight" stand for "You will have the floor plan tonight". The fixture was not touched; its reply check is an open expected failure again, and the corrected expectation is in a test file of its own, which the owner approved (section 10.9).
+- **A plan in the present tense is never accepted in silence.** It is read as the user's and the reply is pointed at with a note that shows both sentences. The owner approved this for the development checkpoint on 20 Dec 2026 as a precaution, not as proof of authorisation; the aim of at most 5 needless notes of 36 stays (8 now). The 11 Stage 0 replies that expect silence and carry the note are counted twice over: original assertion met, silence open (section 10.11).
+- **Still open, release blockers as before:** RV-033 and RV-039; the pinned limit of P5-03; a wider or stronger promise after the user's own "will"; a changed fee amount; "9:00" to "21:00"; meaning-changing dictation corrections outside the word lists and unsupported lowercase names; P5-05 (W5-22-type additions); P5-09 at 3 of 5. None is accepted as a production exception.
 
 ### Still open
 

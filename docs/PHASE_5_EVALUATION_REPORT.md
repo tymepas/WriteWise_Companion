@@ -378,6 +378,20 @@ The trial patches of the assessment were scratch-copy experiments, not accepted 
 
 **Same building blocks, different rules.** One validator for all three would be wrong: what is a fault in a transcript is the purpose of a rewrite. To be examined first: can the pieces be shared without making any feature worse, measured on the existing sets of all three? Is a list of words enough, or is a model as a second reader needed, and what would that cost? Phase 5 measures; this would be work after it, with the owner's approval.
 
+## Reliability candidate, 20 Dec 2026 (offline only)
+
+Stages 1 to 5 of the [roadmap](RELIABILITY_ROADMAP.md) were implemented and checked offline on top of `6553d1c`: [stages-1-6a-implementation.md](phase-5-evaluation/stages-1-6a-implementation.md). **The results above are the accepted baseline and are not replaced by it.** The candidate has no live result: no model has seen the changed prompts or code. A final check before the commit (section 10 of that report) found and repaired further defects and changed how a plan in the present tense is treated: read as the user's, and pointed at with a note every time. 270 of the 273 Stage 0 expected failures are resolved, not 271: S0-07-04 is open again.
+
+| Defects | State in the candidate |
+|---|---|
+| P5-02, P5-18, P5-20, P5-21, P5-22, P5-01, P5-04, P5-06, P5-07, P5-19 | complete for development: the known cases are right, near misses are kept (270 of the 273 Stage 0 expected failures resolved) |
+| P5-03, P5-05, P5-08, P5-09 | partially: see the limits in the implementation report |
+| P5-13, P5-14, P5-15, P5-16, P5-17 | implemented and tested offline; what a model does with the changed prompts is unverified |
+| P5-10, P5-12 | unchanged |
+| P5-11 | open again: the candidate is not measured live |
+
+Free evaluation of the candidate: 1,269 requests answered locally, 0 sent. Replay of the 91 recorded answers: 61 the same, 30 differences that are classified (25 exactly as pinned on 16 Dec; 5 new or changed and intended, in `evaluation/datasets/replay-expectations-stages-1-5.json`), 0 unexpected. Several tests in `evaluation/tests/` that pinned a defect or a published figure now pin the candidate's value, with the old one in a comment. Next evidence: [stage-6b-validation-plan.md](phase-5-evaluation/stage-6b-validation-plan.md).
+
 ## Measured, and how
 
 | | Really measured | Replay only | Scripted answers only | Needs a live run | Needs a person |

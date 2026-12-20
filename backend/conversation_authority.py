@@ -16,7 +16,7 @@ English word patterns, not understanding. When in doubt the answer is "not autho
 user a warning; it never blocks or changes a reply.
 """
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional, Set, Tuple
 
 from conversation_commitments import only_says_possible, promising
@@ -42,7 +42,7 @@ OTHERS = re.compile(
     r"(?:want|expect|say|think|believe|assume|insist|demand|claim|require|hope|need|know|will|shall|must|should|would|said|mentioned"
     r"|told|wrote|asked|promised|wanted|expected|are|is|were|was|have|has|had)\b"
     r"|\b(?:they|he|she|you)['’](?:ll|re|ve|d|s)\b"
-    r"|\b(?!(?:we|i|and|have|has|already)\b)\w+\s+(?:has\s+|have\s+)?(?:already\s+)?(?:promised|told|assured|informed)\s+(?:them|him|her|me|us|the \w+)\b"
+    r"|\b(?!(?:we|i|and|have|has|already)\b)\w+\s+(?:has\s+|have\s+)?(?:already\s+)?(?:promised|told|assured|informed|guaranteed)\s+(?:them|him|her|me|us|the \w+)\b"
     r"|\bthe (?:client|customer|sender|manager|supplier|vendor|agency|team lead)\s+"
     r"(?:will|shall|can|must|should|would|said|told|wrote|asked|promised|wanted|expected|is|was|has)\b"
     r"|(?<!\bi )(?<!\bwe )\b(?:said|wrote|told (?:me|us)|asked (?:me|us))\b", re.IGNORECASE)
@@ -67,9 +67,13 @@ _OTHER_DOER = re.compile(
 _OUTSIDE_DOER = re.compile(
     r"\bour\s+(?:\w+\s+)?(?P<who>supplier|vendor|contractor|subcontractor|courier|bank|landlord|agency)s?(?:\s+(?:will|shall|can|is|are)\b|['’]ll\b)",
     re.IGNORECASE)
+# "The insurance company will cover it", "head office will decide": not the user's side doing it.
+_NAMED_OUTSIDER = re.compile(
+    r"\b(?:(?:the|their|your|his|her|my)\s+)?(?P<who>insurance company|insurer|bank|landlord|council|court|ministry|government|airline|embassy"
+    r"|head office|headquarters|tax office|notary|authorit(?:y|ies))(?:\s+(?:will|shall|is going to)\b|['’]ll\b)", re.IGNORECASE)
 _REPORTS_AT_END = re.compile(r"\b(?:say|says|said|wrote|told (?:me|us)|asked|claims?|quote)\s*$", re.IGNORECASE)
 # Conditions and guesses. They support a reply that carries a condition or a hedge of its own, and nothing firmer.
-_WHEN_SOMETHING = r"(?:when|after|as soon as|once)\s+(?:they|he|she|you|we|i|it|the|their|your|his|her)\b"
+_WHEN_SOMETHING = r"(?:(?<!\bis )(?<!\bwas )(?<!['’]s )when|after|as soon as|once)\s+(?:they|he|she|you|we|i|it|the|their|your|his|her)\b"
 _CONDITION = re.compile(
     rf"\b(?:if|unless|provided|assuming|depend(?:ing|s)|subject to|as long as|once|in case|pending|only (?:if|with|after|when|once)|on (?:the )?condition|weather permitting"
     rf"|after (?:payment|approval|receipt|delivery|signature)|{_WHEN_SOMETHING})", re.IGNORECASE)
@@ -87,13 +91,115 @@ _GRANTS = re.compile(
     r"|\b(?:we|i)(?:\s+(?:are|am)|['’](?:re|m))\s+\w+ing\b|\b(?:is|are)\s+(?:coming|arriving|on (?:its|the|their) way)\b|\b(?:happy|glad|willing|ready|prepared)\s+to\b"
     r"|^\W*(?:(?:please|also|then|just|and|actually|now|instead)\s+)*(?:offer|accept|approve|refund|reimburse|send|share|schedule"
     r"|book|bring|give|provide|pay|deliver|arrange|waive|credit)\b", re.IGNORECASE)
+# The same in the present tense, as people write it: "floor plan goes out tonight", "we pay on the 28th", "if they send a
+# photo we refund half". It is a plan for this case only with a day or an hour of its own, or under a condition about
+# the people concerned. "Normally we refund within 5 days" and "we refund within 5 days" describe what is usual: a
+# reply may repeat them, and may not turn them into "we will refund you within 5 days".
+_PLAN_VERB = (r"(?:pay|deliver|refund|send|ship|upload|post|mail|email|call|reply|respond|meet|sign|collect|return|finish|complete|release"
+              r"|publish|launch|start|begin|fix|repair|replace|install|share|provide|submit|transfer|reimburse|credit|give|bring|visit|cover"
+              r"|book|close|open|leave|arrive|come|go|cancel|hold|translate|print|test|review|prepare|deploy|order|issue|attend|join|present"
+              r"|check|update|move|deliver|dispatch|forward|pick up|drop off)")
+_WEEKDAY = r"(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?"
+_PRESENT_PLAN = re.compile(
+    rf"\b(?:we|i)\s+(?:(?:also|then|still|now|both)\s+)?(?P<verb>{_PLAN_VERB})\b(?!\s+(?:to|that|whether)\b)"
+    r"|\b(?P<verb2>go(?:es)?(?=\s+(?:out|up|live)\b)|ships|arrives|follows|leaves|lands|launches|reopens|(?<=\bit )ship|(?<=\bthey )ship)\b"
+    r"|\b(?:is|are)\s+(?:(?:still|now|also)\s+)?(?P<verb3>on|at|due|scheduled|planned|set|booked|fixed)\b", re.IGNORECASE)
+_HABIT = re.compile(
+    r"\b(?:normally|usually|typically|generally|always|often|sometimes|mostly|as a rule|in general|by default|policy|standard practice|tend to"
+    r"|every|each|whenever|customers|clients|people|anyone|everyone|guests|members|users|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b"
+    # "we review applications on the 5th", "we pay suppliers on the 28th": what is done with such things in general
+    rf"|\b(?:we|i)\s+{_PLAN_VERB}\s+(?!us\b|this\b|its\b)[a-z]+s\b(?!\s+(?:of|for|to)\s+(?:the|this|that|your|their)\b)"
+    # "we ship Monday to Friday", "we deliver on Monday and Thursday", "we pay all invoices on the 28th": a timetable
+    rf"|\b{_WEEKDAY}\b\s*(?:to|through|thru|till|until|[-–—]|and|or|,)\s*(?:on\s+)?{_WEEKDAY}\b"
+    r"|\ball\s+(?!the\b|of\b|our\b|your\b|these\b|those\b|\d|two\b|three\b|four\b|five\b)[a-z]+s\b", re.IGNORECASE)
+# A guess or something past is no plan: "we ship on Friday, I think", "the launch was planned for March 3".
+_NO_PLAN = re.compile(
+    r"\b(?:maybe|perhaps|possibly|probably|might|hopefully|hope|hoping|think|believe|expect|guess|suppose|should|ideally|try|trying|aim"
+    r"|not sure|unsure|likely|was|were|had|used to|yesterday|last (?:week|month|year|time)"
+    # a reservation ("tentatively", "in principle", "depending on cash flow"), a choice ("tonight or tomorrow"), and the
+    # user's own "no it doesn't" in the same breath
+    r"|tentative(?:ly)?|provisional(?:ly)?|in principle|in theory|supposedly|reportedly|apparently|presumably|roughly|approximately"
+    r"|more or less|give or take|depending|depends|fingers crossed|touch wood|with luck|as far as (?:i|we) know|at the earliest|if all goes well"
+    r"|or|either|no,? (?:it|we|they|that|he|she) (?:does|do|is|are|will|did|wo)(?:n['’]?t| not))\b", re.IGNORECASE)
+_ONE_OFF = re.compile(r"\b(?:they|he|she|you|them|him|her|this|that|the)\b", re.IGNORECASE)
+
+
+def _own_day(found) -> set:
+    """Dates that name a day or an hour. "Within 5 days" is how long something usually takes."""
+    return {when for when in found if not re.match(r"(?:with)?in\b", when)}
+
+
+# Whose plan it is. "The supplier ships on Monday" and "their invoice goes out on Monday" are about somebody else.
+_SOMEONE_ELSES = re.compile(
+    r"\b(?:their|his|her|your)\s+\w+|\b(?:supplier|vendor|courier|client|customer|bank|landlord|agency|contractor|carrier|manufacturer|printer"
+    r"|notary|insurer|sender|tenant|buyer|seller|competitor|partner|they|he|she)s?\b", re.IGNORECASE)
+
+
+# "Refunds go out on Friday": a kind of thing, not this one. "The refunds go out on Friday" is this case.
+_THIS_ONE = re.compile(r"\b(?:the|this|that|these|those|both|it|they|\d+)\b", re.IGNORECASE)
+# A "no" of the user in another sentence than the plan: "do not commit to a date", "don't put a day on it", "they must
+# not know when it leaves". Which of these is about the plan is not for word rules to decide, so each of them switches
+# the reading of the present tense off, and the reply gets the warning it got before this rule existed. (One search per
+# sentence, without a wildcard: the first version of this rule took 17 s on 8,000 characters without a full stop.)
+_NO_COMMITMENT = re.compile(
+    r"\b(?:not|never|nothing|nobody|avoid\w*|refrain\w*|without|hold off|stop|no(?!\s+(?:problem|worries|need|idea|doubt|rush|later))\b)\b|n['’]t\b",
+    re.IGNORECASE)
+# A label or a quotation mark in front: "John: the order ships on Monday", "Their email: ...", "> The order ships ...".
+_LABELLED = re.compile(r":(?!\d)|^\W*[>|#*]")
+# Words of the user after the plan that may be about it, and that nothing here understands: "ignore the shipping date",
+# "it slipped a week". What is not understood withdraws the permission. It never gives one.
+_ABOUT_IT_AGAIN = re.compile(
+    r"\b(?:ignore|forget|scratch|disregard|slipp\w*|postpon\w*|moved?|chang\w*|cancel\w*|no longer|not any ?more|wrong|mistake|instead|rather)\b",
+    re.IGNORECASE)
+# "Them: the order ships on Monday" is the other side's line, pasted in.
+_THEIR_LINE = re.compile(r"^\W*(?:them|they|he|she|him|her|client|customer|sender|supplier|vendor|buyer|seller|landlord|tenant)\s*:", re.IGNORECASE)
+# Who does it, where the present tense names somebody: "Ravi ships the order on Monday", "the lawyer's letter goes out
+# on Monday". The reply may say that it happens, and may not say "we will".
+_PRESENT_DOER = re.compile(
+    rf"^\W*(?:(?:the|my|our|your|their|his|her|an?)\s+)?(?:[\w-]+\s+){{0,2}}?(?P<who>[\w-]+)\s+(?:{_PLAN_VERB})(?:e?s)\s+"
+    r"(?:the|a|an|your|our|my|their|his|her|this|that|these|those|all|both|\d+)\b", re.IGNORECASE)
+_POSSESSOR = re.compile(r"\b(?P<who>[\w-]+)['’]s\s+(?:[\w-]+\s+){0,2}?[\w-]+\s*$", re.IGNORECASE)
+_NO_DOER = frozenset("it this that which who everything nothing team office staff company side today tonight tomorrow week month year "
+                     "monday tuesday wednesday thursday friday saturday sunday morning evening".split())
+_NO_TIME_OWNER = frozenset("today tonight tomorrow week month year monday tuesday wednesday thursday friday saturday sunday morning evening it".split())
+_FIRST_PERSON = re.compile(r"\b(?:we|i|our|my|us|me)\b", re.IGNORECASE)
+
+
+def _present_doer(clause: str) -> str:
+    """Somebody else who does what a plan in the present tense says, or ""."""
+    match = _PRESENT_DOER.search(clause)
+    if not match:
+        verb = next((found for found in _PRESENT_PLAN.finditer(clause) if found["verb2"]), None)
+        match = _POSSESSOR.search(clause[:verb.start()]) if verb else None
+        return match["who"].lower() if match and match["who"].lower() not in _NO_TIME_OWNER else ""
+    who = match["who"].lower()
+    return "" if who in _NO_DOER else who
+
+
+def _plans(clause: str, for_this_case: bool) -> bool:
+    """`for_this_case` is asked once for the sentence (_for_this_case), the verb for each of its clauses."""
+    if not for_this_case:
+        return False
+    # "We pay on the 28th" is the user's own plan. A thing that "goes out" is theirs unless it is somebody else's, and
+    # only if it is this thing ("the refund goes out"), not a kind of thing ("refunds go out").
+    return any(match["verb"] or (not _SOMEONE_ELSES.search(clause[:match.start()]) or bool(_POSSESSOR.search(clause[:match.start()])))
+               and (not (match["verb2"] or "").lower() == "go" or bool(_THIS_ONE.search(clause[:match.start()])))
+               for match in _PRESENT_PLAN.finditer(clause))
+
+
+def _for_this_case(sentence: str, condition: str) -> bool:
+    if _HABIT.search(sentence) or _NO_PLAN.search(sentence) or _THEIR_LINE.match(sentence) or _LABELLED.search(sentence):
+        return False
+    return bool(_own_day(times(sentence))) or bool(condition) and bool(_ONE_OFF.search(condition))
+
+
 # "I have to ask my manager" says what the user is going to do. With a date it is an obligation, not a promise:
 # "we need to finish by Friday" does not authorise "we will finish by Friday".
 _INTENDS = re.compile(r"\b(?:we|i)\s+(?:still\s+|also\s+)?(?:need|have)\s+to\b", re.IGNORECASE)
 _PLEDGE = re.compile(r"\b(?:commit\w*|promis\w*|guarantee\w*|confirm\w*|agree\w*|pledge\w*|offer\w*)\b", re.IGNORECASE)
 # A refusal without "not", or without its apostrophe: "I doubt we will", "it will be impossible", "dont say".
 _DOUBTS = re.compile(
-    r"\b(?:unable|impossible|unlikely|(?<!no )(?<!without )doubt\w*|not sure|(?:hard|difficult) to|struggl\w+|fail to|tight|tough|a stretch|optimistic|broken|unavailable|sold out|against|nobody|no one|(?:was|were) going to|postponed|delayed|cancell?ed|called off"
+    r"\b(?:unable|impossible|unlikely|a long shot|(?<!no )(?<!without )doubt\w*|not sure|(?:hard|difficult) to|struggl\w+|fail to|tight|tough|a stretch|optimistic|broken|unavailable|sold out|against|nobody|no one|(?:was|were) going to|postponed|delayed|cancell?ed|called off"
     r"|(?:are|is|was|were|wo|ca|do|does|did|have|has|could|would|should)n['’]?t)\b|\bmiss(?:ed)?\s+(?:the|this|that|our|your)\b", re.IGNORECASE)
 _NO_DOUBT = re.compile(r"\b(?:no doubt|without (?:a |any )?doubt|no problem|not a problem|no worries)\b", re.IGNORECASE)
 _ASKS_THE_ASSISTANT = re.compile(r"^\W*(?:please\s+)?(?:can|could|would|will) you\s+(?:please\s+|also\s+)?", re.IGNORECASE)
@@ -102,9 +208,16 @@ _TAKES_IT_BACK = re.compile(
     r"\b(?:scratch|cancel|forget|undo|withdraw|retract|drop|scrap) (?:that|it|this)\b|\bhold (?:off|on)\b|\bnever ?mind\b|\bchanged my mind\b|\bforget what i\b|\bignore (?:that|what i)\b|\bleave (?:that|it) out\b"
     r"|\btake (?:that|it|this) (?:back|out)\b|\b(?:do not|don['’]?t) (?:say|promise|commit to|confirm|include|mention|send|do) (?:that|it|this)\b"
     r"|\b(?:that|it|this)(?:['’]s| is) (?:not|no longer) (?:possible|happening|true|right|correct|going to)|\b(?:that|this)(?:['’]s| is| was) (?:wrong|impossible|off)\b"
-    r"|\b(?:take out|remove|drop|delete|leave out) (?:the|that|any|our|my) (?:\w+ )?(?:date|deadline|commitment|promise)\b", re.IGNORECASE)
+    r"|\b(?:take out|remove|drop|delete|leave out) (?:the|that|any|our|my) (?:\w+ )?(?:date|deadline|commitment|promise)\b"
+    # "we can no longer honour that", "that offer is off the table"
+    r"|\bno longer (?:honou?r|keep|hold|offer|do|stand by|guarantee|promise|manage) (?:that|it|this)\b"
+    r"|\b(?:that|this|it|(?:that|this|the|our) (?:offer|deal|promise|commitment|plan|quote))(?:['’]s| is| are)? (?:now )?off the table\b"
+    r"|\b(?:that|it|this) (?:no longer|doesn['’]t|does not|won['’]t|will not) (?:stands?|holds?|appl(?:y|ies)|works?)\b", re.IGNORECASE)
+# "Leave Thursday out of it", "take Thursday out": the date is no longer promised. What was promised without it still is.
+_DATE_OUT = re.compile(r"^\W*(?:(?:please|actually|ok|okay|so)\W+)*(?:leave|take|keep|drop|skip|remove|forget|scrap|scratch)\b[^.]*\bout\b"
+                       r"|^\W*(?:(?:please|actually|ok|okay|so)\W+)*(?:drop|skip|remove|forget|scrap|scratch)\b", re.IGNORECASE)
 _WITHDRAWS = re.compile(
-    r"\b(?:cancel|withdraw|retract|revoke|take back|scrap|forget|drop|remove|undo|no longer|rather not|instead of|rather than)\b",
+    r"\b(?:cancel|withdraw|retract|revoke|take back|scrap|forget|drop|remove|undo|no longer|rather not|instead of|rather than|off the table)\b",
     re.IGNORECASE)
 # "They will receive the data on Monday" is what the user promises them, unless it is what they think or said.
 _THEY_RECEIVE = re.compile(
@@ -134,6 +247,7 @@ _SAME_ACTION = {
     "held": "hold", "met": "meet", "built": "build", "bought": "buy", "sold": "sell", "written": "write", "taken": "take", "shown": "show",
     "told": "tell", "lent": "lend", "led": "lead", "left": "leave", "driven": "drive", "drawn": "draw", "spoken": "speak", "chosen": "choose",
     "begun": "begin", "taught": "teach", "found": "find", "spent": "spend", "thrown": "throw", "hung": "hang", "laid": "lay",
+    "goes": "go", "went": "go", "gone": "go",
 }
 
 
@@ -157,16 +271,76 @@ _PLEDGE_WORDS = frozenset(_action_words(
 _ACTS = {same_word(word): group for group, words in {
     "finish": "complete finish completed done ready conclude finalise finalize wrap place",
     "give": "send deliver share provide give receive get have reach ship forward email mail post arrive come coming arriving bring submit "
-            "transfer upload hand with way inbox account follow follows",
+            "transfer upload hand with way inbox account follow follows go dispatch",
     "pay": "pay payment settle clear",
     "refund": "refund reimburse credit compensate",
     "talk": "call contact update inform notify tell respond reply answer ring phone message hear know back touch let talk speak",
     "attend": "attend join visit present there meet",
     "fix": "fix repair resolve correct",
     "handle": "handle sort arrange care",
+    "keep": "keep hold reserve save",
     "ask": "ask check find enquire inquire",
 }.items() for word in words.split()}
 # These carry no meaning of their own: "the payment will be made", "we will give you a discount", "the repair will be done".
+_NO_BESIDE: dict = {}
+
+
+def _no_beside_the_plan(sentence: str, clause: str) -> bool:
+    """A "no" in the plan's own sentence that is not part of the plan: "don't promise them anything, but we pay on the
+    28th". Not "..., not Tuesday", which only names the day it is not."""
+    key = (sentence, clause)
+    if key not in _NO_BESIDE:
+        if len(_NO_BESIDE) >= 512:
+            _NO_BESIDE.clear()
+        _NO_BESIDE[key] = any(part != clause and _NO_COMMITMENT.search(part) and not (len(part.split()) <= 3 and times(part))
+                              for part, _ in _clauses(sentence))
+    return _NO_BESIDE[key]
+
+
+_SENTENCE_WORDS: dict = {}
+
+
+def _sentence_words(sentence: str) -> Set[str]:
+    """_action_words() of one sentence of the user, read once: it is compared with every sentence of a reply."""
+    if sentence not in _SENTENCE_WORDS:
+        if len(_SENTENCE_WORDS) >= 512:
+            _SENTENCE_WORDS.clear()
+        _SENTENCE_WORDS[sentence] = _action_words(sentence)
+    return _SENTENCE_WORDS[sentence]
+
+
+_ONLY_CONFIRMS = frozenset(_action_words("confirm pleased happy glad let know inform note kindly planned scheduled"))
+# Sending is not arriving: "the order ships on Monday" does not say when it is there.
+def _forms(words: str) -> frozenset:
+    """The words as the reply's words and as its verbs are kept (some of them are left out of the content words)."""
+    return frozenset(same_word(word) for word in words.split()) | frozenset(same_word(_stem(word)) for word in words.split())
+
+
+_LEAVES = _forms("ship ships shipped dispatch dispatches post posts mail mails")
+_ARRIVES = _forms("receive receives arrive arrives reach reaches get have account inbox with deliver delivers bring hands land")
+# "Floor plan goes out tonight" says when it is sent, not when the recipient has it (the owner's policy of 20 Dec 2026).
+# The frozen Stage 0 case S0-07-04 expects "you will have the floor plan tonight" to pass; it is kept as it is and is
+# an open expected failure again (see backend/tests/test_policy_sending_is_not_arriving.py).
+_GOES_OUT = _forms("go goes")
+_CONTRACTED = re.compile(r"['’][a-z]+$")   # "you'll", "we're" as the words are kept ("you'l"); not "everybody's" ("everybody'")
+_FRAGMENTS: dict = {}
+
+
+def _said_after_it(sentence: str, clause: str) -> Set[str]:
+    """Words of a short remark after the plan in the same sentence: "..., unconfirmed", "..., I think". Its dates
+    aside ("..., not Tuesday" is about another day)."""
+    key = (sentence, clause)
+    if key not in _FRAGMENTS:
+        if len(_FRAGMENTS) >= 512:
+            _FRAGMENTS.clear()
+        found, after = set(), False
+        for part, _ in _clauses(sentence):
+            if after and len(part.split()) <= 3:
+                found |= _action_words(part) - _action_words(" ".join(times(part)))
+            after = after or part == clause
+        _FRAGMENTS[key] = found
+    return _FRAGMENTS[key]   # "Confirm the floor plan will go out tonight": the ledger's wording
+_SAME_ACT_ANY_WORD = frozenset({"give", "pay"})   # "goes out" and "send", "pay" and "payment". Not "meet" and "visit".
 _LIGHT = frozenset(same_word(word) for word in "make do process issue offer give carry have get complete finish done".split())
 _NAME = re.compile(r"(?<=[\w,] )[A-Z][a-z]+\b")
 _ACT_NOUNS = frozenset(same_word(word) for word in "pay payment refund repair call discount".split())
@@ -188,6 +362,8 @@ _DATE_TALK = frozenset(_action_words(
     "now actually moved bring forward earlier later sooner may might could possible fine okay good date deadline one realistic would likely")) | _PLEDGE_WORDS
 
 _ALL_OF_IT = frozenset(_action_words(" ".join(_WHOLE)))
+# "Yes, Friday works for me": names the day and nothing else.
+_JUST_YES = frozenset(_action_words("yes yep yeah ok okay sure fine good works work suits suit"))
 _VAGUE = frozenset(_action_words("that this any more longer anymore sure mind what said all hold please let matter reflection second thought thoughts turns out decided broken unavailable impossible unlikely against tight tough sold"))
 _SOME_OF_IT = frozenset(_action_words(" ".join(_PART)))
 
@@ -195,6 +371,9 @@ _SOME_OF_IT = frozenset(_action_words(" ".join(_PART)))
 def _verbs(text: str, first: bool = False) -> Set[str]:
     """What is promised to happen: the verb after "will", an ongoing one, or the one an instruction opens with."""
     found = [match["verb"] for pattern in (_VERB_AFTER, _VERB_ONGOING) for match in pattern.finditer(text) if not times(match["verb"])]
+    if not found:
+        # "the floor plan goes out tonight", "we pay on the 28th"
+        found = [verb for match in _PRESENT_PLAN.finditer(text) for verb in [match["verb"] or match["verb2"]] if verb]
     if not found and first:
         found = [match["verb"] for match in [_VERB_FIRST.match(text)] if match]
     return {same_word(_stem(word)) for word in map(str.lower, found)}
@@ -274,10 +453,22 @@ class Statement:
     they_first: bool
     own: bool               # may give permission (not text from an AI suggestion)
     style: bool             # about how the reply reads, or what it leaves out
+    # What the user tied the promise to, read once for the sentence: a fee, an amount that is taken off, "both".
+    for_a_fee: bool = False
+    taken_off: frozenset = frozenset()
+    several: bool = False
+    omits: bool = False     # "leave out the raw tables": names a thing that is not to be part of it
+    plan: bool = False      # permission read from the present tense only ("it goes out tonight"), matched more strictly
 
 
 _IF = (r"(?:if|unless|once|provided|assuming|as long as|as soon as|subject to|pending|in case|only (?:if|with|after|when|once)"
        rf"|on (?:the )?condition|weather permitting|after (?:payment|approval|receipt|delivery|signature)|{_WHEN_SOMETHING})")
+
+
+# Where the statement starts that a condition without a comma belongs to: "if they send a photo we refund half".
+# At least two words have to stand between "if" and that "we": in "if we get the parts we will fix it" the first
+# "we" is the condition's own.
+_THEN_WE = re.compile(r"(?:\S+\s+){2,}?(?P<rest>(?:then\s+)?(?:we|i)(?:['’](?:ll|d|re|m)\b|\s+\S).*)$", re.IGNORECASE | re.DOTALL)
 
 
 def _split_condition(text: str) -> Tuple[str, str]:
@@ -286,14 +477,21 @@ def _split_condition(text: str) -> Tuple[str, str]:
     if first:
         return first["rest"], text[:first.start("rest")]
     later = re.search(rf"\b{_IF}\b", text, re.IGNORECASE)
-    return (text[:later.start()], text[later.start():]) if later and later.start() > 3 else (text, "")
+    if not later:
+        return text, ""
+    before, after = text[:later.start()], text[later.end():]
+    follows = _THEN_WE.match(after.lstrip()) if "," not in after else None
+    if follows:
+        rest = follows["rest"]
+        return f"{before} {rest}".strip(), text[later.start():len(text) - len(rest)]
+    return (before, text[later.start():]) if later.start() > 3 else (text, "")
 
 
 def _doer(clause: str) -> str:
     match = _OTHER_DOER.search(clause)
     if match:
         return (match["name"] or match["role"]).lower()
-    match = _OUTSIDE_DOER.search(clause)
+    match = _OUTSIDE_DOER.search(clause) or _NAMED_OUTSIDER.search(clause)
     return match["who"].lower() if match else ""
 
 
@@ -303,6 +501,31 @@ def _without_quotations(text: str) -> str:
         before = text[:match.start()]
         return f" {match['text']} " if _TOLD_TO_SAY.search(before) and not OTHERS.search(before[-60:]) else " "
     return _QUOTED.sub(keep, text)
+
+
+_NAMES_A_THING = re.compile(
+    r"^(?:(?:the|a|an|my|our|your|their|his|her|its|this|that|these|those|both|all|some|any|another|\d+)\b|[A-Z][a-z]+\b)")
+_HAS_A_VERB = re.compile(
+    r"\b(?:will|shall|can|could|would|should|may|might|must|is|are|was|were|am|has|have|had|do|does|did|needs?|goes|go|\w+n['’]t)\b|['’](?:ll|re|ve|m|s|d)\b",
+    re.IGNORECASE)
+
+
+def _clauses(sentence: str) -> List[Tuple[str, bool]]:
+    """The sentence cut into statements, each with whether it only names a second thing for the statement before it:
+    "send the price list AND THE CONTRACT TODAY". Such a part has no verb of its own and no figure."""
+    found: List[Tuple[str, bool]] = []
+    joined = ""
+    for index, part in enumerate(re.split(r"([,;:](?!\d)|\s+(?:and|but|then)\s+)", sentence)):
+        if index % 2:
+            joined = part
+            continue
+        clause = part.strip()
+        if not clause:
+            continue
+        second_thing = bool(found) and joined.strip().lower() == "and" and bool(_NAMES_A_THING.match(clause)) \
+            and not _HAS_A_VERB.search(clause) and not _PRESENT_PLAN.search(clause) and not amounts(without_times(clause))
+        found.append((clause, second_thing))
+    return found
 
 
 def _statements(said: Said) -> List[Statement]:
@@ -322,12 +545,13 @@ def _statements(said: Said) -> List[Statement]:
         plain, sentence_verbs = _plain(sentence), frozenset(_verbs(sentence))
         sentence_objects = frozenset(_objects(_action_words(sentence), set()))
         named, they_first = bool(_NAME.search(without_times(sentence))), bool(_THEY_FIRST.search(sentence))
+        for_this_case = _for_this_case(sentence, condition)
+        deducted = _TAKEN_OFF.search(sentence)
+        limits = dict(for_a_fee=bool(_FOR_A_FEE.search(sentence)), several=bool(_SEVERAL.search(sentence)),
+                      taken_off=frozenset(amounts(deducted["amount"])) if deducted else frozenset())
         previous: Optional[Statement] = None
         reported = False
-        for clause in re.split(r"[,;:](?!\d)|\s+(?:and|but|then)\s+", sentence):
-            clause = clause.strip()
-            if not clause:
-                continue
+        for clause, second_thing in _clauses(sentence):
             when = frozenset(times(_split_condition(clause)[0]))
             continues = previous is not None and not _OWN_START.match(clause)
             # "tell them not to worry" refuses nothing.
@@ -335,24 +559,28 @@ def _statements(said: Said) -> List[Statement]:
             intends = bool(_INTENDS.search(clause)) and not when
             words = frozenset(_action_words(clause))
             gives = bool(_THEY_RECEIVE.search(clause)) and not REPORTED.search(clause)
+            plan = _plans(clause, for_this_case) and not intends and not _GRANTS.search(clause)
             statement = Statement(
                 text=clause, sentence=sentence, raw=frozenset(tokens(clause)), words=words, times=when,
                 condition_times=condition_times, condition=condition,
                 plain=plain, sentence_objects=sentence_objects, sentence_verbs=sentence_verbs, named=named, they_first=they_first,
-                amounts=figures, style=style, own=said.may_authorise, verbs=frozenset(_verbs(clause, first=True)), takes_back=said.by_user and bool(_TAKES_IT_BACK.search(clause)),
-                gives_them=gives, doer=_doer(clause),
+                amounts=figures, style=style, own=said.may_authorise, omits=said.by_user and bool(_OMITS.match(clause)), **limits,
+                plan=plan, verbs=frozenset(_verbs(clause, first=True)), takes_back=said.by_user and bool(_TAKES_IT_BACK.search(clause)),
+                gives_them=gives, doer=_doer(clause) or (_present_doer(clause) if plan else ""),
                 # What it is about, without the pledge itself, the date and figures.
                 subject=frozenset(word for word in words - _PLEDGE_WORDS - _action_words(" ".join(when))
                                   if not word.isdigit() and "'" not in word and "’" not in word),
                 refuses=not comforts and (
-                    bool(NEGATION.search(clause) or _WITHDRAWS.search(clause) or _DOUBTS.search(clause)) or (continues and previous.refuses)),
+                    bool(NEGATION.search(clause) or _WITHDRAWS.search(clause) or _DOUBTS.search(clause))
+                    or bool(when) and bool(_DATE_OUT.match(clause)) or (continues and previous.refuses)),
                 requests=not intends and bool(_REQUEST.search(clause)) or (continues and previous.requests),
                 # With the user's own date it is a commitment: "reassure them and say we will finish by Monday".
                 reassures=reassures and not when,
                 others=bool(OTHERS.search(clause)) and not gives or reported or (continues and previous.others),
                 qualified=conditional or bool(QUALIFIED.search(clause)),
                 moves=bool(_MOVES.search(clause)),
-                grants=said.may_authorise and not asks and bool(intends or _GRANTS.search(clause) or (continues and previous.grants)),
+                grants=said.may_authorise and not asks and bool(
+                    intends or _GRANTS.search(clause) or _plans(clause, for_this_case) or (continues and previous.grants)),
                 offers=said.may_authorise and not asks and bool(_OFFERS.search(clause) or (continues and previous.offers)),
                 pledges=bool(_PLEDGE.search(clause) or _INABILITY.search(clause)),
                 by_user=said.by_user,
@@ -361,8 +589,72 @@ def _statements(said: Said) -> List[Statement]:
                 and not (continues and not previous.asserts),
             )
             reported = bool(_REPORTS_AT_END.search(clause)) and not _TOLD_TO_SAY.search(clause)
+            if second_thing and previous is not None and found and found[-1] is previous:
+                # The statement before it is about this thing too, on the day named with it. Only what the commitment
+                # checks read is widened; the texts, which the fact checks read, stay as they are.
+                found[-1] = replace(previous, words=previous.words | words, subject=previous.subject | statement.subject,
+                                    raw=previous.raw | statement.raw, times=previous.times | when)
             found.append(statement)
             previous = statement
+    return found
+
+
+_IT_DOES = re.compile(r"^\W*(?:(?:and|but|so|then|actually|ok|okay|yes)\W+)*(?:it|they|that|this|those|these)\b", re.IGNORECASE)
+# "Leave out the raw tables", "skip the appendix": the thing is not to be sent, whatever was said before.
+_OMITS = re.compile(
+    r"^\W*(?:(?:please|actually|ok|okay|so|and|but|also)\W+)*(?:leave out|omit|skip|drop|exclude|take out|cut|without)\b|^\W*(?:(?:please|actually|so)\W+)*leave\b.+\bout\b",
+    re.IGNORECASE)
+_AND = re.compile(r"\s*,\s*(?:and\s+)?|\s+(?:and|as well as|plus|along with|together with)\s+", re.IGNORECASE)
+# After "and": another thing ("the signed lease"), or another act on a thing ("repaint the wall"). Not "let you know".
+_ADDS_A_THING = re.compile(
+    r"^(?:the|a|an|my|our|your|their|his|her|its|this|that|these|those|both|all|some|any|another|\d+)\b"
+    r"|^(?!hope|let|thank|look|wish|trust|appreciate|apologi[sz]e|see|know)[a-z]+\s+(?:you\s+)?(?:the|a|an|your|our|my|their|this|that|another|it|them)\b",
+    re.IGNORECASE)
+_SEVERAL = re.compile(r"\b(?:both|all (?:the|of|three|four|five|\d+)|every|each of)\b", re.IGNORECASE)
+_FOR_A_FEE = re.compile(
+    r"\bfor (?:an? |the |our )?(?:[\w-]+ ){0,2}?(?:fee|charge|surcharge)\b|\bat (?:an? )?(?:extra|additional) (?:cost|charge)\b"
+    r"|\b(?:extra|additional) (?:fee|charge|cost)\b", re.IGNORECASE)
+_FEE_WORD = re.compile(r"\b(?:fees?|charges?|surcharge|cost|costs|price(?!\s+list\b)|paid|pay|payable)\b", re.IGNORECASE)
+# "There is no fee", "free of charge", "you do not need to pay anything", "we will waive the fee". Not "no worries, ...
+# for an extra fee" and not "we cannot waive the fee".
+_NO_FEE = re.compile(
+    r"\b(?:no|without(?:\s+any)?|zero)\s+(?:(?:extra|additional|delivery|further|added)\s+)*(?:fees?|charges?|surcharge|costs?)\b"
+    r"|\bfree of charge\b|\bfor free\b|\bat no (?:extra |additional )?(?:cost|charge)\b"
+    r"|(?:\bnot\b|n['’]t\b|\bnever\b|\bnothing\b)[^.!?]{0,30}\b(?:pay|paid|charge|charged|cost)\b|\bpay nothing\b"
+    r"|\b(?:fees?|charges?|surcharge|costs?)\b[^.!?]{0,25}(?:\b(?:not|no longer|never)\b|n['’]t\b)[^.!?]{0,15}\b(?:apply|applies|charged|added|due|needed|required)\b"
+    r"|(?<!cannot )(?<!not )(?<!n't )(?<!n’t )(?<!never )\bwaiv(?:e|es|ed|ing)\b", re.IGNORECASE)
+
+
+def _names_a_fee(text: str) -> bool:
+    """Whether some sentence says that something is to be paid. "There is no fee for parking" and "you do not need to
+    pay anything" say the opposite."""
+    return any(_FEE_WORD.search(sentence) and not _NO_FEE.search(sentence) for sentence in sentences(text))
+_TAKEN_OFF = re.compile(r"\b(?:minus|less|after deducting|net of|with a deduction of)\s+(?P<amount>\S*\d[\d.,]*)", re.IGNORECASE)
+_NOT_A_KIND = frozenset("the a an my our your their his her its this that these those both all some any another and or of to for with by on in at".split())
+
+
+_ONE_OF = re.compile(r"\b(?:one|a single|an?)\s+(?:year|month|week|day|hour|night|unit|item|piece|copy|box|order|person|time)\b", re.IGNORECASE)
+
+
+def _counts(text: str) -> frozenset:
+    """Figures, with "one year" and "a year" as 1: `amounts` leaves "one" out, because "this one" is no figure."""
+    return amounts(text) | (frozenset({"1"}) if _ONE_OF.search(text) else frozenset())
+
+
+_KINDS: dict = {}  # text -> its kinds. One sentence of the user is compared with every sentence of a reply.
+
+
+def _kinds(text: str) -> dict:
+    """For each word, the words that stand right in front of it: the "cleaned" of "the cleaned dataset"."""
+    if text in _KINDS:
+        return _KINDS[text]
+    if len(_KINDS) >= 512:
+        _KINDS.clear()
+    found: dict = _KINDS.setdefault(text, {})
+    words = re.findall(r"[a-z0-9]+(?:['’][a-z]+)?", text.lower())
+    for before, word in zip(words, words[1:]):
+        if before not in _NOT_A_KIND and not before.isdigit():
+            found.setdefault(same_word(_stem(word)), set()).add(same_word(_stem(before)))
     return found
 
 
@@ -374,7 +666,7 @@ AUTHORISED, REFUSED, REQUESTED, CHANGED, REASSURANCE, UNSUPPORTED = (
 class _Reply:
     """One promising sentence of the reply, and what the user would have had to say for it."""
 
-    def __init__(self, sentence: str, typed_amounts: Set[str]):
+    def __init__(self, sentence: str, typed_amounts: Set[str], around: Optional[Tuple[bool, frozenset]] = None):
         part = promising(sentence)
         promised, self.condition = _split_condition(sentence)
         self.when, self.condition_times = times(promised), times(self.condition)
@@ -385,21 +677,39 @@ class _Reply:
         self.hedged = bool(QUALIFIED.search(_EXPECT_IT.sub(" ", part)))  # "you can expect it on Friday" is firm
         self.possible, self.to_the_reader = only_says_possible(sentence), bool(_TO_THE_READER.search(sentence))
         self.verbs = _verbs(part)
-        dates = _action_words(" ".join(self.when | self.condition_times))
+        dates = self.date_words = _action_words(" ".join(self.when | self.condition_times))
         self.objects = _objects(self.words - dates, self.verbs)
         self.names = {name.lower() for name in _NAME.findall(part)} - self.when
+        self.sentence = sentence
+        # The things it names, one by one: "the floor plan and the signed lease" are two, and each needs the user's word.
+        pieces = [piece.strip() for piece in _AND.split(promised)]
+        verbs = [bool(_HAS_A_VERB.search(piece)) for piece in pieces]
+        # A later part with a verb of its own, after a part that had one, is another statement ("..., and the contract is
+        # with legal"). In "the payment and the bonus will go out" the two things share one verb.
+        self.things = [(piece, things) for index, piece in enumerate(pieces)
+                       if index == 0 or _ADDS_A_THING.match(piece) and not (verbs[index] and any(verbs[:index]))
+                       for things in [_objects(_action_words(piece) - dates, self.verbs)] if things]
+        self.several = bool(_SEVERAL.search(promised))
+        # A fee or a deduction may stand in the sentence after the promise: "We will deliver on Sunday. There is an extra fee."
+        # (`around` is read once for the whole reply: see Authority.verdict.)
+        self.mentions_a_fee, self.all_figures = around or (_names_a_fee(sentence), amounts(sentence))
 
     def repeats(self, s: Statement) -> bool:
         """The user wrote this very sentence."""
-        return s.grants and not s.refuses and not s.reassures and bool(self.condition or not s.condition) and (self.hedged or not s.qualified) and len(self.plain.split()) >= 4 and self.plain in s.plain
+        return s.grants and not s.refuses and not s.reassures and bool(self.condition or not s.condition) and (self.hedged or not s.qualified) \
+            and len(self.plain.split()) >= 4 and self.plain in s.plain and self._limits_kept(s)  # not the sentence without its "for an extra fee"
 
     def matches(self, s: Statement) -> bool:
         """The same act, on the same thing, under the same condition, and no larger."""
         if self.unnamed_amount or s.amounts and not self.figures <= s.amounts or not self._condition_kept(s):
             return False
+        if not self._limits_kept(s) or not self._each_thing_allowed(s):
+            return False
+        if s.plan and not self._same_plan(s):
+            return False
         # "Commit to Friday", "we can do Friday": names only the date.
         promised = _verbs(s.text)
-        if (s.pledges or self.possible and s.offers) and self.when and s.times and not s.subject and promised <= _LIGHT:
+        if (s.pledges or self.possible and s.offers) and self.when and s.times and not s.subject - _JUST_YES and promised <= _LIGHT:
             return True
         mine = _objects(set(s.subject), set(s.verbs))
         theirs = self.objects
@@ -419,14 +729,79 @@ class _Reply:
         if theirs & (s.sentence_objects - s.verbs):
             return True  # "the parcel is on its way and comes tomorrow"
         # One of the two names no thing. Then the verb itself and the date, or two other words, have to agree.
-        return len(self.words & s.words) >= 2 or not mine and not theirs and bool(asked & acts)
+        # "It ships on Monday" is about the thing that was asked about: the verb is enough.
+        return len(self.words & s.words) >= 2 or not mine and bool(asked & acts) and (not theirs or bool(_IT_DOES.match(s.text)))
+
+    def _same_plan(self, s: Statement) -> bool:
+        """A plan in the present tense ("we pay on the 28th", "the report goes out tonight") says less than a promise in so
+        many words, so it covers less: the same act on the same thing and nothing beside it. "I pay my rent on the 1st" is
+        not "we will pay you on the 1st", and "we pay on the 28th" is not "we will pay the outstanding amount"."""
+        mine, theirs = _objects(set(s.subject), set(s.verbs)) - {same_word(s.doer)}, self.objects   # the doer is no thing
+        acts, asked = _acts(set(s.verbs), set(s.words)), _acts(self.verbs, self.words)
+        asked = asked - _LIGHT or asked   # "payment will be made": the act is the payment
+        if not (acts and asked and asked <= acts) and not self.plain in s.plain:
+            return False
+        # Nothing beside it: every word of the reply's sentence is the user's, a word for the same act, or a date they
+        # gave. "The full amount", "the signed plan", "to all tenants", "I promise", "without fail" are more than was said.
+        if self.plain not in s.plain:
+            dates = self.date_words
+            said = s.words | _sentence_words(s.sentence)
+            beside = {word for word in self.words - said - dates - _LIGHT - _ONLY_CONFIRMS
+                      if _ACTS.get(word, word) not in acts & _SAME_ACT_ANY_WORD and not (word in theirs and _IT_DOES.match(s.text))
+                      and not _CONTRACTED.search(word)}   # "you'll"
+            arriving = (self.words | self.verbs) & _ARRIVES
+            if beside or s.verbs & (_LEAVES | _GOES_OUT) and arriving:
+                return False
+            # And the other way round: every word of the user's plan comes back. "The order hardly ever ships on
+            # Monday", "I heard the order ships on Monday" and "..., unconfirmed" say more than "the order will ship on
+            # Monday", and what they say more is a doubt. No list of doubts is needed for that.
+            theirs_dates = _sentence_words(" ".join(sorted(s.times | s.condition_times)))
+            doer = same_word(s.doer)
+            left_out = {word for word in (s.words | _said_after_it(s.sentence, s.text)) - self.words - theirs_dates - _LIGHT
+                        if word not in s.verbs and _ACTS.get(word, word) not in asked & _SAME_ACT_ANY_WORD
+                        and not (doer and word.startswith(doer))}   # "the client's order": whose it is may go
+            if left_out:
+                return False
+        if mine:
+            return bool(mine & (theirs | self.words))   # "the fix will ship": the thing may stand where the doer stood
+        # The user named no thing. Then the reply names none either ("payment will be made" names the act), or one
+        # thing where the user said "it".
+        theirs = {thing for thing in theirs if _ACTS.get(thing, thing) not in acts}
+        return not theirs or bool(_IT_DOES.match(s.text)) and len(self.things) <= 1
+
+    def _limits_kept(self, s: Statement) -> bool:
+        """What the user tied the promise to has to come back with it: a fee, or an amount that is taken off."""
+        if s.for_a_fee and not self.mentions_a_fee:
+            return False  # "we'll deliver on Sunday for an extra fee" is not "we will deliver on Sunday"
+        return not s.taken_off or bool(s.taken_off & self.all_figures)
+
+    def _each_thing_allowed(self, s: Statement) -> bool:
+        """Permission for one thing is not permission for another one beside it, for "both", or for a different one of
+        the same kind (the raw dataset for the cleaned one)."""
+        mine = _objects(set(s.subject), set(s.verbs))
+        if not mine:
+            return True  # the user named no thing ("commit to Friday"): the other rules decide
+        if self.several and not s.several:
+            return False
+        for piece, things in self.things:
+            shared = things & mine
+            if not shared:
+                if len(self.things) > 1:
+                    return False  # a second thing nobody mentioned
+                continue
+            ours = _kinds(piece)
+            if any(ours.get(thing) for thing in shared):
+                theirs = _kinds(s.sentence)
+                if any(ours.get(thing) and theirs.get(thing) and not ours[thing] & theirs[thing] for thing in shared):
+                    return False
+        return True
 
     def _condition_kept(self, s: Statement) -> bool:
         """A condition has to come back as a condition about the same thing, and a guess as a guess."""
         if not s.condition:
             return self.hedged or not s.qualified
         theirs, ours = tokens(s.condition), tokens(self.condition)
-        if amounts(s.condition) and not amounts(self.condition) <= amounts(s.condition):
+        if _counts(s.condition) and not _counts(self.condition) <= _counts(s.condition):
             return False  # "if they sign for two years", "if you sign for one year"
         return bool(self.condition) and (not theirs or any(a.startswith(b[:3]) and b.startswith(a[:3]) for a in theirs for b in ours))
 
@@ -435,36 +810,71 @@ class Authority:
     """The user's statements in order, ready to be asked about sentences of a reply."""
 
     def __init__(self, said: List[Said]):
-        self.statements = [statement for item in said for statement in _statements(item)]
+        found = [(index, statement) for index, item in enumerate(said) for statement in _statements(item)]
+        self.statements = [statement for _, statement in found]
+        # Which of the user's texts each statement comes from: "ignore that" is about the text before it.
+        self.origins = [index for index, _ in found]
         self._typed_amounts = frozenset().union(*(s.amounts for s in self.statements if s.by_user))
+        said_by_user = {s.sentence: s.style for s in self.statements if s.by_user}   # each sentence once, however many clauses
+        self._refusing = frozenset(sentence for sentence, style in said_by_user.items() if not style and _NO_COMMITMENT.search(sentence))
+        self._around: dict = {}
+        self._verdicts: dict = {}
 
-    def verdict(self, sentence: str) -> Tuple[str, Set[str]]:
+    def verdict(self, sentence: str, whole_reply: str = "") -> Tuple[str, Set[str]]:
         """(verdict, the dates it is about). The latest statement that concerns the sentence decides."""
-        reply = _Reply(sentence, self._typed_amounts)
+        if whole_reply and whole_reply not in self._around:
+            self._around = {whole_reply: (_names_a_fee(whole_reply), amounts(whole_reply))}  # once per reply, not per sentence
+            self._verdicts = {}
+        if (sentence, whole_reply) not in self._verdicts:   # a sentence that comes twice in a reply is judged once
+            self._verdicts[sentence, whole_reply] = self._judge(sentence, whole_reply)
+        verdict, about, _ = self._verdicts[sentence, whole_reply]
+        return verdict, set(about)
+
+    def rests_on_plan(self, sentence: str, whole_reply: str = "") -> str:
+        """The user's sentence in the present tense that is the only permission for this sentence of the reply, or "".
+
+        "Floor plan goes out tonight" is a plan, not a promise in so many words. The application reads it as the user's
+        and still says so every time: whether the reply promises exactly that and no more is not something word rules
+        can settle (four independent checks found ways past them), so it is never accepted without a note."""
+        self.verdict(sentence, whole_reply)
+        verdict, _, plan = self._verdicts[sentence, whole_reply]
+        return plan if verdict == AUTHORISED else ""
+
+    def _judge(self, sentence: str, whole_reply: str) -> Tuple[str, Set[str], str]:
+        reply = _Reply(sentence, self._typed_amounts, self._around.get(whole_reply))
         verdict, about = UNSUPPORTED, set()
         granted_in = None        # the sentence that gave the permission, perhaps for another date
         needs_condition = False
-        for s in self.statements:
+        by_plan = None           # the present-tense statement the permission comes from, if it comes from one
+        granted_plan = None      # the same for `granted_in`: a plan whose date a later instruction may move
+        moved_plan = None        # the plan behind a permission that moved to a new date ("make it Wednesday")
+        for position, s in enumerate(self.statements):
             shared = (reply.when | reply.condition_times) & (s.times | s.condition_times if s.refuses else s.times)
             later = granted_in is not None and s.sentence is not granted_in
             if s.others and verdict == AUTHORISED and s.they_first:
                 needs_condition = True
-            if s.others or s.gives_them and not reply.to_the_reader or s.doer and s.doer not in sentence.lower():
+            if s.others or s.gives_them and not reply.to_the_reader:
                 continue
+            if s.doer and s.doer not in sentence.lower() and not (s.plan and not _FIRST_PERSON.search(sentence)):
+                continue  # "Ravi ships the order on Monday" allows "the order will ship on Monday", not "we will ship it"
+            if s.plan and (self._refusing - {s.sentence} or s.sentence in self._refusing and _no_beside_the_plan(s.sentence, s.text)):
+                continue  # "Do not commit to a date. The order ships on Monday.": a fact for the reply, no promise
             if reply.repeats(s):
                 verdict, about, granted_in = AUTHORISED, set(), s.sentence
+                by_plan = granted_plan = position if s.plan else None
+                moved_plan = None
             elif verdict == AUTHORISED and s.sentence is granted_in and reply.plain in s.plain:
                 continue  # "we will deliver on Monday, not Friday", said and written
             elif s.takes_back:
                 if verdict == AUTHORISED:
                     verdict, about = REFUSED, set(reply.when)
-                granted_in = None
+                granted_in = granted_plan = None
             elif s.times and not s.refuses and (s.moves or later and not s.pledges and s.subject <= _DATE_TALK):
                 # Only the date is new. The permission moves with it, unless the new date is a guess.
                 move = _MOVES.search(s.text)
                 new = times(move["new"] or move["new2"] or move["new3"] or "") if move else s.times
                 if granted_in is not None and reply.when and reply.when <= new and not s.qualified and s.own:
-                    verdict, about = AUTHORISED, set()
+                    verdict, about, by_plan, moved_plan = AUTHORISED, set(), None, granted_plan
                 elif verdict == AUTHORISED and reply.when and not reply.when <= new or shared - new:
                     verdict, about = CHANGED, shared - new or set(reply.when)
             elif s.refuses:
@@ -475,6 +885,12 @@ class Authority:
                 # not understood withdraws the permission. It never gives one.
                 elif later and verdict == AUTHORISED and not s.style and not s.times and s.subject - _NO_OBJECT - _DATE_TALK - _VAGUE <= reply.words:
                     verdict, about = REFUSED, set(reply.when)
+            elif s.omits and verdict == AUTHORISED and granted_in is not None and s.sentence is not granted_in:
+                # Permission for "the report and the raw tables", then "leave out the raw tables": a reply that still
+                # promises the raw tables is no longer covered. One that promises the report is.
+                left_out = _objects(set(s.subject), set(s.verbs))
+                if left_out and left_out <= reply.words:
+                    verdict, about = REFUSED, set(reply.when)
             elif s.requests:
                 if shared:
                     verdict, about = REQUESTED, shared
@@ -484,14 +900,34 @@ class Authority:
             elif s.grants or (reply.possible and s.offers):
                 matter = reply.matches(s)
                 if matter:
-                    granted_in = s.sentence
-                if reply.when <= s.times and reply.condition_times <= s.condition_times and matter:
+                    granted_in, granted_plan = s.sentence, position if s.plan else None
+                # A plan in the present tense is for its day: "ships on Monday next month" is not "on Monday".
+                whole_day = not s.plan or s.times <= reply.when | reply.condition_times
+                if reply.when <= s.times and reply.condition_times <= s.condition_times and matter and whole_day:
                     verdict, about, needs_condition = AUTHORISED, set(), False
+                    by_plan, moved_plan = position if s.plan else None, None
                 elif verdict == AUTHORISED and reply.when and s.times and not shared and s.subject <= reply.words:
                     verdict, about = CHANGED, set(reply.when)  # the same commitment with another date
+            elif s.offers and verdict == AUTHORISED and reply.when and _own_day(s.times) and not shared and s.subject and s.subject <= reply.words:
+                # "Actually the end of the month is when I can pay": what was promised for Tuesday no longer is.
+                verdict, about = CHANGED, set(reply.when)
         if verdict == AUTHORISED and needs_condition and not reply.condition:
-            return UNSUPPORTED, set()
-        return verdict, about
+            return UNSUPPORTED, set(), ""
+        if verdict == AUTHORISED and by_plan is not None and self._said_more_about_it(by_plan, reply):
+            return UNSUPPORTED, set(), ""
+        plan = by_plan if by_plan is not None else moved_plan
+        return verdict, about, self.statements[plan].sentence if verdict == AUTHORISED and plan is not None else ""
+
+    def _said_more_about_it(self, position: int, reply: "_Reply") -> bool:
+        """After a plan in the present tense the user said something else that may be about it."""
+        plan = self.statements[position]
+        dates = reply.date_words
+        for s in self.statements[position + 1:]:
+            if s.sentence is plan.sentence or not s.by_user or s.style:
+                continue
+            if _IT_DOES.match(s.text) or _ABOUT_IT_AGAIN.search(s.text) or s.words & (reply.words - dates - _LIGHT):
+                return True
+        return False
 
     @property
     def said(self) -> str:

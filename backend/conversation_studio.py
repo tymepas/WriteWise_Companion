@@ -27,7 +27,7 @@ import re
 from typing import List, Literal, Optional, Tuple, Union
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_serializer, model_validator
 
 import conversation_authority as authority
 import conversation_commitments as commitments
@@ -124,6 +124,23 @@ class Fact(BaseModel):
     # of them said it, as far as the server can tell (conversation_facts.py). Shown as unconfirmed, and not sent
     # back to the AI, so an assumption cannot support the next one.
     source: Literal["user", "sender", "assumed"]
+    # Who said a fact and whether it may be used as confirmed are two things (Stage 1). "unconfirmed" with the reason
+    # "unclear_withdrawal": the user may have taken this back, and their words do not settle it. It keeps its source, is
+    # shown, is not sent to the AI, and becomes confirmed again only through the user's own words. Both fields are
+    # optional and left out when empty, so an older client sees the same answer as before and may send none.
+    # The server works the status out from the user's words every turn: a client can keep a fact waiting, never confirm one.
+    status: Optional[Literal["unconfirmed"]] = None
+    reason: Optional[Literal["unclear_withdrawal"]] = None
+
+    @model_serializer(mode="wrap")
+    def _leave_out_empty_status(self, handler):
+        data = handler(self)
+        return {key: value for key, value in data.items() if value is not None or key in ("text", "source")}
+
+    @property
+    def waiting(self) -> bool:
+        """Kept back after an unclear withdrawal: somebody's fact, and not usable as confirmed."""
+        return self.status == "unconfirmed" and self.source != "assumed"
 
 
 class EarlierInstruction(BaseModel):
@@ -474,7 +491,7 @@ def _length_preference(req: "ConversationTurnRequest", constraints: List[str]) -
     return instructions.length_preference(constraints, [req.intent, *(turn.instruction for turn in req.history)])
 
 
-def build_user_content(req: ConversationTurnRequest) -> str:
+def build_user_content(req: ConversationTurnRequest, withheld: frozenset = frozenset()) -> str:
     """The single user message: a fixed line followed by the session as one JSON document.
 
     JSON encoding keeps every piece of user-supplied text inside a quoted string, so text in a
@@ -484,7 +501,11 @@ def build_user_content(req: ConversationTurnRequest) -> str:
         "turn_type": "refinement" if req.is_refinement else "initial",
         "received_message": req.received_message,
         "intent": req.intent,
-        "facts": [fact.model_dump() for fact in req.facts if fact.source != provenance.ASSUMED],
+        # Neither an assumption nor a fact the user may have taken back is given to the AI as a fact.
+        # `withheld` is what the server reads in the user's words this turn, so the newest instruction counts already
+        # and a client that does not send the status changes nothing.
+        "facts": [{"text": fact.text, "source": fact.source} for fact in req.facts
+                  if fact.source != provenance.ASSUMED and not fact.waiting and not (fact.source == provenance.USER and fact.text in withheld)],
         "constraints": req.constraints,
     }
     if req.is_refinement:
@@ -524,7 +545,7 @@ def redact_request(req: ConversationTurnRequest) -> Tuple[ConversationTurnReques
         "intent": clean(req.intent),
         "current_draft": clean(req.current_draft),
         "instruction": clean(req.instruction),
-        "facts": [Fact(text=clean(f.text), source=f.source) for f in req.facts],
+        "facts": [f.model_copy(update={"text": clean(f.text)}) for f in req.facts],
         "constraints": [clean(c) for c in req.constraints],
         "history": [HistoryTurn(instruction=clean(t.instruction), reply=clean(t.reply) or "",
                                 suggested_text=t.suggested_text) for t in req.history],
@@ -548,6 +569,53 @@ _DONE = re.compile(
 )
 # "I don't know yet whether the payment has been approved" claims nothing of the kind.
 _NOT_SAID_TO_BE_DONE = re.compile(r"\b(?:whether|if|not sure|not aware|cannot confirm|can['’]t confirm|unable to confirm)\b[^.;]*$", re.IGNORECASE)
+# "No decision has been made", "nothing has been paid": the subject itself says that it did not happen. Only the subject
+# of this very "has been" counts. In "No further action is needed as your refund has been processed" the refund is
+# said to be processed, and the "no" belongs to another clause.
+_CLAUSE_BEFORE = re.compile(
+    r".*(?:[,;:()\u2013\u2014]|\b(?:and|but|or|nor|as|because|since|while|whereas|although|though|if|when|once|after|before|until"
+    r"|unless|however)\b)", re.IGNORECASE | re.DOTALL)
+_SO_FAR = re.compile(
+    r"^\W*(?:(?:so far|thus far|to date|as yet|as of (?:today|now|this (?:morning|week))|at this (?:point|stage|time)|until now|up to now"
+    r"|for now|right now|currently|unfortunately|sadly|still|yet)\b\W*)+", re.IGNORECASE)
+_NO_SUBJECT = re.compile(
+    r"^\W*(?:no(?!\s+(?:fewer|less|later|sooner|more|doubt|wonder|longer|worries|problems?|need|rush|thanks|trouble|hassle|small|mean|little)\b)"
+    r"|nothing(?!\s+(?:to|but|else|like)\b)|none(?!\s+other\b)|nobody|no[- ]one|neither"
+    r"|not\s+(?:a single|a|an|one|any|even one)(?!\s+(?:problem|worry|issue|big deal|bad)\b))\b", re.IGNORECASE)
+# The subject is the few words in front of "has been". A "that" or a second thing in between starts something else:
+# "nobody doubts that the order has been shipped", "not a problem everything has been arranged".
+_OF_THEM = re.compile(r"^(\W*(?:none|neither|not one|not any|nothing|no one|nobody)\s+of\s+)(?:the|these|those|your|our|my|their|its)\b", re.IGNORECASE)
+_NOT_ONE_SUBJECT = re.compile(r"\b(?:that|which|who|whom|than|about|everything|everyone|the|your|our|my|their|this|these|those|it|we|i|you|they)\b", re.IGNORECASE)
+# What says which ones are meant, inside the subject: "none of the items IN YOUR SECOND ORDER", "no one FROM OUR TEAM",
+# "nothing THAT YOU ORDERED", "neither of the two parcels YOU ASKED ABOUT". A "that" with a thing of its own after it
+# ("nobody doubts that the order ...") is not one of these and still ends the subject.
+_WHICH_ONES = re.compile(
+    r"\s+(?:in|from|for|on|at|with)\s+(?:the|your|our|my|their|this|these|those)\s+(?:[\w-]+\s+){0,2}?[\w-]+(?=\s|$)"
+    r"|\s+(?:(?:that|which)\s+)?(?:you|we|i|they)\s+\w+(?:ed|t|n)\b(?:\s+(?:about|for))?", re.IGNORECASE)
+# A verb of its own before the "has been": then the words in front are not just the subject ("No action is needed your
+# refund has been processed"). Read as a claim, which is the safer mistake.
+_OTHER_VERB = re.compile(r"\b(?:is|are|was|were|will|would|can|could|should|must|needs?|needed|do|does|did|has|have|had)\b", re.IGNORECASE)
+
+
+# Two "no" make a claim: "no invoice has been left unpaid", "nothing has been overlooked".
+# So does a "no" with something that would have been a harm: "no fee has been withheld", "no parcel has been delayed",
+# "nothing you ordered has been cancelled" tell the reader that all is well, which the user did not say.
+_UNDONE = re.compile(
+    r"\b(?:left|held back|kept back|dropped|spared|disputed|un\w+ed|unpaid|undone|missed|forgotten|overlooked|ignored|neglected|lost|skipped|omitted"
+    r"|withheld|denied|refused|rejected|declined|delayed|cancell?ed|damaged|broken|harmed|deducted|overcharged"
+    r"|blocked|suspended|terminated|penali[sz]ed|fined|excluded|misplaced|mislaid|compromised|leaked|breached|violated|reversed)\b",
+    re.IGNORECASE)
+
+
+def _denied_by_its_subject(before: str) -> bool:
+    """Whether the words in front of "has been ..." are a subject that says nothing of the kind happened."""
+    boundary = _CLAUSE_BEFORE.match(before)
+    subject = _SO_FAR.sub("", before[boundary.end():] if boundary else before)
+    if not _NO_SUBJECT.match(subject) or _OTHER_VERB.search(subject):
+        return False
+    rest = _OF_THEM.sub(r"\1", subject)   # "none of the invoices": the "the" belongs to the subject
+    rest = _WHICH_ONES.sub(" ", rest)       # "... in your second order", "... from our team", "... that you ordered"
+    return len(rest.split()) <= 6 and not _NOT_ONE_SUBJECT.search(rest)
 # Courtesy phrases that claim nothing: "we have received your message".
 _HARMLESS_DONE = frozenset({"received", "noted", "seen", "read", "heard", "understood", "been", "taken"})
 _APPROVAL = re.compile(r"\b(?:we|i)\s+(?:approve|accept|agree to|authori[sz]e)\b|\bis approved\b", re.IGNORECASE)
@@ -571,12 +639,16 @@ def _label(time: str) -> str:
     return time.title() if time.isalpha() or re.fullmatch(r"\d+ [a-z]+", time) else time  # "Friday", "14 March"
 
 
-def user_said(req: ConversationTurnRequest) -> List[Said]:
-    """The user's own words this session, oldest first: the only evidence that a commitment is authorised."""
+def user_said(req: ConversationTurnRequest, without_current: bool = False) -> List[Said]:
+    """The user's own words this session, oldest first: the only evidence that a commitment is authorised.
+
+    `without_current` leaves the newest instruction out, to see what that instruction changed.
+    """
     # Instructions that are missing may have withdrawn what the intention says, so it cannot grant anything then.
     said = [Said(req.intent, may_authorise=not req.history_incomplete)]
     turns = [*(req.earlier_instructions or []), *req.history]
-    for text, suggested in [*((t.instruction, t.suggested_text) for t in turns), (req.instruction, req.suggested_text)]:
+    current = [] if without_current else [(req.instruction, req.suggested_text)]
+    for text, suggested in [*((t.instruction, t.suggested_text) for t in turns), *current]:
         if not text:
             continue
         own = _own_words(text, suggested)
@@ -620,6 +692,16 @@ def _ledger_instruction(req: ConversationTurnRequest) -> str:
     return ". ".join(part for part in parts if part)
 
 
+# What a check can honestly say: it found no support. It cannot know that the user never said it in other words.
+UNMATCHED_NOTE = "This commitment could not be matched to your instructions."
+# The conservative fallback for the present tense: the plan is read as the user's, and the reply is still pointed at.
+PLAN_NOTE = "This commitment rests on a plan you stated in the present tense, not on a promise in so many words."
+PLAN_LEDGER_NOTE = "A commitment in the context ledger rests on a plan you stated in the present tense, not on a promise in so many words"
+DONE_NOTE = "This completed-action claim could not be verified against the information you provided."
+NOT_RECORDED_NOTE = "This commitment could not be verified against your instructions, so it was not added to the context ledger"
+UNCLEAR_WITHDRAWAL_NOTE = "I couldn't confidently identify which fact you wanted to withdraw:"
+REPEATS_NOTE = "The reply repeats something you took back"
+MAY_REPEAT_NOTE = "The reply uses a detail you may have withdrawn"
 _FROM_SUGGESTION = ("The reply makes a commitment that comes from an AI suggestion, not from you. Editing a suggestion does "
                     "not count as agreeing to it. If you do agree, say so in an instruction you write yourself.")
 _ASK_AGAIN = " Your earliest instructions are no longer available to check. If you did agree to this, say so again."
@@ -649,7 +731,7 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
 
         # One warning per sentence: the first promise in it that the user's words do not cover.
         unsupported = next(((part, verdict, about) for part in commitments.promises(sentence)
-                            for verdict, about in [granted.verdict(part)] if verdict != authority.AUTHORISED), None)
+                            for verdict, about in [granted.verdict(part, reply)] if verdict != authority.AUTHORISED), None)
         if unsupported:
             part, verdict, about = unsupported
             when = ", ".join(sorted(_label(t) for t in about))
@@ -672,29 +754,37 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
                 warnings.append("The reply promises this as certain. You asked to reassure them but did not give a "
                                 f"commitment of your own. {check}")
             else:
-                warnings.append("The reply makes a commitment that is not based on anything you wrote. "
-                                f"{check}{_ASK_AGAIN if history_incomplete else ''}")
+                warnings.append(f"{UNMATCHED_NOTE} {check}{_ASK_AGAIN if history_incomplete else ''}")
+        else:
+            # Covered by the user's words. If the only cover is a plan in the present tense, say so and show both:
+            # the reply may still promise more than the plan says, and nothing here can tell.
+            plan = next((plan for part in commitments.promises(sentence) for plan in [granted.rests_on_plan(part, reply)] if plan), "")
+            if plan:
+                warnings.append(f"{PLAN_NOTE} You wrote: \"{_quote(plan)}\" Make sure the reply promises no more than that. "
+                                f"Check: \"{_quote(sentence)}\"")
 
         remedy = _REMEDY.search(sentence)
         if remedy and not _DECLINED.search(sentence) and _stem(remedy.group(1).lower().split()[0]) not in user_tokens \
                 and not any(remedy.group(1).lower()[:6] in token for token in user_tokens):
             warnings.append(
-                f"The reply mentions money or compensation (\"{remedy.group(1).lower()}\") that you did not "
-                f"bring up. Check: \"{_quote(sentence)}\""
+                f"The reply mentions money or compensation (\"{remedy.group(1).lower()}\") that could not be found in "
+                f"what you wrote. Check: \"{_quote(sentence)}\""
             )
 
-        done = _DONE.search(sentence)
-        if done and not _NOT_SAID_TO_BE_DONE.search(sentence[:done.start()]):
+        # Every "has been ..." of the sentence is looked at: a denial in front does not cover a claim that follows it.
+        for done in _DONE.finditer(sentence):
+            before = sentence[:done.start()]
+            if _NOT_SAID_TO_BE_DONE.search(before) or done.group(2) and _denied_by_its_subject(before) \
+                    and not _UNDONE.search(sentence[done.start():done.end() + 24]):
+                continue
             verb = (done.group(1) or done.group(2) or "").lower()
             if verb not in _HARMLESS_DONE and _stem(verb) not in user_tokens and len(tokens & user_tokens) < 2:
-                warnings.append(
-                    "The reply says something has already been done, which you did not tell me. "
-                    f"Check: \"{_quote(sentence)}\""
-                )
+                warnings.append(f"{DONE_NOTE} Check: \"{_quote(sentence)}\"")
+                break
 
         if _APPROVAL.search(sentence) and not _DECLINED.search(sentence) and len(tokens & user_tokens) < 2:
             warnings.append(
-                f"The reply gives an approval or agreement you did not mention. Check: \"{_quote(sentence)}\""
+                f"The reply gives an approval or agreement that could not be matched to what you wrote. Check: \"{_quote(sentence)}\""
             )
 
     new_numbers = [n for n in dict.fromkeys(_NUMBER.findall(reply)) if n not in known_numbers]
@@ -714,17 +804,37 @@ def commitment_warnings(reply: str, user_texts: List[Union[str, Said]], sender_t
 
 # ---------- Ledger merge ----------
 
+_NOT_KNOWN = re.compile(
+    r"\b(?:not (?:yet )?(?:known|clear|certain|sure|decided)|unknown|unclear|no idea|(?:do not|don['’]t|does not|doesn['’]t|cannot|can['’]t) "
+    r"(?:yet )?(?:know|say|tell)|remains to be seen)\b[^.;]*\b(?:when|whether|if|how|what)\b", re.IGNORECASE)
+
+
 def _unconfirmed_promise(text: str, granted: Authority) -> bool:
     """True for a ledger entry that reads as the user's commitment although their own words do not give it.
 
     It could not authorise anything (see user_said), but the ledger must not show it as theirs either.
     """
-    promises = authority.FUTURE.search(text) or instructions.constraint_kind(text) == "commitment"
-    return bool(promises) and not _DECLINED.search(text) and not authority.OTHERS.search(text) \
-        and not granted.authorises(text)
+    # The same question the reply is asked (commitments.promises), and besides it the wider wording a ledger entry may
+    # have ("to be completed by Monday", "confirm we will ..."), so that one sentence gets one answer in both places.
+    return _reads_as_a_promise(text) and not granted.authorises(text)
 
 
-def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
+def _reads_as_a_promise(text: str) -> bool:
+    """The question _unconfirmed_promise() asks before it asks for permission."""
+    promises = commitments.promises(text) or authority.FUTURE.search(text) or instructions.constraint_kind(text) == "commitment"
+    if _NOT_KNOWN.search(text) and not commitments.promises(text):
+        return False  # "It is not known when the lease will be ready" says that nothing can be promised
+    return bool(promises) and not _DECLINED.search(text) and not authority.OTHERS.search(text)
+
+
+def facts_view(req: ConversationTurnRequest) -> "provenance.Provenance":
+    """The user's and the sender's words, read once per turn for everything that is asked about facts."""
+    # Where the newest instruction starts among the user's texts, to tell what that instruction took back.
+    newest = len(user_said(req, without_current=True)) if req.is_refinement else None
+    return provenance.Provenance(Authority(user_said(req)), req.received_message, newest)
+
+
+def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn, view: Optional["provenance.Provenance"] = None):
     """Combine the ledger the client sent with the one the model returned.
 
     An item the client sent survives unless, on a refinement turn, the user's instruction supports
@@ -739,14 +849,24 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
     declared = [c for c in turn.ledger_changes if c.action in ("updated", "removed") and c.before.strip()]
     if not req.is_refinement:
         declared = []  # Nothing can be corrected before the user has given an instruction.
-    said = user_said(req)
-    granted = Authority(said)
+    # The user's words are read once per turn (facts_view) and asked here about permission and about facts.
+    view = view or facts_view(req)
+    granted = view.authority
     model_source = {_norm(" ".join(f.text.split())): f.source for f in turn.facts}
-    held = [f for f in req.facts if f.source != provenance.ASSUMED]
+    held = [f for f in req.facts if f.source != provenance.ASSUMED and not f.waiting]
+    # Kept back after an unclear withdrawal. The AI was not sent them, so it cannot have kept or dropped them.
+    waiting = [f for f in req.facts if f.waiting]
     unconfirmed = [f.text for f in req.facts if f.source == provenance.ASSUMED]
     prior_source = {_norm(f.text): f.source for f in held}
 
-    source_of = provenance.Provenance(granted, req.received_message).source_of
+    source_of, moved = view.source_of, view.moved
+    asked: List[str] = []     # facts the newest instruction may have taken back
+    left_out: List[str] = []  # facts it only wants out of the reply
+
+    def listed(text: str, source: str) -> Fact:
+        if source != provenance.ASSUMED and view.standing(text)[0] == provenance.PENDING:
+            return Fact(text=text, source=source, status="unconfirmed", reason="unclear_withdrawal")
+        return Fact(text=text, source=source)
     new_source = {key: source_of(text, model_source[key]) for text in (" ".join(f.text.split())[:MAX_LEDGER_ITEM_CHARS] for f in turn.facts)
                   for key in [_norm(text)] if key in model_source}
 
@@ -771,23 +891,36 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
             correction = next((new for new in fresh if instructions.corrects_fact(text, new, instruction)), None) \
                 if kind == "fact" and req.is_refinement and not (key in gone and key not in proposed_keys) else None
             replacement = correction or (gone[key].after.strip() if key in gone and gone[key].action == "updated" else "")
+            # What the user's newest instruction did to their own fact. Their words decide, not what the model made of them.
+            taken = moved(text) if kind == "fact" and prior_source[key] == provenance.USER else None
             if kind == "fact" and prior_source[key] == provenance.SENDER and new_source.get(_norm(replacement)) == provenance.USER:
                 kept.append(text)  # The user disagrees with the sender. What the sender said stays visible beside it.
             elif correction:
                 change("updated", text, correction)
+            elif taken == provenance.WITHDRAWN and not replacement and key not in proposed_keys:
+                # Taken back, and the model left it out, with or without saying so: the user's words are reason enough.
+                # (Where the model still lists it, it stays visible below as unconfirmed, as before Stage 1.)
+                change("removed", text)
+            elif taken == provenance.PENDING:
+                kept.append(text)        # Neither removed nor confirmed until the user says what was meant.
+                asked.append(text)
             elif key in proposed_keys:
                 kept.append(text)
             elif key in gone:
                 after = gone[key].after.strip() if gone[key].action == "updated" else ""
-                asked = instructions.supports_change(kind, text, after, instruction)
-                if asked is False:
+                if kind == "fact" and not after and view.left_out(text):
+                    kept.append(text)    # Leaving a fact out of the reply does not make it untrue.
+                    left_out.append(text)
+                    continue
+                supported = instructions.supports_change(kind, text, after, instruction)
+                if supported is False:
                     kept.append(text)
                     refused.append(text)
                     if after and not _grounded(after, instruction):
                         dropped.add(_norm(after))
                 else:
                     change(gone[key].action, text, after)
-                    if asked is None:
+                    if supported is None:
                         unproven.append(text)
             else:
                 kept.append(text)
@@ -804,8 +937,7 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
                 continue  # A quiet rewording of an item that was kept as the user had it, or a duplicate.
             if (kind == "constraint" or model_source.get(key) == "user") \
                     and _unconfirmed_promise(text, granted):
-                warnings.append(f"The AI tried to record a promise you did not make, so it was left out of the "
-                                f"context ledger: \"{_quote(text)}\"")
+                warnings.append(f"{NOT_RECORDED_NOTE}: \"{_quote(text)}\"")
                 continue
             new.append(text)
             if kind == "fact" and new_source.get(key) == provenance.ASSUMED:
@@ -834,8 +966,44 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
         # again, unless some of their instructions can no longer be seen.
         if not req.history_incomplete and source_of(text, source) == provenance.ASSUMED:
             source = provenance.ASSUMED
-        facts.append(Fact(text=text, source=source))
-    facts += [Fact(text=text, source=new_source.get(_norm(text), provenance.ASSUMED)) for text in new_facts]
+        facts.append(listed(text, source))
+    facts += [listed(text, new_source.get(_norm(text), provenance.ASSUMED)) for text in new_facts]
+
+    # Facts kept back after an unclear withdrawal stay as they are until the user's own words settle them. The label
+    # came back through the browser: it can keep a fact waiting, and only the user's words can confirm one again.
+    for fact in waiting:
+        if provenance.find_equal(fact.text, [f.text for f in facts]):
+            continue
+        state, _, resolved = view.standing(fact.text)
+        source = source_of(fact.text, fact.source)
+        if state == provenance.WITHDRAWN:
+            changes.append(LedgerChange(action="removed", kind="fact", before=fact.text))
+        elif state != provenance.PENDING and source != provenance.ASSUMED and (resolved or view.restated_now(fact.text)):
+            facts.append(Fact(text=fact.text, source=source))
+        else:
+            facts.append(Fact(text=fact.text, source=fact.source, status="unconfirmed", reason="unclear_withdrawal"))
+
+    for question in dict.fromkeys(view.standing(text)[1] for text in asked):
+        about = [f"\"{_quote(text)}\"" for text in asked if view.standing(text)[1] == question]
+        names = about[0] if len(about) == 1 else ", ".join(about[:-1]) + " or " + about[-1]
+        if question == provenance.WHICH and len(about) > 1:
+            warnings.append(f"{UNCLEAR_WITHDRAWAL_NOTE} {names}. Nothing was removed. Until you say which one is wrong, "
+                            "none of them is used as confirmed.")
+        elif question == provenance.WHICH:
+            warnings.append(f"I couldn't confidently tell whether you wanted to withdraw {names}. It was not removed, and it is "
+                            "not used as confirmed until you say so.")
+        else:
+            warnings.append(f"I couldn't tell whether {names} is wrong or should only be left out of the reply. It is kept, "
+                            "but not used as confirmed, until you say which.")
+    for text in left_out:
+        warnings.append(f"Kept \"{_quote(text)}\" in the context ledger: you asked to leave it out of the reply, which does not "
+                        "say that it is wrong. If it is wrong, say so.")
+    # A reply that still says, in the user's voice, what they took back. The reply is never changed: the user is told.
+    taken_back = view.statements()
+    for statement, sentence in provenance.repeated_in(turn.reply, taken_back[provenance.WITHDRAWN]):
+        warnings.append(f"{REPEATS_NOTE} (\"{_quote(statement)}\"). Check: \"{_quote(sentence)}\"")
+    for statement, sentence in provenance.repeated_in(turn.reply, taken_back[provenance.PENDING]):
+        warnings.append(f"{MAY_REPEAT_NOTE} (\"{_quote(statement)}\"). Check: \"{_quote(sentence)}\"")
 
     # Earlier assumptions: a fact once the user has said so, gone once nothing uses them.
     for text in unconfirmed:
@@ -857,6 +1025,9 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn):
         if _unconfirmed_promise(text, granted):
             warnings.append(f"The context ledger holds a commitment that your own instructions do not confirm: "
                             f"\"{_quote(text)}\" If you do agree to it, say so; if not, tell WriteWise not to commit to it.")
+        elif _reads_as_a_promise(text) and granted.rests_on_plan(text):
+            warnings.append(f"{PLAN_LEDGER_NOTE}: \"{_quote(text)}\" If you mean it as a promise, say so; if it says more "
+                            "than you meant, correct it.")
 
     if len(facts) > MAX_LEDGER_ITEMS or len(constraints) > MAX_LEDGER_ITEMS:
         warnings.append(f"The context ledger is full ({MAX_LEDGER_ITEMS} items per list), so the newest items were not kept.")
@@ -974,6 +1145,10 @@ async def run_turn(req: ConversationTurnRequest) -> ConversationTurnResponse:
         logger.warning("Redacted %d possible secret(s) before calling the AI service: kinds=%s",
                        len(kinds), ",".join(sorted(set(kinds))))
 
+    # What the user took back, or may have taken back, is not handed to the AI as a fact, from this very turn on.
+    view = facts_view(req)
+    withheld = frozenset(view.withheld([f.text for f in req.facts if f.source == provenance.USER and not f.waiting]))
+
     use_mock = mock_enabled()
     if use_mock:
         import conversation_mock
@@ -984,7 +1159,7 @@ async def run_turn(req: ConversationTurnRequest) -> ConversationTurnResponse:
             model=configured_model(),
             reasoning_effort=configured_effort(),
             instructions=SYSTEM_PROMPT,
-            user_content=build_user_content(req),
+            user_content=build_user_content(req, withheld),
             schema=REFINEMENT_SCHEMA if req.is_refinement else INITIAL_SCHEMA,
             schema_name="conversation_refinement" if req.is_refinement else "conversation_initial",
             max_output_tokens=MAX_OUTPUT_TOKENS,
@@ -1007,7 +1182,7 @@ async def run_turn(req: ConversationTurnRequest) -> ConversationTurnResponse:
         logger.warning("Model response had no understanding on the initial turn")
         raise ProviderError(502, UNEXPECTED_RESPONSE)
 
-    facts, constraints, changes, ledger_warnings = merge_ledger(req, turn)
+    facts, constraints, changes, ledger_warnings = merge_ledger(req, turn, view)
 
     said = user_said(req)
     check_warnings = commitment_warnings(reply, said, req.received_message, req.history_incomplete) if reply else []
@@ -1027,6 +1202,12 @@ async def run_turn(req: ConversationTurnRequest) -> ConversationTurnResponse:
         if length_note:
             preference_notes.append(length_note)
 
+    # One note per sentence about what was taken back: where another check already points at the sentence, that one stays.
+    if any(m.startswith(PLAN_NOTE) for m in check_warnings):
+        ledger_warnings = [m for m in ledger_warnings if not m.startswith(PLAN_LEDGER_NOTE)]
+    pointed_at = {m.partition('Check: "')[2] for m in check_warnings + preference_notes if 'Check: "' in m}
+    ledger_warnings = [m for m in ledger_warnings
+                       if not (m.startswith((REPEATS_NOTE, MAY_REPEAT_NOTE)) and m.partition('Check: "')[2] in pointed_at)]
     warnings = [TurnWarning(message=m, source="check") for m in check_warnings + ledger_warnings + preference_notes]
     warnings += [TurnWarning(message=m, source="model") for m in _model_notes(turn.warnings, question, check_warnings)]
 

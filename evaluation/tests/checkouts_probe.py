@@ -87,6 +87,9 @@ def child(store, fault, argv):
 
 # ---------- Outside ----------
 
+REQUEST_ROOM = 8000  # bytes; the longest Writing Studio request of writing-dev has about 6,700 today
+
+
 class Checkout:
     def __init__(self, root, store):
         self.root, self.store = root, store
@@ -110,10 +113,19 @@ class Checkout:
     def approve(self, plan, name, run_id=None, store=None, ceiling=None):
         """What the owner would do, with the same commands."""
         source = self.root / "evaluation" / "plans" / plan
+        data = json.loads(source.read_text(encoding="utf-8"))
+        # The plans of 17 December 2026 allow the request size of the prompts of that day (5,500 bytes in batch 1A). The Writing Studio
+        # prompts have grown since (reliability stage 4), so this probe runs a copy of the plan with room for today's requests. The
+        # tracked plan stays as it was approved; what is probed here is the ledger and the approvals, not that size.
+        writing = data["operations"].get("writing", {})
+        grown = writing.get("max_request_bytes", REQUEST_ROOM) < REQUEST_ROOM
+        if grown:
+            writing["max_request_bytes"] = REQUEST_ROOM
         if run_id:
-            data = {**json.loads(source.read_text(encoding="utf-8")), "run_id": run_id}
+            data["run_id"] = run_id
             data["ceiling_usd"] = ceiling or data["ceiling_usd"]
-            source = self.root / f"plan-{run_id}.json"
+        if run_id or grown:
+            source = self.root / f"plan-{run_id or Path(name).stem}.json"
             source.write_text(json.dumps(data), encoding="utf-8")
         form = self.root / "evaluation" / "local" / name
         made = self.run("plan", source, "--write", form, store=store)

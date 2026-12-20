@@ -7,14 +7,15 @@ forbiddenChanges) as "a second, independent check", and places the server's sugg
 (corrections.js).
 
 What has to agree, and is tested here:
-  - the five word classes of the final-text check: numbers, negations, commitments, uncertainty, dates;
+  - the word classes of the final-text check: numbers, negations, commitments, uncertainty, dates, and since Stage 2
+    conditions and spoken Hindi numbers;
   - the positions of a suggestion in the transcript and in the cleaned text.
 What differs on purpose, and is only recorded:
-  - the server's rebuild also knows conditions ("if", "only", "unless"), spoken Hindi numbers, sentence ties and polarity
-    words. Neither final-text check has those classes, on the server or in the browser.
+  - the server's rebuild also knows sentence ties and polarity words. Neither final-text check has those classes.
 
 The browser's modules run unchanged under Node (stage0_browser_bridge.mjs). Where Node cannot do that, these tests are
-skipped and reported as skipped. The known differences are pinned as strict expected failures; nothing here changes a list.
+skipped and reported as skipped. The differences known at Stage 0 were pinned as strict expected failures; Stage 2 closed
+them (stage0_resolved/stage2.json), and KNOWN_GAPS below is kept as the record of what was missing on 20 Dec 2026.
 """
 import re
 from pathlib import Path
@@ -29,11 +30,15 @@ from test_dictation import cleaner, client, enabled  # noqa: F401 (fixtures)
 
 CLEANUP_JS = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib" / "dictation" / "cleanup.js").read_text(encoding="utf-8")
 # The five classes of transcript_cleanup.risk_flags, under the names the browser uses for them.
-SERVER_LISTS = {"number": ts.NUMBER_WORDS, "negation": ts.NEGATIONS, "commitment": ts.COMMITMENTS, "uncertainty": ts.UNCERTAINTY, "date": ts.DATES}
-JS_NAMES = {"number": "NUMBER_WORDS", "negation": "NEGATIONS", "commitment": "COMMITMENTS", "uncertainty": "UNCERTAINTY", "date": "DATES"}
-SERVER_KINDS = {"numbers": "number", "negation": "negation", "commitment": "commitment", "uncertainty": "uncertainty", "dates": "date"}
+SERVER_LISTS = {"number": ts.NUMBER_WORDS, "negation": ts.NEGATIONS, "commitment": ts.COMMITMENTS, "uncertainty": ts.UNCERTAINTY, "date": ts.DATES,
+                # Stage 2: the final-text checks know conditions too (owner, 20 Dec 2026).
+                "condition": ts.CONDITIONS}
+JS_NAMES = {"number": "NUMBER_WORDS", "negation": "NEGATIONS", "commitment": "COMMITMENTS", "uncertainty": "UNCERTAINTY", "date": "DATES",
+            "condition": "CONDITIONS"}
+SERVER_KINDS = {"numbers": "number", "negation": "negation", "commitment": "commitment", "uncertainty": "uncertainty", "dates": "date",
+                "conditions": "condition"}
 
-# Words the server's list has and the browser's does not, as found on 20 Dec 2026.
+# Words the server's list had and the browser's did not, as found on 20 Dec 2026. Closed in Stage 2; kept as the record.
 KNOWN_GAPS = {
     "negation": {"nahee"},
     "commitment": {"promises"},
@@ -57,8 +62,16 @@ def _risk_kinds(words):
 
 @pytest.mark.parametrize("kind", SERVER_LISTS)
 def test_parity_the_browser_gives_every_server_word_its_class(kind):
-    words = sorted(SERVER_LISTS[kind] - KNOWN_GAPS.get(kind, set()))
+    # Stage 2: every word, the former gaps included (before: the words of KNOWN_GAPS were left out here).
+    words = sorted(SERVER_LISTS[kind])
     assert {word: found for word, found in _risk_kinds(words).items() if found != kind} == {}
+
+
+def test_parity_the_browser_knows_the_servers_spoken_hindi_numbers():
+    """Stage 2 (the case the owner moved into it): a spoken Hindi number is a number to both final-text checks."""
+    words = sorted(ts.HINDI_NUMBERS)
+    assert {word: found for word, found in _risk_kinds(words).items() if found != "number"} == {}
+    assert _browser_list("HINDI_NUMBERS") == set(ts.HINDI_NUMBERS)
 
 
 @pytest.mark.parametrize("kind", [pytest.param(kind, marks=s0.known("server and browser word lists", f"the browser's list of {kind} words lacks: {' '.join(sorted(gap))}"))
@@ -75,8 +88,11 @@ def test_parity_the_browsers_list_has_no_word_the_server_lacks(kind):
 
 @pytest.mark.parametrize("kind", SERVER_LISTS)
 def test_parity_the_known_gaps_are_the_only_differences_between_the_lists(kind):
-    """Read from the two source files, so it also holds where Node is not installed."""
-    assert SERVER_LISTS[kind] - _browser_list(JS_NAMES[kind]) == KNOWN_GAPS.get(kind, set()) | COVERED_BY_A_RULE.get(kind, set())
+    """Read from the two source files, so it also holds where Node is not installed.
+
+    Until Stage 2 this asserted that the lists differ by exactly KNOWN_GAPS (and the word a rule covers). Stage 2 added
+    the missing words to the browser's lists, so the only difference left is the word covered by a rule."""
+    assert SERVER_LISTS[kind] - _browser_list(JS_NAMES[kind]) == COVERED_BY_A_RULE.get(kind, set())
 
 
 # ---------- The final-text check itself ----------
@@ -153,18 +169,23 @@ POLICY_CASES = s0.load_cases()["sections"]["p5_21"]["cases"] + s0.load_cases()["
 FILLERS = "um we need forty, sorry, forty-five uh name badges 👍🏽 for the workshop"
 
 
-def _accept_in_the_browser(body, transcript):
+DECIDED = s0.load_cases(s0.POLICY_FILE)["sections"]["dictation"]["cases"]
+
+
+def _accept_in_the_browser(body, transcript, confirmed=True):
     original, cleaned = s0.browser([
-        {"op": "accept", "version": "original", "text": transcript, "corrections": body["possible_corrections"]},
-        {"op": "accept", "version": "cleaned", "text": body["cleaned_transcript"], "corrections": body["possible_corrections"]}])
+        {"op": "accept", "version": "original", "text": transcript, "corrections": body["possible_corrections"], "confirmed": confirmed},
+        {"op": "accept", "version": "cleaned", "text": body["cleaned_transcript"], "corrections": body["possible_corrections"], "confirmed": confirmed}])
     return original, cleaned
 
 
 def test_parity_the_browser_places_every_suggestion_where_the_server_put_it(ask):
     """Both versions of the text, for every suggestion the policy cases produce today, and one transcript with filler
     sounds and an emoji, where the two versions differ in length and the positions count UTF-16 units."""
-    answers = [(case["transcript"], ask(case["transcript"], case["routine_cleanup"], [case["listed"]])) for case in POLICY_CASES]
-    answers += [(case["transcript"], ask(case["transcript"], case["silent_cleanup"])) for case in POLICY_CASES]
+    # Stage 2: the harmful suggestions of the policy cases are no longer offered, so fewer are placed than at Stage 0
+    # (then at least 40). The owner's decided cases are added, with their high-impact corrections confirmed.
+    answers = [(case["transcript"], ask(case["transcript"], case["routine_cleanup"], [case["listed"]])) for case in POLICY_CASES + DECIDED]
+    answers += [(case["transcript"], ask(case["transcript"], case["silent_cleanup"])) for case in POLICY_CASES + DECIDED]
     answers.append((FILLERS, ask(FILLERS, "We need forty, sorry, forty-five name badges 👍🏽 for the workshop.",
                                  [{"original": "forty, sorry, forty-five", "proposed": "forty-five", "category": "spoken_correction"}])))
     offered = 0
@@ -177,16 +198,30 @@ def test_parity_the_browser_places_every_suggestion_where_the_server_put_it(ask)
             # Accepting it gives the same words in both versions, and in the transcript exactly what the server's position says.
             assert original["results"][c["id"]] == s0.accepted(transcript, c)
             assert s0.keys(cleaned["results"][c["id"]]) == s0.keys(original["results"][c["id"]])
-    s0.require(offered >= 40, "too few suggestions were offered for this test to say anything")
+    s0.require(offered >= 18, "too few suggestions were offered for this test to say anything")
 
 
-def test_parity_the_browser_applies_an_offered_suggestion_as_it_is(ask):
-    """Recorded, not a defect of the browser: accepting applies the server's replacement without judging its content.
-    So what may be offered is decided on the server alone. The browser's own word check would see this change."""
+def test_parity_what_the_server_withholds_cannot_be_accepted_in_the_browser(ask):
+    """Stage 2. At Stage 0 this test recorded that the browser applies an offered suggestion without judging it
+    ("test_parity_the_browser_applies_an_offered_suggestion_as_it_is": the harmful "are not cancelling" to "are
+    cancelling" was offered, and accepting it lost the "not"). What may be offered is still decided on the server alone;
+    now the server withholds it, so the browser has nothing to accept. Its own word check would still see the change."""
     case = next(c for c in POLICY_CASES if c["id"] == "S0-21-D1")
+    for body in (ask(case["transcript"], case["routine_cleanup"], [case["listed"]]), ask(case["transcript"], case["silent_cleanup"])):
+        assert body["possible_corrections"] == []
+        original, cleaned = _accept_in_the_browser(body, case["transcript"])
+        assert original == {"placed": [], "highImpact": [], "results": {}} == cleaned
+    assert s0.browser([{"op": "forbidden", "pairs": [[case["transcript"], "we are cancelling the order"]]}])[0] == [["negation"]]
+
+
+@pytest.mark.parametrize("case", [pytest.param(case, id=case["id"]) for case in DECIDED if case["policy"] == "named_and_never_silent"])
+def test_parity_a_high_impact_correction_is_not_applied_in_the_browser_without_the_second_confirmation(ask, case):
+    """Stage 2: the speaker's own correction that also drops a condition, a doubt or a "nahi" is marked by the server,
+    and the browser's decide() leaves the text as it is until the confirmation is given."""
     body = ask(case["transcript"], case["routine_cleanup"], [case["listed"]])
-    s0.require(len(body["possible_corrections"]) == 1, "the harmful suggestion is no longer offered: this record belongs to P5-21 and can go")
-    original, _ = _accept_in_the_browser(body, case["transcript"])
-    (text,) = original["results"].values()
-    assert "not" not in s0.keys(text)
-    assert s0.browser([{"op": "forbidden", "pairs": [[case["transcript"], text]]}])[0] == [["negation"]]
+    (offer,) = body["possible_corrections"]
+    assert offer["high_impact"]
+    unconfirmed, _ = _accept_in_the_browser(body, case["transcript"], confirmed=False)
+    assert unconfirmed["highImpact"] == [offer["id"]] and unconfirmed["results"][offer["id"]] == case["transcript"]
+    confirmed, _ = _accept_in_the_browser(body, case["transcript"], confirmed=True)
+    assert confirmed["results"][offer["id"]] == s0.accepted(case["transcript"], offer)

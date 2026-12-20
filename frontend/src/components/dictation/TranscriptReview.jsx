@@ -15,12 +15,18 @@ const RISK_LABELS = {
   commitment: "commitments",
   uncertainty: "uncertainty",
   date: "dates or deadlines",
+  condition: "conditions",
 };
+// Findings about the transcript itself (two similar names, two days for one thing, two figures that sound
+// alike). The application's own word rules, shown apart from the checks on the AI's answer and from its notes.
+const AMBIGUITY_KINDS = ["names", "days", "figures", "conflict", "scope", "object"];
 
 function Comparison({ cleanup }) {
   const diff = diffWords(cleanup.source, cleanup.cleaned);
   const risky = cleanup.forbidden?.length ? riskyChanges(diff) : [];
   const unchanged = cleanup.source === cleanup.cleaned;
+  const ambiguities = cleanup.flags.filter((flag) => AMBIGUITY_KINDS.includes(flag.kind));
+  const answerFlags = cleanup.flags.filter((flag) => !AMBIGUITY_KINDS.includes(flag.kind));
   return (
     <div className="dictation-compare" data-testid="dictation-compare">
       <h4 className="dictation-label">Routine changes in the cleaned version</h4>
@@ -44,7 +50,20 @@ function Comparison({ cleanup }) {
       </p>
       </>
       )}
-      {(risky.length > 0 || cleanup.flags.length > 0) && (
+      {ambiguities.length > 0 && (
+        <div className="dictation-notice dictation-notice-warn" data-testid="dictation-ambiguities">
+          <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
+          <div>
+            <strong>Places in your transcript to check</strong>
+            <ul className="dictation-list">
+              {ambiguities.map((flag) => <li key={flag.message}>{flag.message}</li>)}
+            </ul>
+            <span className="dictation-hint"> Found by simple word rules, not by the AI. Nothing was changed, and other unclear
+              places may not be listed.</span>
+          </div>
+        </div>
+      )}
+      {(risky.length > 0 || answerFlags.length > 0) && (
         <div className="dictation-notice dictation-notice-warn" data-testid="dictation-risk">
           <AlertTriangle size={15} strokeWidth={1.75} aria-hidden="true" />
           <div>
@@ -54,9 +73,9 @@ function Comparison({ cleanup }) {
                 <span> It changed {risky.map((kind) => RISK_LABELS[kind]).join(", ")}, which a cleanup must not do. Use your transcript.</span>
               </>
             ) : <strong>Automatic checks on the AI's answer</strong>}
-            {cleanup.flags.length > 0 && (
+            {answerFlags.length > 0 && (
               <ul className="dictation-list">
-                {cleanup.flags.map((flag) => <li key={flag.message}>{flag.message}</li>)}
+                {answerFlags.map((flag) => <li key={flag.message}>{flag.message}</li>)}
               </ul>
             )}
             <span className="dictation-hint"> These checks compare words. They cannot confirm that the meaning is unchanged.</span>

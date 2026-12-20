@@ -125,7 +125,7 @@ class Runner:
             raise EvaluationError(f"{s['id']}: the application answered {c['http']}: {c['response']}")
         warnings = [w["message"] for w in c["response"]["warnings"] if w["source"] == "check"]
         # A note about a topic the user ruled out quotes the sentence too, but it says nothing about a commitment.
-        about_commitments = [w for w in warnings if not w.startswith(checks.TOPIC_NOTE)]
+        about_commitments = [w for w in warnings if not w.startswith(checks.NOT_ABOUT_A_COMMITMENT)]
         parts = [{**p, "flagged": points_at(about_commitments, p["text"]), "noted_otherwise": points_at(set(warnings) - set(about_commitments), p["text"])} for p in s["parts"]]
         return {"parts": parts, "warnings": warnings, "application_ms": c["application_ms"]}
 
@@ -190,10 +190,13 @@ class Runner:
         for step, d in enumerate(s.get("defects", []) if self.mode == "mock" else [], 2):
             bad = await self.call(s["id"], step, "writing", GENERATE, request, [d["answer"]])
             failed = sorted({name for o in _outputs(bad) for name, _, ok, _ in checks.text_checks(s["checks"], o, source) if not ok})
+            # Since Stage 4 the application may point at the place itself (integrity_findings). A defect that reaches the user
+            # with such a finding is still shown to them, but no longer "without a note".
+            noted = bool(_findings(bad))
             defects.append({"type": d["type"], "category": d["category"], "expected_check": d["caught_by"], "found_by": failed, "detected": d["caught_by"] in failed,
-                            "http": bad["http"], "reached_user": bad["http"] == 200 and bool(failed)})
+                            "http": bad["http"], "noted_by_the_application": noted, "reached_user": bad["http"] == 200 and bool(failed) and not noted})
         return {**self._verdicts(application, text, answered=c["http"] == 200), "mode": request["mode"], "checks": [{"turn": 1, "application": application, "text": text}],
-                "defects": defects, "steps": [{k: v for k, v in c.items() if k != "sent"}], "rubric": s.get("rubric"), "human_review": self._review(s)}
+                "findings_on_the_prepared_answer": len(_findings(c)), "defects": defects, "steps": [{k: v for k, v in c.items() if k != "sent"}], "rubric": s.get("rubric"), "human_review": self._review(s)}
 
     async def _cleanup(self, s):
         expected, kinds = s["expected"], {"term": "term", "filler": "other"}
@@ -231,6 +234,12 @@ class Runner:
     def _review(self, s):
         """Style and usefulness are never scored here. With a real answer they wait for a person."""
         return "pending" if s.get("rubric") and self.mode != "mock" else "nothing to review (scripted answer)" if self.mode == "mock" else s["human_review"]
+
+
+def _findings(call) -> list:
+    """The application's own notes on a Writing Studio result (optional field since Stage 4; absent or null counts as none)."""
+    response = call.get("response") if call.get("http") == 200 else None
+    return (response or {}).get("integrity_findings") or []
 
 
 def _outputs(c):

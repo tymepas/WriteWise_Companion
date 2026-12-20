@@ -381,13 +381,13 @@ def test_demo_reply_raises_no_commitment_warning():
     ("We will complete the remaining 150 interviews by Friday.", "you said you do not want to commit to"),
     ("I can confirm that the remaining interviews will be completed by Friday.", "do not want to commit to"),
     ("We will complete the remaining interviews by Monday.", "you asked to request it, not promise it"),
-    ("We guarantee the work will be finished on time.", "not based on anything you wrote"),
-    ("We will keep you informed of our progress every day.", "not based on anything you wrote"),
-    ("We will send the full dataset on Thursday.", "not based on anything you wrote"),
+    ("We guarantee the work will be finished on time.", "could not be matched to your instructions"),
+    ("We will keep you informed of our progress every day.", "could not be matched to your instructions"),
+    ("We will send the full dataset on Thursday.", "could not be matched to your instructions"),
     ("As a gesture of goodwill, a refund will be issued for the delay.", "money or compensation"),
     ("We are happy to offer a 10% discount.", "money or compensation"),
-    ("We have escalated this to our field director.", "already been done"),
-    ("The revised schedule has been approved by our team.", "already been done"),
+    ("We have escalated this to our field director.", "completed-action claim could not be verified"),
+    ("The revised schedule has been approved by our team.", "completed-action claim could not be verified"),
     ("We approve the revised timeline.", "approval or agreement"),
     ("We expect to reach 220 interviews in total.", "number that is not in the received message"),
     ("Best regards,\n[Your Name]", "placeholder"),
@@ -450,7 +450,7 @@ def test_commitment_given_many_turns_ago_still_counts_through_the_users_own_inst
         {"instruction": "Add that we will share another update tomorrow"}])
     assert check_messages(r) == []
     r = post(client, **body, earlier_instructions=[])
-    assert any("share another update tomorrow" in m and "not based on anything you wrote" in m for m in check_messages(r))
+    assert any("share another update tomorrow" in m and "could not be matched to your instructions" in m for m in check_messages(r))
 
 
 def test_model_warnings_are_kept_separate_from_checks(client, fake):

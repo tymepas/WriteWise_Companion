@@ -352,7 +352,12 @@ test("Conversation Studio: accepting a retraction clears the conflict, undoing i
   await page.getByTestId("dictation-cleanup").click();
   await page.getByLabel(/Cleaned version/).check();
   await expect(page.getByTestId("dictation-insert")).toBeDisabled();
+  // Stage 2: taking back a promise changes a "not", so accepting asks once more before anything is applied.
   await page.getByTestId("dictation-accept").click();
+  await expect(page.getByTestId("dictation-confirm-impact")).toContainText("a \"not\" or \"no\"");
+  await expect(page.getByTestId("dictation-conflict")).toContainText("Friday"); // still both statements: nothing changed yet
+  await expect(page.getByTestId("dictation-insert")).toBeDisabled();
+  await page.getByTestId("dictation-confirm-accept").click();
   await expect(page.getByTestId("dictation-conflicts")).toHaveCount(0);
   await expect(page.getByTestId("dictation-insert")).toBeEnabled();
   await page.getByTestId("dictation-reject").click();
@@ -360,11 +365,72 @@ test("Conversation Studio: accepting a retraction clears the conflict, undoing i
   await expect(page.getByTestId("dictation-confirm-corrections")).not.toBeChecked(); // the earlier check does not carry over
   await expect(page.getByTestId("dictation-insert")).toBeDisabled();
   await page.getByTestId("dictation-accept").click();
+  await page.getByTestId("dictation-confirm-accept").click();
   await page.getByTestId("dictation-insert").click();
   await expect(page.getByTestId("cs-intent-input")).toHaveValue("We cannot promise Friday. Please request Monday instead.");
   await expect(page.getByTestId("cs-compose")).toBeVisible();
   expect(turns).toEqual([]);
 });
+
+for (const [width, theme] of [[320, "dark"], [375, "light"], [1280, "dark"]]) {
+  test(`a high-impact correction asks for a second confirmation, by keyboard, at ${width}px (${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript((value) => localStorage.setItem("writewise.theme", value), theme);
+    await enableDictation(page, {
+      transcript: mocks.TRANSCRIPTS.condition, cleanup: mocks.cleanupAnswer(mocks.TRANSCRIPTS.condition, mocks.CLEANUPS.condition),
+    });
+    await page.goto("/");
+    await recordAndTranscribe(page, "main-input");
+    await page.getByTestId("dictation-cleanup").click();
+    const text = page.getByTestId("dictation-transcript");
+    const spoken = mocks.TRANSCRIPTS.condition;
+    await expect(page.getByTestId("dictation-high-impact")).toContainText("a condition or limit");
+
+    // Enter on "Accept" opens the second step with the focus on the safe choice. Nothing is applied.
+    await page.getByTestId("dictation-accept").focus();
+    await page.keyboard.press("Enter");
+    const step = page.getByTestId("dictation-confirm-impact");
+    await expect(step).toBeVisible();
+    await expect(page.getByTestId("dictation-confirm-cancel")).toBeFocused();
+    await expect(page.getByTestId("dictation-confirm-original")).toHaveText("the blue bill only if signed, sorry, the red bill");
+    await expect(page.getByTestId("dictation-confirm-proposed")).toHaveText("the red bill");
+    await expect(text).toHaveValue(spoken);
+    // It fits the dialog, and its two buttons are large enough to tap.
+    const fits = await step.evaluate((el) => {
+      const dialog = el.closest("[data-testid='dictation-dialog']").getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return box.left >= dialog.left && box.right <= dialog.right + 1 && [...el.querySelectorAll("button")].every((b) => b.getBoundingClientRect().height >= 44);
+    });
+    expect(fits).toBe(true);
+    await step.scrollIntoViewIfNeeded();
+    await screenshot(page, `06e-high-impact-confirm-${width}-${theme}`);
+
+    // Escape leaves the step, not the dialog, and gives the focus back to "Accept".
+    await page.keyboard.press("Escape");
+    await expect(step).toHaveCount(0);
+    await expect(page.getByTestId("dictation-review")).toBeVisible();
+    await expect(page.getByTestId("dictation-accept")).toBeFocused();
+    await expect(text).toHaveValue(spoken);
+
+    // Enter, Tab to "Yes, change it", Enter: applied. Pressing "Accept" again takes it back without a question.
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("dictation-confirm-cancel")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByTestId("dictation-confirm-accept")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(text).toHaveValue("Pay the red bill.");
+    await expect(page.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "accepted");
+    await expect(page.getByTestId("dictation-accept")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(text).toHaveValue(spoken);
+    await expect(step).toHaveCount(0);
+
+    // The field gets what the transcript says: the user's own words, since the correction was taken back.
+    await page.getByTestId("dictation-insert").click();
+    await expect(page.getByTestId("main-input")).toHaveValue(spoken);
+  });
+}
 
 for (const [width, theme] of [[320, "light"], [375, "dark"], [1280, "light"]]) {
   test(`suggested corrections fit and can be used by keyboard at ${width}px (${theme})`, async ({ page }) => {

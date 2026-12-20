@@ -423,8 +423,12 @@ export default function ConversationStudio({ onBusyChange }) {
   const understanding = session?.understanding;
   const checkWarnings = session?.warnings.filter((warning) => warning.source === "check") ?? [];
   const aiNotes = splitNotes(aiNotesOf(session), session?.seenNotes);
-  const userFacts = session?.facts.filter((fact) => fact.source === "user").map((fact) => fact.text) ?? [];
-  const senderFacts = session?.facts.filter((fact) => fact.source === "sender").map((fact) => fact.text) ?? [];
+  // Who said a fact and whether it may be used are two things. One the user may have taken back keeps its source and
+  // comes with status "unconfirmed": it is shown apart, and goes back to the server exactly as the server sent it.
+  const waiting = (fact) => fact.status === "unconfirmed" && ["user", "sender"].includes(fact.source);
+  const userFacts = session?.facts.filter((fact) => fact.source === "user" && !waiting(fact)).map((fact) => fact.text) ?? [];
+  const senderFacts = session?.facts.filter((fact) => fact.source === "sender" && !waiting(fact)).map((fact) => fact.text) ?? [];
+  const waitingFacts = session?.facts.filter(waiting).map((fact) => fact.text) ?? [];
   // Neither of them said it, as far as the server can tell. Never shown as a fact of either.
   const assumedFacts = session?.facts.filter((fact) => !["user", "sender"].includes(fact.source)).map((fact) => fact.text) ?? [];
   const constraintGroups = groupConstraints(session?.constraints, session?.constraintKinds);
@@ -794,6 +798,12 @@ export default function ConversationStudio({ onBusyChange }) {
               <BulletGroup label="Commitments you made" items={constraintGroups.commitments} />
               <BulletGroup label="Style and length" items={constraintGroups.style} />
               <BulletGroup label="Stated by the sender" items={senderFacts} />
+              <BulletGroup
+                label="Needs your word"
+                items={waitingFacts}
+                hint="This may have been taken back. It is kept but not used until you say whether it is wrong, or say it again."
+                testId="cs-waiting"
+              />
               <BulletGroup
                 label="Unconfirmed"
                 items={assumedFacts}

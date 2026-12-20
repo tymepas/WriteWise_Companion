@@ -20,6 +20,9 @@ DOCS = REPO / "docs"
 CLEANUP_FILES = ("transcript_cleanup.py", "transcript_safety.py", "dictation.py")
 CONVERSATION_FILES = ("conversation_studio.py", "conversation_instructions.py", "conversation_authority.py", "conversation_commitments.py", "conversation_facts.py")
 EXPECTATIONS = HERE_DATASETS / "replay-expectations.json"
+# What the reliability stages 1 to 5 changed in a replay, in a file of its own: the file above is the record of
+# 16 Dec 2026 and stays as it was written. An entry here is read first; one that no longer fits falls back to the first file.
+LATER_EXPECTATIONS = HERE_DATASETS / "replay-expectations-stages-1-5.json"
 
 
 def _number(value):
@@ -189,6 +192,7 @@ def differences(old, new) -> dict:
 async def replay(runner, found) -> list:
     """Sends each recorded request again and answers it with the recorded answer. Nothing is generated."""
     expected, results = load_json(EXPECTATIONS)["records"] if EXPECTATIONS.exists() else {}, []
+    later = load_json(LATER_EXPECTATIONS)["records"] if LATER_EXPECTATIONS.exists() else {}
     for r in found:
         row = {k: r[k] for k in ("id", "batch", "operation", "provider", "model", "replay", "verdict")}
         if r["replay"] == "not replayable":
@@ -197,13 +201,9 @@ async def replay(runner, found) -> list:
         runner.recordings[r["id"], 1] = [r["raw_answer"] or rebuilt_answer(r)]
         c = await runner.call(r["id"], 1, r["operation"], CLEANUP if r["operation"] == "cleanup" else TURN, r["request"])
         diff = differences(r["app_response"], c["response"]) if c["http"] == 200 else {"http": {"before": 200, "now": c["http"]}}
-        known = expected.get(r["id"], {})
-        if not diff:
-            outcome = "same result"
-        elif known.get("diff_sha256") == digest(diff):
-            outcome = known["classification"]
-        else:
-            outcome = "unexpected difference"
+        # Bound to the exact difference: an entry counts only while the replay shows precisely what it describes.
+        known = next((e for e in (later.get(r["id"]), expected.get(r["id"])) if e and diff and e.get("diff_sha256") == digest(diff)), {})
+        outcome = "same result" if not diff else known["classification"] if known else "unexpected difference"
         results.append({**row, "status": "run", "outcome": outcome, "why": known.get("why") if diff else None, "differences": diff, "diff_sha256": digest(diff) if diff else None,
                         "application_ms": c["application_ms"], "reply_words": len((c["response"].get("reply") or "").split()) or None,
                         "commitment_warnings": sum('Check: "' in w["message"] for w in c["response"].get("warnings", []))})

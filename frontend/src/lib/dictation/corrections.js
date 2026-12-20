@@ -4,8 +4,14 @@
 // tracked here through the user's own edits. A suggestion is only ever applied where the text still reads
 // exactly as it did when the user saw it; if that part was edited, the suggestion is switched off ("stale")
 // instead of guessing a new place.
+//
+// A suggestion the server marks `high_impact` (the speaker's own correction that also changes a "not", a
+// condition, a doubt, a promise, a figure or a date) is never accepted by one click: decide() applies it
+// only with `confirmed: true`, which the review sets after a second, explicit confirmation.
 
 const MAX_CHARS = 300;
+// The kinds of material change the server may name. Anything else is ignored.
+export const IMPACT_KINDS = ["negation", "condition", "uncertainty", "commitment", "number", "date"];
 const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
 
 const wordsOf = (text) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
@@ -46,6 +52,7 @@ export function placeSuggestions(corrections, version, text) {
     const item = {
       id: String(c.id), before, proposed: c.proposed, reason: c.reason || "", category: c.category || "wording",
       alsoRemoves: (Array.isArray(c.also_removes) ? c.also_removes : []).filter((word) => typeof word === "string" && word),
+      highImpact: IMPACT_KINDS.filter((kind) => Array.isArray(c.high_impact) && c.high_impact.includes(kind)),
       start: anchor.start, end: anchor.end, status: "pending",
     };
     if (!same || !fits(text, item) || placed.some((p) => p.id === item.id || p.end > item.start)) continue;
@@ -57,10 +64,13 @@ export function placeSuggestions(corrections, version, text) {
 /**
  * The user's decision on one suggestion: "accepted", "rejected" or "pending" (undecided again).
  * Returns the new text and list. Only that suggestion's own words change; the others only move.
+ * Accepting a high-impact suggestion needs `confirmed: true`; without it nothing changes. Rejecting it or
+ * taking a decision back never needs a confirmation.
  */
-export function decide(text, list, id, status) {
+export function decide(text, list, id, status, { confirmed = false } = {}) {
   const item = list.find((s) => s.id === id);
   if (!item || item.status === "stale" || item.status === status) return { text, list };
+  if (status === "accepted" && item.highImpact?.length > 0 && confirmed !== true) return { text, list };
   if (!fits(text, item)) {
     return { text, list: list.map((s) => (s.id === id ? { ...s, status: "stale" } : s)) };
   }

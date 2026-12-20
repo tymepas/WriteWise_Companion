@@ -599,6 +599,32 @@
   cursor: not-allowed;
 }
 
+/* The second step for a correction that changes a "not", a condition, a promise, a doubt, a figure or a date. */
+.dictation-confirm-impact {
+  margin-top: 10px;
+}
+
+.dictation-confirm-impact .dictation-suggestion-actions {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.dictation-confirm-versions {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.dictation-confirm-versions dt {
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.dictation-confirm-versions dd {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
 .dictation-suggestion-status {
   flex: 1 1 140px;
   font-size: 0.82rem;

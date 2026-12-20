@@ -14,8 +14,14 @@ Since Phase 4C the answer has two parts that are kept apart:
   (December 2026) this called Anthropic with the same prompt and schema.
 - Receives transcript text only, never audio. Obvious secrets are redacted before the call.
 - The model's answer is validated and bounded before anything is returned.
-- risk_flags() compares numbers, negations, commitments, uncertainty and dates between the two
-  versions. It points the user at changes to review; it does not prove the meaning is unchanged.
+- risk_flags() compares numbers, negations, commitments, uncertainty, dates and conditions between the
+  two versions. It points the user at changes to review; it does not prove the meaning is unchanged.
+- Since Stage 2 (December 2026) a change that loses a "not", a condition, a doubt or a fact, adds an unsaid
+  word or puts another name is not offered at all (transcript_safety.withheld_reason), and the speaker's own
+  correction that changes such a word is marked `high_impact`, so the review asks twice.
+- ambiguity_flags() points at places the transcript itself leaves open (two similar names, two days for one
+  thing, two figures that sound alike, a day that is closed and also the day to come). They are the
+  application's own findings, kept apart from the notes the model writes (review_notes).
 """
 import json
 import logging
@@ -30,7 +36,7 @@ import openai_structured
 import transcript_safety
 from openai_structured import ProviderError
 from secret_redaction import redact_secrets
-from transcript_safety import COMMITMENTS, DATES, NEGATIONS, NUMBER_WORDS, UNCERTAINTY
+from transcript_safety import COMMITMENTS, CONDITIONS, DATES, HINDI_NUMBERS, NEGATIONS, NUMBER_WORDS, UNCERTAINTY
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +45,7 @@ MAX_CLEANED_CHARS = 6_000
 MAX_NOTES = 5
 MAX_CORRECTIONS = 8
 MAX_ITEM_CHARS = 300
-MAX_FLAGS = 6
+MAX_FLAGS = 8
 
 # Cleanup is a short, literal task: low reasoning effort and a bounded answer (reasoning tokens count
 # toward max_output_tokens). One attempt, no retries.
@@ -181,19 +187,31 @@ not enough. Explain what in the text points to it.
 - Filler phrases and repeated phrases that add nothing.
 
 Never propose a number, date or name that was not said, and never a wording that promises more, or refuses less, than \
-the speaker did.
+the speaker did. Do not suggest another spelling of a person's name unless the speaker corrected or spelled it \
+themselves, and do not suggest removing words that carry meaning, such as a "not", a condition, a doubt or a detail: \
+the application does not offer such changes to the person. Where such a place is unclear, write a note instead.
 
 # review_notes: what the person must sort out
 
-Use a note, not a suggestion, when something is unclear and you cannot tell what was meant:
+Use a note, not a suggestion, when something is unclear and you cannot tell what was meant. Before you answer, read \
+the whole transcript once more for each of these:
 
-- Two statements that contradict each other, such as a promise and a refusal of the same thing. Name both. Do not \
+- Two statements that cannot both hold: a promise and a refusal of the same thing, or one thing said to be open and \
+shut, or to happen at two different times or on two different days. Name both. Do not \
 pick one.
-- A correction that could be read two ways, or a figure whose scope is unclear (does "plus tax" cover one amount or both?).
+- Two names that sound or look alike ("Anand" and "Anant", "Suri" and "Soori") where nothing shows that two different \
+people are meant. Name both spellings and keep both as they were said.
+- A correction that could be read two ways, or two figures offered for one thing ("sixty or sixteen").
+- An amount whose scope is unclear: with "plus tax", "with tax", "extra" or "including" it is not always clear what the \
+amount covers, or which of several items the tax or the extra belongs to. Name the amount and the items.
+- A count without the thing it counts ("bring six extra", after chairs and tables were both mentioned), or a "that", \
+"it" or "the same" that could point to more than one thing.
+- Figures that do not fit together: a part larger than the whole, a total that does not match its parts.
 - Words that make no sense where they stand, probably misheard, when you cannot tell what was said.
-- A name that appears in two spellings.
 
-One short sentence each, naming the words concerned and what to check. At most five. No general advice, and nothing \
+One short sentence each, naming the exact words concerned and what to check ("'the 14th' and 'next Friday' are both \
+given for the delivery"). At most five. Do not settle the question yourself, neither in the note nor in \
+cleaned_transcript, and do not guess what the person meant. No general advice such as "check the numbers", and nothing \
 you already suggested. Clear speech needs no notes and no suggestions: empty lists are then the right answer.
 
 # Output
@@ -239,7 +257,8 @@ def _tokens(text: str) -> List[str]:
 
 def _numbers(text: str) -> Counter:
     found = Counter(_DIGITS.findall(text))
-    found.update(t for t in _tokens(text) if t in NUMBER_WORDS)
+    # Spoken Hindi numbers too ("पचास", "sattar"): the rebuild protects them, and so does this second check.
+    found.update(t for t in _tokens(text) if t in NUMBER_WORDS or t in HINDI_NUMBERS)
     return found
 
 
@@ -261,6 +280,7 @@ def risk_flags(original: str, cleaned: str) -> List[Dict[str, str]]:
         ("commitment", lambda t: _vocabulary(t, COMMITMENTS), "Commitment words (will, promise, confirm...) differ"),
         ("uncertainty", lambda t: _vocabulary(t, UNCERTAINTY), "Uncertainty words (maybe, about, probably...) differ"),
         ("dates", lambda t: _vocabulary(t, DATES), "Days, dates or deadlines differ"),
+        ("conditions", lambda t: _vocabulary(t, CONDITIONS), "Condition words (if, only, unless...) differ"),
     ]
     for kind, extract, label in checks:
         before, after = extract(original), extract(cleaned)
@@ -295,7 +315,39 @@ _WHY_NOT = {
     "not said": "the suggested wording has a detail that was not said",
     "overlaps": "it overlaps another suggestion",
     "too long": "it is too long to apply as one change",
+    # Stage 2: what transcript_safety.withheld_reason keeps back. The transcript keeps the speaker's words.
+    "loses not": "it would remove a \"not\" or \"no\" that was said, and nothing in the transcript corrects it",
+    "loses condition": "it would remove a condition or a limit that was said",
+    "loses doubt": "it would remove a word of doubt that was said",
+    "loses words": "it would remove words that were said, and nothing in the transcript corrects them",
+    "adds words": "it would add words that were not said",
+    "another name": "it would change a name, and nothing in the transcript shows which spelling is right",
+    "another word": "it would replace what was said with different words",
+    "changes detail": "it would change a figure, a date, a promise or a \"not\"",
 }
+
+_QUOTED = lambda words: ", ".join(f'"{word}"' for word in words)
+_AMBIGUITY = {
+    "names": lambda w: f"Two similar names are in the transcript: {_QUOTED(w[:2])}. Check that each one is the person you mean. "
+                       "Both are kept as they were said.",
+    "days": lambda w: f"\"{w[2]}\" is said with two different days: {_QUOTED(w[:2])}. Check which one you mean. Both are kept.",
+    "figures": lambda w: f"Two figures that sound alike are both in the transcript: {_QUOTED(w[:2])}. Check which one you mean. "
+                         "Both are kept.",
+    "conflict": lambda w: f"\"{w[0]}\" is said to be closed, and it is also the day to come. Check which one you mean. Both "
+                          "statements are kept.",
+}
+AMBIGUITY_KINDS = tuple(_AMBIGUITY)
+
+
+def ambiguity_flags(transcript: str) -> List[Dict[str, str]]:
+    """The application's own findings about the transcript itself, not about the model's answer. Each names the words
+    concerned and leaves them as they were said. Narrow word rules: silence does not mean the transcript is clear."""
+    flags = []
+    for point in transcript_safety.review_points(transcript):
+        flag = {"kind": point.kind, "message": _AMBIGUITY[point.kind](point.words)}
+        if flag not in flags:
+            flags.append(flag)
+    return flags[:3]
 
 
 def _removed_secrets(original: str, redacted: str) -> set:
@@ -342,6 +394,9 @@ def validate(data, transcript: str, original: Optional[str] = None) -> dict:
             # Other words that would go although the correction is not about them. The user is told before deciding.
             # All of them: a suggestion has at most 300 characters, so the list is short.
             "also_removes": item.also_removes,
+            # Only on the speaker's own correction that also changes a "not", a condition, a doubt, a promise, a figure
+            # or a date: the review then asks for a second, explicit confirmation. Absent on every other suggestion.
+            **({"high_impact": item.high_impact} if item.high_impact else {}),
             "anchors": {
                 "cleaned": _anchor(rebuilt.text, *in_clean),
                 "original": _anchor(transcript, *in_source) if untouched else None,
@@ -370,6 +425,8 @@ def validate(data, transcript: str, original: Optional[str] = None) -> dict:
     if placed.unknown:
         flags.append({"kind": "unknown", "message": f"{placed.unknown} AI suggestion{'s' if placed.unknown != 1 else ''} did not match "
                                                     "anything in the transcript and were left out."})
+    # Last, and about the transcript rather than the answer: places it leaves open whatever the model did.
+    flags += ambiguity_flags(transcript)
     return {
         "cleaned_transcript": rebuilt.text,
         "review_notes": _clean_items(notes),
@@ -443,7 +500,8 @@ async def cleanup(req: CleanupRequest, *, mock: bool) -> dict:
     return {
         **result,
         # The word checks run on the final text too. They should find nothing; if they do, the user sees it.
-        "risk_flags": (result["risk_flags"] + risk_flags(transcript, result["cleaned_transcript"]))[:MAX_FLAGS],
+        # First, so that the cap can never hide a changed word.
+        "risk_flags": (risk_flags(transcript, result["cleaned_transcript"]) + result["risk_flags"])[:MAX_FLAGS],
         "secrets_redacted": len(kinds) or None,
         "mock": mock,
     }

@@ -36,12 +36,13 @@ function json(res, status, body) {
 // (read from the Referer header, so the app itself contains no preview switches):
 //   correction (default), ambiguous, hindi, hinglish, long, refinement, empty, failure, timeout, slow,
 //   cleanup review (Phase 4C): filler, correction, term, ambiguous, conflict, multiple, loss,
+//   condition (Stage 2: a correction that also drops a condition, which asks for a second confirmation),
 //   hinglish-correction, hindi, risky (a cleaned text that must not be offered), cleanup-fail,
 //   stageA2-replay (alias stageA2): a replay of the recorded Stage A live results, the transcript
 //   from gpt-transcribe ("No, wait" lost) and the cleanup from claude-fable-5-2, unchanged
 const DICTATION_SCENARIOS = new Set([
   "correction", "ambiguous", "hindi", "hinglish", "long", "refinement", "empty", "failure", "timeout", "slow",
-  "filler", "term", "conflict", "multiple", "loss", "hinglish-correction", "risky", "cleanup-fail", "stageA2", "stageA2-replay",
+  "filler", "term", "conflict", "multiple", "loss", "condition", "hinglish-correction", "risky", "cleanup-fail", "stageA2", "stageA2-replay",
 ]);
 // Provider-labelled, because the app itself now uses OpenAI for cleanup (Phase 3): the replayed cleanup
 // is historical Anthropic output and must not read as an OpenAI result.

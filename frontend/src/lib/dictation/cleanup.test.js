@@ -1,5 +1,5 @@
 import axios from "axios";
-import { diffWords, findSpokenCorrections, normalizeTranscript, riskKind, riskyChanges } from "@/lib/dictation/cleanup";
+import { diffWords, findSpokenCorrections, forbiddenChanges, normalizeTranscript, riskKind, riskyChanges } from "@/lib/dictation/cleanup";
 import { fetchStatus, limitReached } from "@/lib/dictation/transcription";
 
 test.each([
@@ -81,4 +81,27 @@ test("an unchanged text produces no risky changes", () => {
   const diff = diffWords("We cannot promise Friday.", "we cannot promise friday");
   expect(diff.every((part) => part.type === "same")).toBe(true);
   expect(riskyChanges(diff)).toEqual([]);
+});
+
+// ---------- Stage 2: the second check knows what the server's check knows ----------
+
+test("conditions, spoken Hindi numbers and the words that were missing are risky kinds too", () => {
+  expect(riskKind("only")).toBe("condition");
+  expect(riskKind("unless,")).toBe("condition");
+  expect(riskKind("agar")).toBe("condition");
+  expect(riskKind("अगर")).toBe("condition");
+  expect(riskKind("पचास")).toBe("number");
+  expect(riskKind("sattar")).toBe("number");
+  expect(riskKind("nahee")).toBe("negation");
+  expect(riskKind("promises")).toBe("commitment");
+  expect(riskKind("somvar")).toBe("date");
+  expect(riskKind("सोमवार")).toBe("date");
+});
+
+test("a lost condition and a lost Hindi number are forbidden changes; kept ones are not", () => {
+  expect(forbiddenChanges("we can ship only if the payment arrives", "We can ship. The payment arrives.")).toEqual(["condition"]);
+  expect(forbiddenChanges("the event goes ahead unless it rains", "The event goes ahead.")).toEqual(["condition"]);
+  expect(forbiddenChanges("हमने पचास फॉर्म जमा किए", "हमने फॉर्म जमा किए।")).toEqual(["number"]);
+  expect(forbiddenChanges("report abhi ready nahee hai", "Report abhi ready hai.")).toEqual(["negation"]);
+  expect(forbiddenChanges("we can ship only if the payment arrives", "We can ship only if the payment arrives.")).toEqual([]);
 });

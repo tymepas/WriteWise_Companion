@@ -4,8 +4,11 @@
 // - findSpokenCorrections: points at phrases such as "actually" or "no sorry" so the user checks
 //   them. It does not decide what was meant.
 // - diffWords: word-level comparison of the original and a proposed cleanup, marking changes to
-//   numbers, negations, commitments, uncertainty and dates for review. A heuristic, not a proof
-//   that the meaning is unchanged.
+//   numbers, negations, commitments, uncertainty, dates and conditions for review. A heuristic,
+//   not a proof that the meaning is unchanged.
+//
+// The word lists repeat those of backend/transcript_safety.py on purpose: this is a second,
+// independent check of the final text. backend/tests/test_stage0_parity.py compares the two.
 
 export function normalizeTranscript(text) {
   const lines = String(text ?? "")
@@ -40,26 +43,35 @@ const words = (list) => new Set(list.trim().split(/\s+/));
 const NUMBER_WORDS = words(`zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
   fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred
   thousand million billion lakh lakhs crore crores half quarter dozen first second third`);
+// Spoken Hindi numbers, as on the server (HINDI_NUMBERS). Not complete: an unknown one is an ordinary word.
+const HINDI_NUMBERS = words(`ek chaar paanch panch chhe saat aath nau das tees chalis pachas sattar pachhattar
+  assi nabbe sau hazaar hazar एक दो तीन चार पांच पाँच छह सात आठ नौ दस बीस तीस चालीस पचास साठ सत्तर
+  पचहत्तर अस्सी नब्बे सौ हज़ार हजार लाख करोड़`);
 const NEGATIONS = words(`not no never cannot can't won't don't doesn't didn't isn't aren't wasn't weren't
   shouldn't wouldn't couldn't haven't hasn't hadn't nothing none nobody neither nor without unable nahi nahin
-  mat na नहीं नही मत न`);
-const COMMITMENTS = words(`will shall promise promised commit committed commitment guarantee guaranteed confirm
+  nahee mat na नहीं नही मत न`);
+const COMMITMENTS = words(`will shall promise promised promises commit committed commitment guarantee guaranteed confirm
   confirmed definitely certainly surely ensure must deliver pakka zaroor`);
 const UNCERTAINTY = words(`maybe might perhaps probably possibly approximately around about roughly likely
   unlikely unsure estimate shayad शायद lagbhag लगभग`);
 const DATES = words(`monday tuesday wednesday thursday friday saturday sunday today tomorrow tonight yesterday
   weekend january february march april may june july august september october november december morning
-  afternoon evening noon midnight eod week month year deadline aaj kal parso`);
+  afternoon evening noon midnight eod week month year deadline aaj kal parso
+  somvar mangalvar budhvar guruvar shukravar shanivar ravivar सोमवार मंगलवार बुधवार गुरुवार शुक्रवार
+  शनिवार रविवार आज कल परसों मंडे फ्राइडे`);
+// Words that tie a statement to a condition or a limit. Losing one makes a promise unconditional.
+const CONDITIONS = words(`if unless only except excluding including provided subject until till agar sirf tak अगर सिर्फ तक`);
 
 /** Which kind of important detail a word is, if any. */
 export function riskKind(token) {
   const word = token.toLowerCase().replace(/’/g, "'").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{M}\p{N}']+$/gu, "");
   if (!word) return null;
-  if (/\p{N}/u.test(word) || word.split("-").some((part) => NUMBER_WORDS.has(part))) return "number";
+  if (/\p{N}/u.test(word) || word.split("-").some((part) => NUMBER_WORDS.has(part)) || HINDI_NUMBERS.has(word)) return "number";
   if (NEGATIONS.has(word) || word.endsWith("n't")) return "negation";
   if (COMMITMENTS.has(word)) return "commitment";
   if (UNCERTAINTY.has(word)) return "uncertainty";
   if (DATES.has(word)) return "date";
+  if (CONDITIONS.has(word)) return "condition";
   return null;
 }
 

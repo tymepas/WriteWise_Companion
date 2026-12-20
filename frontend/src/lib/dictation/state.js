@@ -98,7 +98,8 @@ export function reducer(state, action) {
         : state;
     case "DECIDE": {
       if (state.phase !== "reviewing") return state;
-      const { text, list } = decide(state.drafts[state.choice], state.suggestions[state.choice], action.id, action.status);
+      const { text, list } = decide(state.drafts[state.choice], state.suggestions[state.choice], action.id, action.status,
+        { confirmed: action.confirmed === true });
       return {
         ...state,
         drafts: { ...state.drafts, [state.choice]: text },

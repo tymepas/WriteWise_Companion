@@ -57,12 +57,22 @@ def test_dataset_good_answer_is_used_and_suggestions_stay_separate(ask, case):
     assert body["cleaned_transcript"] == expected["routine_cleanup"]
     assert [[c["original"], c["proposed"], c["category"]] for c in body["possible_corrections"]] == expected["suggestions"]
     assert body["review_notes"] == [f"Check {n}." for n in expected["notes_about"]]
-    assert [f["kind"] for f in body["risk_flags"]] == expected.get("checks", [])
+    # Since Stage 2 the application adds its own findings about the transcript itself (two similar names, two figures
+    # that sound alike, two days for one thing). They are kept apart from the checks on the model's answer, which are
+    # compared with the dataset as before; and they may appear only where the dataset says a note is needed.
+    own = [f for f in body["risk_flags"] if f["kind"] in transcript_cleanup.AMBIGUITY_KINDS]
+    assert [f["kind"] for f in body["risk_flags"] if f not in own] == expected.get("checks", [])
+    assert not own or expected["notes_about"]
+    assert {case["id"]: sorted({f["kind"] for f in own})}.get(case["id"]) == OWN_FINDINGS.get(case["id"], [])
     for c in body["possible_corrections"]:
         # Nothing suggested is already in the text, and each position is exact in both versions.
         assert js_slice(case["transcript"], c["anchors"]["original"]) == c["original"]
         assert words(js_slice(body["cleaned_transcript"], c["anchors"]["cleaned"])) == [
             w for w in words(c["original"]) if w not in ts.FILLER_SOUNDS]
+
+
+# The application's own findings on the 29 transcripts of the dataset (Stage 2). 2 of the 6 cases that need a note.
+OWN_FINDINGS = {"N06": ["figures"], "N14": ["names"]}
 
 
 @pytest.mark.parametrize("case", [c for c in DATASET if "unsafe_answer" in c], ids=lambda c: c["id"])
@@ -87,7 +97,8 @@ LIVE = json.loads((Path(__file__).resolve().parents[2] / "docs" / "dictation-eva
 SINCE = {
     "T02": {"proposed": "75 interviews today"}, "N20": {"proposed": "Wednesday ko hai"},
     "N07": {"category": "date"}, "N18": {"category": "number"},
-    "T03": {"category": "commitment", "also_removes": ["complete", "all", "interviews"]},
+    # Stage 2: the speaker's own "No wait" turns a promise into a refusal, so it is marked for a second confirmation.
+    "T03": {"category": "commitment", "also_removes": ["complete", "all", "interviews"], "high_impact": ["negation"]},
     "T04": {"also_removes": ["estimated", "project", "budget"]},
 }
 
@@ -99,6 +110,11 @@ def test_recorded_model_answers_give_the_recorded_result_apart_from_the_later_co
     expected = json.loads(json.dumps(record["app_response"]))
     for item in expected["possible_corrections"]:
         item.update({"also_removes": [], **SINCE.get(record["scenario"], {})})
+    # Stage 2: the application's own findings about the transcript came later than the recording. They are compared
+    # apart (OWN_FINDINGS), and everything else is still the recorded result.
+    own = [f for f in body["risk_flags"] if f["kind"] in transcript_cleanup.AMBIGUITY_KINDS]
+    body["risk_flags"] = [f for f in body["risk_flags"] if f not in own]
+    assert sorted({f["kind"] for f in own}) == OWN_FINDINGS.get(record["scenario"], [])
     assert {k: v for k, v in body.items() if k != "mock"} == {k: v for k, v in expected.items() if k != "mock"}
 
 
@@ -114,14 +130,12 @@ def test_recorded_model_answers_give_the_recorded_result_apart_from_the_later_co
     ("Meeting Tuesday ko hai, sorry Wednesday ko.", "Tuesday ko hai, sorry Wednesday ko", "Wednesday ko", "Wednesday ko hai", []),
     # Named, not guessed: the new version brings its own detail, or has another shape.
     ("We did 70 visits today, actually 75 visits tomorrow.", "70 visits today, actually 75 visits", "75 visits", "75 visits", ["today"]),
-    ("We did 70 visits today, actually 75 visits yesterday.", "70 visits today, actually 75 visits yesterday", "75 visits", "75 visits", ["today", "yesterday"]),
     ("Pay the blue bill only if signed, sorry, the red bill.", "the blue bill only if signed, sorry, the red bill", "the red bill", "the red bill", ["blue", "only", "if", "signed"]),
     ("The hall budget is 500, sorry, the new sum is 600.", "The hall budget is 500, sorry, the new sum is 600", "the new sum is 600", "the new sum is 600", ["hall", "budget"]),
     ("Pay 12 if approved, sorry, pay 14 only.", "12 if approved, sorry, pay 14 only", "14 only", "14 only", ["if", "approved"]),
     ("Send 12 boxes tonight, no wait, we send 14 boxes.", "12 boxes tonight, no wait, we send 14 boxes", "14 boxes", "14 boxes tonight", []),
     ("70 form jama nahi, matlab 75 form.", "70 form jama nahi, matlab 75 form", "75 form", "75 form", ["jama", "nahi"]),
     ("We might send 70, sorry, we send 75.", "might send 70, sorry, we send 75", "send 75", "send 75", ["might"]),
-    ("We have seventy boxes and two vans.", "seventy boxes and two vans", "seventy boxes", "seventy boxes", ["two", "vans"]),
     # Nothing else is lost: valid corrections stay as they were.
     ("We ordered ninety, sorry, ninety-five chairs.", "ninety, sorry, ninety-five chairs", "ninety-five chairs", "ninety-five chairs", []),
     ("The exam is on 12 March, no, 14 March.", "12 March, no, 14 March", "14 March", "14 March", []),
@@ -138,10 +152,109 @@ def test_unrelated_words_are_kept_or_named(ask, text, original, proposed, offere
     assert set(words(c["proposed"])) <= set(words(text)) | set(words(proposed))
 
 
+@pytest.mark.parametrize("text, original, proposed, why", [
+    # Stage 2 (owner, 20 Dec 2026): naming the lost words is no reason to offer a deletion nobody spoke. Until then this
+    # row of the test above expected the offer "seventy boxes" with also_removes ["two", "vans"].
+    ("We have seventy boxes and two vans.", "seventy boxes and two vans", "seventy boxes", "remove words that were said"),
+])
+def test_a_deletion_the_speaker_did_not_make_is_withheld_and_said_so(ask, text, original, proposed, why):
+    body = ask(text, text, [(original, proposed, "other")])
+    assert body["possible_corrections"] == [] and body["cleaned_transcript"] == text
+    (note,) = body["review_notes"]
+    assert original in note and "Not offered as a change" in note and why in note
+
+
+def test_a_suggestion_that_drops_part_of_the_speakers_last_version_is_offered_as_they_said_it(ask):
+    """A changed expectation, for the owner to confirm (final verification of 20 Dec 2026). Until Stage 2 this row of
+    test_unrelated_words_are_kept_or_named expected the offer "75 visits" with also_removes ["today", "yesterday"]: one
+    click lost the day the speaker had just corrected to. A first Stage 2 version withheld the whole suggestion, which
+    lost the speaker's own correction of the figure. Now the correction stays and the day stays: what is offered is the
+    version the speaker ended on, as they said it."""
+    text = "We did 70 visits today, actually 75 visits yesterday."
+    body = ask(text, text, [("70 visits today, actually 75 visits yesterday", "75 visits", "other")])
+    (c,) = body["possible_corrections"]
+    assert c["original"] == "70 visits today, actually 75 visits yesterday" and c["proposed"] == "75 visits yesterday"
+    assert "yesterday" not in c["also_removes"] and body["cleaned_transcript"] == text   # nothing is applied
+    accepted = text.replace(c["original"], c["proposed"])
+    assert accepted == "We did 75 visits yesterday."
+
+
+@pytest.mark.parametrize("text, original, proposed, offered, accepted", [
+    # The rest of the version the speaker ended on comes back in their own words: a time, a condition, a unit, a "not".
+    ("Send 40 chairs on Monday, sorry, 45 chairs on Tuesday if the hall is free.", "40 chairs on Monday, sorry, 45 chairs on Tuesday if the hall is free",
+     "45 chairs", "45 chairs on Tuesday if the hall is free", "Send 45 chairs on Tuesday if the hall is free."),
+    ("Pay 500, sorry, pay 600 only after approval.", "500, sorry, pay 600 only after approval", "600", "600 only after approval", "Pay 600 only after approval."),
+    ("The fee is 500 rupees, I mean 600 rupees per month.", "500 rupees, I mean 600 rupees per month", "600 rupees", "600 rupees per month", "The fee is 600 rupees per month."),
+    ("Book 12 seats, sorry, 14 seats, not 12.", "12 seats, sorry, 14 seats, not 12", "14 seats", "14 seats, not 12", "Book 14 seats, not 12."),
+    # The second version starts again with the words before the excerpt: they are not said twice.
+    ("Call Mr Shah, actually call Mr Shaw tomorrow morning.", "Mr Shah, actually call Mr Shaw tomorrow morning", "Mr Shaw", "Mr Shaw tomorrow morning", "Call Mr Shaw tomorrow morning."),
+    ("We did 70 visits, actually we did 75 visits yesterday.", "70 visits, actually we did 75 visits yesterday", "75 visits", "75 visits yesterday", "We did 75 visits yesterday."),
+    ("हमने 70 फॉर्म जमा किए, मतलब 75 फॉर्म कल जमा किए.", "70 फॉर्म जमा किए, मतलब 75 फॉर्म कल जमा किए", "75 फॉर्म", "75 फॉर्म कल जमा किए", "हमने 75 फॉर्म कल जमा किए."),
+])
+def test_the_speakers_correction_is_offered_to_the_end_of_what_they_said(ask, text, original, proposed, offered, accepted):
+    (c,) = ask(text, text, [(original, proposed, "other")])["possible_corrections"]
+    assert (c["original"], c["proposed"]) == (original, offered)
+    assert text.replace(c["original"], c["proposed"]) == accepted
+    # Every word of the offer was said, in this order, after the speaker's correction.
+    assert offered in text.split(",", 1)[1]
+
+
+@pytest.mark.parametrize("text, original, proposed, why", [
+    # "no" can be a refusal: it is never read as a correction to complete.
+    ("We did 70 visits today, no, 75 visits yesterday.", "70 visits today, no, 75 visits yesterday", "75 visits", 'remove a "not"'),
+    # No correction was spoken: "actually" stands in a plain sentence.
+    ("It was actually 75 visits yesterday.", "actually 75 visits yesterday", "75 visits", "remove words that were said"),
+    ("I told him 70, and he actually agreed to 75 visits yesterday.", "70, and he actually agreed to 75 visits yesterday", "75 visits", "remove words that were said"),
+    # The second version has another subject: completing the suggestion would lose "they".
+    ("We did 70 visits, actually they did 75 visits yesterday.", "70 visits, actually they did 75 visits yesterday", "75 visits", "remove words that were said"),
+    # The suggestion leaves a word out of the middle of the second version.
+    ("We will not come on Monday, I mean we will not come on Tuesday.", "We will not come on Monday, I mean we will not come on Tuesday", "we will come on Tuesday", 'remove a "not"'),
+    # Half of the corrected figure: the suggestion is another figure, not a shortened correction.
+    ("We need sixty, sorry, seventy-five name badges.", "sixty, sorry, seventy-five name badges", "seventy", None),
+    # Found by the second independent review. A marker word in a plain sentence: no correction was spoken.
+    ("I actually like the blue one better than the red one.", "I actually like the blue one better than the red one", "like the blue one", None),
+    ("It actually costs 500 rupees per month not per year.", "It actually costs 500 rupees per month not per year", "costs 500 rupees", None),
+    ("You know I mean what I say about the refund today.", "You know I mean what I say about the refund today", "what I say", None),
+    # "and actually" adds; it does not correct.
+    ("The total was 70 and actually 75 visits happened yesterday.", "70 and actually 75 visits happened yesterday", "75 visits", None),
+    # The day of the first version stands in front of the excerpt: completing would leave two days in one sentence.
+    ("kal 70 visits hue, matlab 75 visits parso honge.", "70 visits hue, matlab 75 visits parso honge", "75 visits", None),
+    # Found by the third check. What follows the figure is a statement of its own, not the rest of a corrected one.
+    ("We agreed on 70 thousand, actually 75 thousand was their first ask.", "70 thousand, actually 75 thousand was their first ask", "75 thousand", None),
+    ("He owes us 500 euros, sorry, 600 euros was last year.", "500 euros, sorry, 600 euros was last year", "600 euros", None),
+    # Its words come twice in the second version: which place is meant is not the application's guess.
+    ("We ship 70, I mean 75 units, and 75 units go by road.", "70, I mean 75 units, and 75 units go by road", "75 units", "remove words that were said"),
+])
+def test_a_suggestion_is_not_completed_where_that_would_be_a_guess(ask, text, original, proposed, why):
+    body = ask(text, text, [(original, proposed, "other")])
+    assert body["possible_corrections"] == [] and body["cleaned_transcript"] == text
+    (note,) = body["review_notes"]
+    assert "Not offered as a change" in note and (why is None or why in note)
+
+
+def test_a_suggestion_that_goes_back_to_the_first_version_is_not_turned_into_the_second(ask):
+    """"forty, sorry, forty-five" with "forty" proposed: the model chose the version the speaker corrected. The
+    application does not quietly make "forty-five" of it; what it does with it is what it did before."""
+    text = "We need forty, sorry, forty-five name badges for the workshop."
+    body = ask(text, text, [("forty, sorry, forty-five", "forty", "spoken_correction")])
+    assert all(c["proposed"] != "forty-five" for c in body["possible_corrections"]) and body["cleaned_transcript"] == text
+
+
+def test_known_limit_words_after_the_correction_without_a_figure_or_a_day_are_still_offered_with_their_names(ask):
+    """Unchanged since Stage 0 and not repaired here: where the model's excerpt runs past the speaker's correction into
+    words that hold no figure, day, condition or "not", the correction is offered and those words are named in
+    `also_removes`. The user sees them before accepting; the application does not put them back."""
+    text = "The total is 70, actually 75, visits were fine."
+    (c,) = ask(text, text, [("70, actually 75, visits were fine", "75", "other")])["possible_corrections"]
+    assert (c["proposed"], c["also_removes"]) == ("75", ["visits", "were", "fine"])
+
+
 def test_every_removed_word_is_named_however_many_there_are(ask):
+    """Until Stage 2 the words went in a deletion nobody spoke; that is withheld now, so here the speaker corrects
+    themselves and the first version holds the words. The assertion is the same: every dropped word is named."""
     gone = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november".split()
-    text = f"Bring boxes {' '.join(gone)} and vans."
-    (c,) = ask(text, text, [(f"boxes {' '.join(gone)} and vans", "boxes and vans", "other")])["possible_corrections"]
+    text = f"Bring boxes {' '.join(gone)} and vans, sorry, boxes and vans."
+    (c,) = ask(text, text, [(f"boxes {' '.join(gone)} and vans, sorry, boxes and vans", "boxes and vans", "other")])["possible_corrections"]
     assert c["also_removes"] == gone
 
 
@@ -233,7 +346,9 @@ def test_unusable_suggestion_becomes_a_note(ask, original, proposed, why):
 
 
 def test_suggestion_that_starts_or_ends_on_a_filler_sound_still_fits(ask):
-    body = ask("um send seventy er boxes um", "Send seventy boxes.", [("um send seventy", "send seventeen", "other"), ("boxes um", "crates", "other"), ("um", "oh", "other")])
+    # Stage 2: "crates" for "boxes" is another word and would be withheld; a replacement that sounds alike is still
+    # offered, and the position is what this test is about.
+    body = ask("um send seventy er boxes um", "Send seventy boxes.", [("um send seventy", "send seventeen", "other"), ("boxes um", "foxes", "other"), ("um", "oh", "other")])
     (c,) = body["possible_corrections"]
     assert js_slice(body["cleaned_transcript"], c["anchors"]["cleaned"]) == "boxes" and c["original"] == "boxes um"
 
@@ -254,8 +369,17 @@ def test_duplicates_are_merged_and_overlaps_are_not_both_offered(ask):
 
 
 def test_suggestions_are_numbered_in_reading_order_with_the_servers_category(ask):
-    body = ask(TEXT, "Send" + TEXT[8:], [("Nair and Sons", "Nayar and Sons", "name"), ("70 boxes, actually 75 boxes", "75 boxes", "other")])
-    assert [(c["id"], c["category"]) for c in body["possible_corrections"]] == [("c1", "number"), ("c2", "name")]
+    # Stage 2: another spelling of a name ("Nair" to "Nayar", used here until then) is withheld, see the test below.
+    body = ask(TEXT, "Send" + TEXT[8:], [("is waiting", "is weighting", "term"), ("70 boxes, actually 75 boxes", "75 boxes", "other")])
+    assert [(c["id"], c["category"]) for c in body["possible_corrections"]] == [("c1", "number"), ("c2", "term")]
+
+
+def test_another_spelling_of_a_name_is_withheld_with_a_note(ask):
+    """A similar spelling does not show that it is the same person or firm (owner, 18 and 20 Dec 2026)."""
+    body = ask(TEXT, "Send" + TEXT[8:], [("Nair and Sons", "Nayar and Sons", "name")])
+    assert body["possible_corrections"] == []
+    (note,) = body["review_notes"]
+    assert "Nair and Sons" in note and "change a name" in note
 
 
 @pytest.mark.parametrize("original, proposed, claimed, category", [

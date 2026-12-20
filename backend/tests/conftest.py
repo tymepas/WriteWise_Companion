@@ -31,3 +31,48 @@ os.environ["VERCEL"] = ""
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # Shared test data such as prompt_mode_cases.py, also used by the live tests.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+
+# ---------- Stage 0 expected failures that a later stage repaired ----------
+#
+# The frozen fixtures keep their historical known_failure labels. A test listed in stage0_resolved/*.json has been
+# repaired: its strict expected-failure marker is removed here, so it is an ordinary test again.
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+
+_RESOLVED_DIR = Path(__file__).resolve().parent / "stage0_resolved"
+
+
+def resolved_stage0_tests() -> dict:
+    """Test id (file::test[case]) to (stage, defect), from every stage file."""
+    found = {}
+    for path in sorted(_RESOLVED_DIR.glob("stage*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for test, defect in data["resolved"].items():
+            if test in found:
+                raise pytest.UsageError(f"{test} is listed as resolved twice ({found[test][0]} and {data['stage']})")
+            found[test] = (str(data["stage"]), defect)
+    return found
+
+
+def pytest_collection_modifyitems(config, items):
+    resolved = resolved_stage0_tests()
+    if not resolved:
+        return
+    seen, files = set(), set()
+    for item in items:
+        key = item.nodeid.replace("\\", "/").split("tests/")[-1]
+        files.add(key.split("::")[0])
+        if key not in resolved:
+            continue
+        seen.add(key)
+        if not any(mark.name == "xfail" for mark in item.own_markers):
+            raise pytest.UsageError(f"{key} is listed as resolved but carries no expected-failure marker")
+        item.own_markers[:] = [mark for mark in item.own_markers if mark.name != "xfail"]
+    # A listed test that does not exist is an error, unless this run selected only part of the tests.
+    partial = (any("::" in str(arg) for arg in config.args) or config.getoption("keyword", "") or config.getoption("markexpr", "")
+               or config.getoption("deselect", None) or config.getoption("lf", False) or config.getoption("failedfirst", False))
+    stale = sorted(key for key in resolved if key not in seen and key.split("::")[0] in files)
+    if stale and not partial:
+        raise pytest.UsageError("listed as resolved but not found: " + ", ".join(stale[:5]))

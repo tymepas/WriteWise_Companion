@@ -410,10 +410,11 @@ export default function DictationProvider({ activeStudio, children, loadStatus =
             setCorrectionsChecked(null);
             dispatch({ type: "CHOOSE", sessionId: state.sessionId, choice });
           }}
-          onDecide={(id, status) => {
+          onDecide={(id, status, confirmed = false) => {
             // The text changes, so an earlier "I have checked" no longer covers it.
             setCorrectionsChecked(null);
-            dispatch({ type: "DECIDE", sessionId: state.sessionId, id, status });
+            // `confirmed` is the second, explicit confirmation of a high-impact correction (SuggestedCorrections).
+            dispatch({ type: "DECIDE", sessionId: state.sessionId, id, status, confirmed: confirmed === true });
             setAnnouncement({ accepted: "Correction accepted.", rejected: "Correction rejected.", pending: "Decision undone." }[status]);
           }}
           onInsert={insert}

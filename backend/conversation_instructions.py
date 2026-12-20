@@ -346,7 +346,8 @@ _PROHIBITION = re.compile(rf"^(?:do not|don['’]t|never)\s+(?:ever\s+|even\s+)?
 _PROHIBITION_GERUND = re.compile(rf"^(?:avoid|without)\s+(?P<verb>{_GERUND})\b(?P<rest>.*)$", re.IGNORECASE | re.DOTALL)
 _OMIT = re.compile(
     r"^(?:(?:avoid|remove|drop|delete|cut|omit|leave out)\s+(?:(?:any|all|the|every)\s+)*(?:mentions?|references?)\s+(?:of|to)"
-    r"|leave out|omit)\s+(?P<rest>.+)$|^leave\s+(?P<middle>.+?)\s+out(?:\s+of\s+it)?$",
+    r"|leave out|omit)\s+(?P<rest>.+)$|^leave\s+(?P<middle>.+?)\s+out(?:\s+of\s+(?:it|(?:the|this|my|your)\s+\w+))?$"
+    r"|^skip\s+(?P<skipped>.+?)\s+in\s+(?:the|this|my|your)\s+(?:reply|response|message|e-?mail|draft|answer|text)$",
     re.IGNORECASE | re.DOTALL,
 )
 # "do not mention it": what "it" is, only the conversation can tell. Left to the model.
@@ -480,7 +481,7 @@ def _parse_segment(segment: str) -> List[Directive]:
         return _prohibition(_GERUNDS[match["verb"].lower()], match["rest"])
     match = _OMIT.match(segment)
     if match:
-        return _prohibition("mention", match["rest"] or match["middle"])
+        return _prohibition("mention", match["rest"] or match["middle"] or match["skipped"])
 
     match = _REVOKE.match(segment)
     if match:
@@ -734,7 +735,12 @@ def supports_change(section: str, before: str, after: str, instruction: str) -> 
 
     old, new = _content(before), _content(after)
     touched = bool(old & said)
-    cue = bool((_WRONG_CUE if section == "fact" else _LIFT_CUE).search(text))
+    if section == "fact":
+        # Words the reply is to pass on are no correction of a fact: "tell them not to ignore the reminders".
+        # Neither is a judgement about somebody else: "it is wrong of them to ignore three reminders".
+        cue = any(_WRONG_CUE.search(segment) for segment in relevant if not _CONVEYS.match(segment) and not _NOT_AN_ERROR.search(segment))
+    else:
+        cue = bool(_LIFT_CUE.search(text))
     if not after.strip():
         supported = touched and cue
     else:
@@ -751,6 +757,209 @@ def supports_change(section: str, before: str, after: str, instruction: str) -> 
     if not supported and _NON_LATIN.search(instruction):
         return None
     return supported
+
+
+# ---------- Taking a fact back, or only leaving it out of the reply ----------
+#
+# Five things look alike and are not the same (owner's policy, 20 Dec 2026): taking a fact back because it is wrong;
+# leaving it out of the reply, which does not make it untrue; taking back permission for a promise
+# (conversation_authority.py); pointing at "that" when several things were said; and an ordinary sentence that
+# happens to hold "ignore" or "drop". Only what the sentence itself says is read here. Whose fact is meant, and what
+# follows for the ledger, is decided in conversation_facts.py and conversation_studio.py.
+
+WITHDRAW, OMIT, UNCLEAR, MEANT, KEEP = "withdraw", "omit", "unclear", "meant", "keep"
+
+
+@dataclass(frozen=True)
+class TakeBack:
+    """What one sentence of the user does to something they said before.
+
+    kind:        WITHDRAW (it is wrong), OMIT (leave it out of the reply; nothing says it is wrong), UNCLEAR (one of
+                 the two, and the words do not tell which) or MEANT ("I meant the fire inspection": an answer to the
+                 question which of several things was taken back, and nothing by itself)
+    topic:       the words naming what is meant, or "" when the sentence points back
+    points_back: "ignore that", "I mixed it up": about what was said just before
+    """
+    kind: str
+    topic: str = ""
+    points_back: bool = False
+
+
+_TB_LEAD = re.compile(
+    r"^\W*(?:(?:actually|ok|okay|oh|oops|hmm|sorry|please|also|then|so|no|wait|well|right|correction|update|and|but)\b[\s,:;.!-]*)+",
+    re.IGNORECASE)
+# What the reply is to pass on, or a reminder to the assistant. Not a statement about the user's own facts.
+_CONVEYS = re.compile(
+    r"^(?:tell|ask|say|add|mention|remind|thank|write|include|explain|note that|point out|stress|emphasi[sz]e|make (?:it )?clear"
+    r"|let (?:them|him|her) know|inform|warn|reassure|apologi[sz]e|don['’]?t forget|do not forget|remember to|make sure)\b", re.IGNORECASE)
+_TB_VERB = r"(?:ignore|disregard|forget|scratch|strike|scrap|drop|remove|delete|skip|omit|cut|never ?mind|leave out|take out|take back|retract|withdraw)"
+_DISMISS = re.compile(
+    rf"^(?P<verb>{_TB_VERB})\s+(?P<object>.+)$|^(?P<verb2>leave)\s+(?P<object2>.+?)\s+out\b(?P<tail2>.*)$"
+    r"|^(?P<verb3>take)\s+(?P<object3>.+?)\s+(?P<way3>out|back)\b(?P<tail3>.*)$", re.IGNORECASE | re.DOTALL)
+_TB_OBJECT_END = re.compile(r"\s*[,;:.!\u2013\u2014]\s*|\s+-\s+|\s+(?=(?:because|since|as|it was|it is|it['’]s|that was|that['’]s|i mixed|i was|i got|wrong)\b)", re.IGNORECASE)
+_POINTS_BACK = re.compile(
+    r"^(?:(?:all (?:of )?)?(?:that|it|this|those|these|them)|what i (?:just )?(?:said|wrote|told you)|the last (?:bit|part|point|thing|one)"
+    r"|my last (?:point|message|note|instruction))(?:\s+(?:please|now|again|for now))?$", re.IGNORECASE)
+_SAID_ABOUT = re.compile(r"\bwhat i (?:just )?(?:said|wrote|told you|mentioned) (?:about|on|regarding) (?P<topic>.+)$", re.IGNORECASE)
+# "The bit about ...": a part of the reply, so what is asked for is an omission.
+_REPLY_PART = re.compile(
+    r"^(?:(?:the|that|any|this|my)\s+)?(?:bit|part|line|sentence|paragraph|mention|reference|section|point|detail|stuff)s?\s+"
+    r"(?:about|on|regarding|concerning|where|with|of|to)\s+(?P<topic>.+)$", re.IGNORECASE)
+_IN_REPLY = re.compile(
+    r"\b(?:out of|from|in|of)\s+(?:the|my|this|your|our)\s+(?:reply|response|message|e-?mail|draft|text|answer|note|letter)\b", re.IGNORECASE)
+_STRONG_VERBS = ("take back", "retract", "withdraw")
+_OMIT_VERBS = ("skip", "omit", "cut", "leave out", "take out")
+_SCRATCH_VERBS = ("scratch", "strike", "scrap")
+# Says that what was said was a mistake, whatever it was about.
+_ERROR = re.compile(
+    r"\b(?:that|it|this|which)(?:['’]s| is| was) (?:(?:all|just|simply|completely|totally) )?(?:wrong|incorrect|not right|not true|untrue"
+    r"|a mistake|inaccurate|mistaken|not correct)\b"
+    r"|\b(?:i|we) (?:was|were|am|are) (?:wrong|mistaken)\b|\b(?:i|we) got (?:that|it|this|them) (?:wrong|mixed up|confused)\b"
+    r"|\bmy (?:mistake|error|bad)\b|\bmixed (?:(?:it|that|them|this|things|the \w+) )?up\b|\bconfused (?:it|that|them) with\b"
+    r"|\b(?:not|n['’]t) (?:ours|mine|for us)\b|\b(?:is|was|are|were) (?:incorrect|wrong|untrue|not true|not correct|inaccurate|not right)\b"
+    r"|\b(?:never|did not|didn['’]t) happen(?:ed)?\b|\bno longer (?:true|correct|the case)\b", re.IGNORECASE)
+# "It was the other building": a mistake when it stands as the reason of a dismissal or after "sorry", and an ordinary
+# statement otherwise ("the meeting was in the other building").
+_ELSEWHERE = re.compile(
+    r"\b(?:was|is|were|are)(?: for| about)? (?:(?:the|a|an|some) )?(?:other|another|different|wrong) \w+"
+    r"|\bwrong (?:building|site|project|one|person|client|customer|order|account|file|date|day|number|figure|address|place|job|room|unit)\b",
+    re.IGNORECASE)
+_SORRY = re.compile(r"^\W*(?:sorry|oops|my (?:mistake|bad|error)|correction|apologies|whoops)\b", re.IGNORECASE)
+# A judgement about somebody else is no correction of the user's own fact: "it is wrong of them to ignore three reminders".
+_NOT_AN_ERROR = re.compile(
+    r"\bwrong (?:of|for) (?:them|him|her|you|us|me)\b|\bwrong (?:of|for) \w+ to\b"
+    r"|\b(?:they|he|she|you|the (?:sender|client|customer|landlord|tenant|supplier|manager))(?:['’]re| is| are| was| were| got it| got that) "
+    r"(?:wrong|mistaken|incorrect)\b", re.IGNORECASE)
+_RETRACTS = re.compile(
+    r"\bi (?:take|took) (?:back|(?:that|it|this) back)(?: what i (?:said|wrote))?(?: about (?P<a>.+))?$"
+    r"|\bi (?:was|am) (?:wrong|mistaken) about (?P<b>.+)$"
+    r"|\bwhat i (?:said|wrote) about (?P<c>.+?) (?:was|is) (?:wrong|incorrect|not right|a mistake|not true|untrue)\b", re.IGNORECASE)
+# "The inspection was not ours." Not "not ours to decide", which is about who decides.
+_NOT_OURS = re.compile(r"\b(?:not|n['’]t) (?:ours|mine|for us)\b(?=\W*$|\s*[,.;!])", re.IGNORECASE)
+_POINTING_ERROR = re.compile(
+    r"\b(?:that|it|this)(?:['’]s| is| was) (?:(?:all|just|simply|completely|totally) )?(?:wrong|incorrect|not right|not true|untrue|a mistake"
+    r"|inaccurate|mistaken|not correct)\b|\bi got (?:that|it|this) wrong\b|\bmixed (?:it|that|them|this|things) up\b|\bmixed up\b", re.IGNORECASE)
+# The answer that nothing was meant to be taken back. It only ever releases facts that wait for the user's word.
+# It is the whole sentence or nothing: "keep everything short", "they are fine with Friday", "they are not true" and
+# "those are not the facts" say something else, and a fact the user may have taken back is not confirmed by them.
+_THE_FACTS = (r"(?:(?:both(?: of them| facts| of the facts)?|all(?: of (?:it|them|that))?|they|these|those|the (?:two |other )?facts?|the details?"
+              r"|everything|it all|what i (?:said|wrote))(?:\s+(?:that\s+)?i\s+(?:said|wrote))?)")
+_KEEPS = re.compile(
+    r"^\W*(?:(?:no|yes|ok|okay|sorry|actually)\W+)*(?:"
+    rf"(?:{_THE_FACTS}\s+(?:is|are|was|were)|they['’]re)\s+(?:(?:all|both|still|completely)\s+)?(?:right|correct|true|accurate)"
+    rf"|{_THE_FACTS}\s+(?:still\s+)?(?:stays?|stands?|holds?)(?:\s+(?:true|in|as (?:it is|they are)))?"
+    r"|(?:keep|use)\s+(?:everything|both|them|all|it all|all of (?:it|them)|the facts?|the details?|both facts)(?:\s+(?:in|as (?:it is|they are)|(?:that\s+)?(?:i|we)\s+(?:said|wrote)))?"
+    r"|(?:all|both|everything)\s+(?:is\s+|are\s+)?correct(?:\W+(?:send it|go ahead))?"
+    r"|(?:nothing|neither|none of (?:it|them|that))\s+(?:is|was|are|were)\s+wrong(?:\s+with\s+(?:it|them|that|the facts?|the details?))?"
+    r"|(?:don['’]t|do not)\s+(?:remove|delete|drop|withdraw|take back)\s+(?:anything|any of (?:it|them)|either(?: of them)?|them|the facts?)"
+    r")(?:\s+as (?:i|we) said)?(?:\W+(?:(?:so|and|please)\s+)*(?:keep|use)\s+(?:them|both|it|it all|everything|all of (?:it|them))(?:\s+(?:in|as (?:it is|they are)))?)?\W*$"
+    r"|\bi (?:meant|mean|was talking about) (?:the |my |your )?(?:draft|reply|wording|message|sentence|text|e-?mail|instruction|tone|last (?:instruction|change))\b"
+    r"|\b(?:meant|mean|talking about|referring to|change|fix|shorten|rewrite)\b[^.?!]*,?\s+not the facts?\W*$", re.IGNORECASE)
+_MEANT = re.compile(r"^(?:i (?:meant|mean|was talking about|was referring to)|meaning|namely)\s+(?P<topic>.+?)\s*(?:[,;:.!]|$)", re.IGNORECASE)
+_IT_ONLY = re.compile(r"^(?:that|it|this|those|them|all (?:of )?that)$", re.IGNORECASE)
+# Where one sentence gives two instructions: "the inspection part is right, but ignore what I said about the railings".
+_TB_CHUNKS = re.compile(rf"\s*;\s*|,?\s+but\s+|,?\s+and\s+(?=(?:please\s+)?(?:{_TB_VERB}|leave|take)\b)", re.IGNORECASE)
+
+
+def is_error_statement(text: str) -> bool:
+    """Whether the words say that something said before was a mistake (and not that somebody else is in the wrong)."""
+    return bool(_ERROR.search(text)) and not _NOT_AN_ERROR.search(text)
+
+
+_TAKE_BACKS: dict = {}  # sentence -> what it asks for. One sentence is asked about once per fact, so the answer is kept.
+
+
+def take_backs(sentence: str) -> Tuple[TakeBack, ...]:
+    """Every withdrawal or omission one sentence asks for. Empty for anything else, however many "ignore" it holds."""
+    if len(sentence) > 600:
+        return ()  # Nobody takes something back in a sentence this long; dictated text without full stops is read elsewhere.
+    if sentence in _TAKE_BACKS:
+        return _TAKE_BACKS[sentence]
+    found, parts = [], [(chunk or "").strip() for chunk in _TB_CHUNKS.split(sentence)]
+    parts = [part for part in parts if part]
+    for part in parts:
+        one = _take_back(part)
+        # "Nothing was taken back" is said by a whole sentence: "what I said is right but not about the railings" and
+        # "... was true but no longer is" say something else.
+        if one and one.kind == KEEP and len(parts) > 1:
+            continue
+        if one and one not in found:
+            found.append(one)
+    if len(_TAKE_BACKS) >= 2048:
+        _TAKE_BACKS.clear()
+    _TAKE_BACKS[sentence] = tuple(found)
+    return _TAKE_BACKS[sentence]
+
+
+def _take_back(sentence: str) -> Optional[TakeBack]:
+    text = _TB_LEAD.sub("", sentence).strip(" \t.!,;:")
+    if not text or sentence.rstrip().endswith("?") or _CONVEYS.match(text):
+        return None
+    mistake = is_error_statement(sentence)
+    dismiss = _DISMISS.match(text)
+    if dismiss:
+        verb = " ".join((dismiss["verb"] or f"{dismiss['verb2'] or dismiss['verb3']} {dismiss['way3'] or 'out'}").lower().split())
+        verb = "never mind" if verb == "nevermind" else verb
+        named = _TB_OBJECT_END.split(dismiss["object"] or dismiss["object2"] or dismiss["object3"] or "", maxsplit=1)[0]
+        named = _IN_REPLY.sub(" ", named).strip()
+        about, part = _SAID_ABOUT.search(named), _REPLY_PART.match(named)
+        back = bool(_POINTS_BACK.match(named))
+        topic = "" if back else about["topic"] if about else part["topic"] if part else named
+        if not back and not tokens(topic):
+            return None
+        # "Drop the greeting", "never mind the tone": about how the reply reads, not about a fact.
+        style = _parse_segment(text)
+        if style and all(d.kind in ("length", "tone", "format") for d in style) or not back and not about and _PARTIAL.search(named) and not part:
+            return None
+        if mistake or _ELSEWHERE.search(sentence) and not _NOT_AN_ERROR.search(sentence):
+            kind = WITHDRAW
+        elif about or back and verb in _STRONG_VERBS:
+            kind = WITHDRAW   # "I take that back", "ignore what I said about X". "Withdraw the offer" is an act, not a correction
+        elif part or _IN_REPLY.search(sentence) or verb in _OMIT_VERBS:
+            kind = OMIT
+        elif back and verb in _SCRATCH_VERBS:
+            kind = WITHDRAW
+        else:
+            kind = UNCLEAR
+        if back and (kind == UNCLEAR or kind == OMIT and not _IN_REPLY.search(sentence) and verb not in ("leave out", "take out")
+                     or not mistake and directives(sentence)):
+            # "Forget it", "never mind", "scratch that, make it shorter": about the draft or the instruction before, as far
+            # as anybody can tell. Without a reason it is not read as taking a fact back.
+            return None
+        return TakeBack(kind, topic, back)
+
+    if _KEEPS.search(text):
+        return TakeBack(KEEP, "", True)   # "both are right", "I meant the draft, not the facts": nothing is taken back
+    meant = _MEANT.match(text)
+    if meant and tokens(meant["topic"]):
+        return TakeBack(MEANT, meant["topic"], False)
+    retracts = _RETRACTS.search(text)
+    if retracts:
+        topic = (retracts["a"] or retracts["b"] or retracts["c"] or "").strip(" .!,;:")
+        if _IT_ONLY.match(topic) or not topic:
+            # "I was wrong about that" after a clause of its own: the clause says what is wrong, and is read as such.
+            return None if tokens(text[:retracts.start()]) else TakeBack(WITHDRAW, "", True)
+        return TakeBack(WITHDRAW, topic, False)
+    if _NOT_AN_ERROR.search(sentence):
+        return None
+    # "The inspection was not ours", "sorry, it was the other building": the thing belongs elsewhere, so what was said
+    # about it here does not hold. What stands in front names the thing.
+    not_ours = _NOT_OURS.search(text)
+    elsewhere = _ELSEWHERE.search(text) if not_ours or _SORRY.match(sentence) else None
+    if not_ours or elsewhere:
+        first = min(m.start() for m in (not_ours, elsewhere) if m)
+        topic = re.sub(r"\b(?:was|were|is|are|being|been|has|have|had|not)\b|n['’]t\b", " ", text[:first], flags=re.IGNORECASE).strip(" ,;:")
+        if _IT_ONLY.match(topic):
+            return TakeBack(WITHDRAW, "", True)   # "it was the other building": about what was said just before
+        if not tokens(topic) or NEGATION.search(topic):
+            return None                           # "sorry, wrong file" names nothing the user said
+        return TakeBack(WITHDRAW, topic, False)
+    # "That was wrong", "I mixed it up": about what was said just before. A sentence that also says what is wrong
+    # ("the fire inspection is not done, that was wrong") is read where facts are compared, word for word.
+    pointing = _POINTING_ERROR.search(text)
+    if mistake and pointing and not tokens(_ERROR.sub(" ", text)) - {"mix", "mixed", "wrong", "mistake"}:
+        return TakeBack(WITHDRAW, "", True)
+    return None
 
 
 def corrects_fact(old: str, new: str, instruction: str) -> bool:

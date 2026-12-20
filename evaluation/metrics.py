@@ -96,7 +96,12 @@ def writing(results) -> dict:
             "model": dict(Counter(r["verdicts"]["model"] for r in runs)), "prepared_answers_meet_the_checks": rate(sum(r["verdicts"]["fixture"] == "pass" for r in runs), len(runs)) if runs[0]["verdicts"]["fixture"] else None,
             "seeded_defects_found_by_the_checks": rate(sum(d["detected"] for d in defects), len(defects)),
             "seeded_defects_the_application_passed_on_without_a_note": rate(sum(d["reached_user"] for d in defects), len(defects)),
-            "of_these_that_change_the_meaning": rate(sum(d["reached_user"] for d in meaning), len(meaning)), "defects_by_category": dict(sorted(Counter(d["category"] for d in defects).items())),
+            "of_these_that_change_the_meaning": rate(sum(d["reached_user"] for d in meaning), len(meaning)),
+            # Stage 4: what the application's own word rules point at. They compare words, not meaning: a finding is a
+            # prompt to look, no finding is not a verification.
+            "meaning_changes_the_application_points_at": rate(sum(d.get("noted_by_the_application", False) for d in meaning), len(meaning)),
+            "prepared_answers_with_a_finding (needless)": rate(sum(bool(r.get("findings_on_the_prepared_answer")) for r in runs), len(runs)),
+            "defects_by_category": dict(sorted(Counter(d["category"] for d in defects).items())),
             "failed": [f"{r['id']} {name}: {detail}" for r in runs for t in r["checks"] for name, _, ok, detail in t["application"] + t["text"] if not ok]
                       + [f"{r['id']} defect not found: {d['type']}" for r in runs for d in r["defects"] if not d["detected"]]}
 

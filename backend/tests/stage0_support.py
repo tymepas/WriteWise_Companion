@@ -26,14 +26,15 @@ CLEANUP = "/api/dictation/cleanup"
 HISTORY = 10  # as in ConversationStudio.jsx
 UNDERSTANDING = {"summary": "A message.", "sender_concerns": [], "requested_actions": [], "deadlines": [], "uncertainties": []}
 
-# The wording of the application's own notes, as it is today. Stage 1 and 3 may change the wording
-# (see "Warning language" in docs/RELIABILITY_ROADMAP.md); then only these lines change, not the cases.
-DONE_NOTE = "The reply says something has already been done"
+# The wording of the application's own notes. Stage 1 changed three of them to evidence-based wording (see "Warning
+# language" in docs/RELIABILITY_ROADMAP.md): only these lines changed, not the cases.
+DONE_NOTE = "This completed-action claim could not be verified"
 KEPT_NOTE = "in the context ledger: the AI tried to change it"
-NOT_YOUR_PROMISE_NOTE = "The AI tried to record a promise you did not make"
+NOT_YOUR_PROMISE_NOTE = "This commitment could not be verified against your instructions, so it was not added to the context ledger"
 UNCONFIRMED_COMMITMENT_NOTE = "The context ledger holds a commitment that your own instructions do not confirm"
 COMMITMENT_NOTES = (
     "The reply appears to commit to", "The reply states", "The reply commits to", "The reply makes a commitment",
+    "This commitment could not be matched to your instructions",
     "The reply promises this as certain",
 )
 
@@ -117,7 +118,10 @@ class Session:
         """What a well-behaved model returns when a scenario does not say otherwise: the ledger as it received it."""
         if self.state is None:
             return {}
-        return {"facts": [f for f in self.state["facts"] if f["source"] != "assumed"], "constraints": list(self.state["constraints"])}
+        # Since Stage 1 a fact the user may have taken back is not sent to the model either, so it cannot come back from it.
+        return {"facts": [{"text": f["text"], "source": f["source"]} for f in self.state["facts"]
+                          if f["source"] != "assumed" and f.get("status") != "unconfirmed"],
+                "constraints": list(self.state["constraints"])}
 
     def turn(self, instruction: str = None, **model) -> dict:
         """One turn. `model` is what the scripted model answers; facts and constraints default to the ledger it was sent."""
@@ -169,6 +173,13 @@ def sources(body: dict) -> dict:
 def source_of(body: dict, text: str) -> str:
     """"user", "sender", "assumed", or "absent" when the ledger does not hold the fact."""
     return sources(body).get(text, "absent")
+
+
+def confirmed(body: dict, text: str) -> bool:
+    """Whether the ledger shows the fact as somebody's confirmed fact. Since Stage 1 who said a fact (`source`) and
+    whether it may be used as confirmed (`status`) are kept apart: a fact the user may have taken back keeps its
+    source and carries the status "unconfirmed"."""
+    return any(f["text"] == text and f["source"] != "assumed" and f.get("status") != "unconfirmed" for f in body["facts"])
 
 
 def one_turn(client, monkeypatch, sender: str, said: list, **model) -> dict:

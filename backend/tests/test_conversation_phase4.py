@@ -571,7 +571,7 @@ def test_model_cannot_authorise_its_own_promise_through_the_ledger(client, fake,
     r = refine(client, fake, "Reassure them it will all be done on time.", reply=promise, **added)
     assert promise not in r.json()["constraints"] + [f["text"] for f in r.json()["facts"]]
     assert any("not promise it" in m for m in check_messages(r))
-    assert any("promise you did not make" in m for m in check_messages(r))
+    assert any("could not be verified against your instructions, so it was not added" in m for m in check_messages(r))
 
 
 # Found in the free review before the live evaluation, fixed in Phase 4A.1: a promise in other words than

@@ -326,7 +326,7 @@ def test_live_c15_explicit_override_is_recorded_and_accepted(client, fake):
     r = replay(client, fake, "C15")
     entry = "Confirm the training will be held on 19 March."
     assert dict(zip(r.json()["constraints"], r.json()["constraint_kinds"]))[entry] == "commitment"
-    assert not any("promise you did not make" in m for m in check_messages(r))
+    assert not any("could not be verified against your instructions, so it was not added" in m for m in check_messages(r))
 
 
 def test_live_withdrawn_budget_is_not_a_fact_any_more(client, fake):

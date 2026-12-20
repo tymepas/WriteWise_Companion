@@ -625,7 +625,9 @@ def test_the_ceiling_holds_whatever_the_projects_service_tier_is(checkouts):
     small = checkouts["longest answers, ceiling of 0.27"]
     assert small["exit"] == 1 and len(small["sent"]) == 2 and "exceed the ceiling of $0.27" in small["error"]
     # A tier nobody approved is booked at the dearest worst case, and it ends the run.
-    assert checkouts["priority"]["report"]["ledger"]["charged_usd"] == pytest.approx(2 * (5047 + 1000) * 2.5e-6 + 2 * 6000 * 12e-6, abs=0.002)
+    # The first request (W5-07, e-mail) has 6,671 bytes since the Writing Studio prompts were given their grounding rules in
+    # reliability stage 4; it had 5,047 with the prompts of 17 December 2026. The rule that is tested is the same.
+    assert checkouts["priority"]["report"]["ledger"]["charged_usd"] == pytest.approx(2 * (6671 + 1000) * 2.5e-6 + 2 * 6000 * 12e-6, abs=0.002)
 
 
 def test_a_reason_to_stop_survives_a_ledger_that_cannot_be_closed(checkouts):

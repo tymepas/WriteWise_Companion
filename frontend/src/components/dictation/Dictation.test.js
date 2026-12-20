@@ -1034,6 +1034,104 @@ test("OpenAI cleanup with no review notes (Phase 3.6, CL-01): the local conflict
   expect(postsTo("/api/conversation/turn")).toEqual([]);
 });
 
+// ---------- Stage 2: high-impact corrections and the application's own findings ----------
+
+const HIGH = "Pay the blue bill only if signed, sorry, the red bill.";
+const HIGH_FROM = "the blue bill only if signed, sorry, the red bill";
+const highImpactCleanup = () => ({
+  ...CLEANUP, cleaned_transcript: HIGH, review_notes: [],
+  possible_corrections: [suggestion(HIGH, HIGH, HIGH_FROM, "the red bill", {
+    category: "condition", also_removes: ["blue", "only", "if", "signed"], high_impact: ["condition"] })],
+});
+
+test("a high-impact correction is applied only after a second, explicit confirmation, and can be taken back", async () => {
+  transcribeResult = () => Promise.resolve({ data: { transcript: HIGH, mock: false } });
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith(highImpactCleanup());
+  expect(screen.getByTestId("dictation-high-impact")).toHaveTextContent("a condition or limit");
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+
+  // Accept opens the second step. Nothing is applied yet.
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  const step = screen.getByTestId("dictation-confirm-impact");
+  expect(shownText()).toBe(HIGH);
+  expect(screen.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "pending");
+  expect(step).toHaveTextContent("Confirm this change of meaning");
+  expect(step).toHaveTextContent("a condition or limit");
+  expect(screen.getByTestId("dictation-confirm-original")).toHaveTextContent(HIGH_FROM);
+  expect(screen.getByTestId("dictation-confirm-proposed")).toHaveTextContent("the red bill");
+  expect(step).toHaveTextContent('"only", "if"');
+  expect(screen.getByTestId("dictation-accept")).toHaveAttribute("aria-expanded", "true");
+  // The keyboard lands on the safe choice.
+  expect(screen.getByTestId("dictation-confirm-cancel")).toHaveFocus();
+
+  // "Keep my words" closes the step, changes nothing and gives the focus back.
+  fireEvent.click(screen.getByTestId("dictation-confirm-cancel"));
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+  expect(shownText()).toBe(HIGH);
+  expect(screen.getByTestId("dictation-accept")).toHaveFocus();
+
+  // Escape leaves the step only: the dictation dialog stays open with the text as it was.
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  fireEvent.keyDown(screen.getByTestId("dictation-confirm-cancel"), { key: "Escape" });
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+  expect(screen.getByTestId("dictation-review")).toBeVisible();
+  expect(shownText()).toBe(HIGH);
+
+  // Confirmed: applied, shown as accepted, and reversible like every other decision.
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  fireEvent.click(screen.getByTestId("dictation-confirm-accept"));
+  expect(shownText()).toBe("Pay the red bill.");
+  expect(screen.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "accepted");
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+  fireEvent.click(screen.getByTestId("dictation-accept")); // pressing it again takes the decision back, with no question
+  expect(shownText()).toBe(HIGH);
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+  expect(postsTo("/api/dictation/cleanup")).toHaveLength(1);
+});
+
+test("an open confirmation never reaches the field: inserting uses the words as they stand", async () => {
+  transcribeResult = () => Promise.resolve({ data: { transcript: HIGH, mock: false } });
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith(highImpactCleanup());
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  expect(screen.getByTestId("dictation-confirm-impact")).toBeVisible();
+  fireEvent.click(screen.getByTestId("dictation-insert"));
+  await waitFor(() => expect(screen.getByTestId("main-input")).toHaveValue(HIGH));
+});
+
+test("rejecting a high-impact correction needs no confirmation, and an ordinary one is accepted with one click", async () => {
+  transcribeResult = () => Promise.resolve({ data: { transcript: HIGH, mock: false } });
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith(highImpactCleanup());
+  fireEvent.click(screen.getByTestId("dictation-accept"));
+  fireEvent.click(screen.getByTestId("dictation-reject"));
+  expect(screen.queryByTestId("dictation-confirm-impact")).toBeNull();
+  expect(screen.getByTestId("dictation-suggestion")).toHaveAttribute("data-status", "rejected");
+  expect(shownText()).toBe(HIGH);
+});
+
+test("the application's own findings about the transcript are shown apart from the AI's notes and its checks", async () => {
+  await renderApp();
+  await recordAndTranscribe("main-input");
+  await cleanUpWith({ ...CLEANUP, review_notes: ["Check the date."], risk_flags: [
+    { kind: "names", message: 'Two similar names are in the transcript: "Shah", "Shaw". Check that each one is the person you mean. Both are kept as they were said.' },
+    { kind: "left_out", message: "The AI made 1 other change that could alter the meaning. They were left out; the text keeps your words." },
+  ] });
+  const own = screen.getByTestId("dictation-ambiguities");
+  expect(own).toHaveTextContent("Places in your transcript to check");
+  expect(own).toHaveTextContent('"Shah", "Shaw"');
+  expect(own).toHaveTextContent("not by the AI");
+  expect(own).not.toHaveTextContent("left out");
+  expect(screen.getByTestId("dictation-risk")).toHaveTextContent("left out");
+  expect(screen.getByTestId("dictation-risk")).not.toHaveTextContent("Shaw");
+  expect(screen.getByTestId("dictation-review-notes")).toHaveTextContent("Check the date.");
+  expect(screen.getByTestId("dictation-review-notes")).not.toHaveTextContent("Shaw");
+});
+
 test("an unsupported browser gets a clear message and no microphone request", async () => {
   uninstallFakeMedia();
   await renderApp();

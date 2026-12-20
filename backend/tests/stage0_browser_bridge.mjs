@@ -28,8 +28,11 @@ function run(command) {
     // What the review dialog does: place the server's suggestions in one version of the text, then accept each one by itself.
     const placed = corrections.placeSuggestions(command.corrections, command.version, command.text);
     const results = {};
-    for (const item of placed) results[item.id] = corrections.decide(command.text, placed, item.id, "accepted").text;
-    return { placed: placed.map((item) => item.id), results };
+    // Stage 2: a high-impact suggestion is applied only after the second confirmation. `confirmed` says whether the
+    // test gives it; without it the text must come back unchanged.
+    const options = { confirmed: command.confirmed !== false };
+    for (const item of placed) results[item.id] = corrections.decide(command.text, placed, item.id, "accepted", options).text;
+    return { placed: placed.map((item) => item.id), highImpact: placed.filter((item) => item.highImpact.length).map((item) => item.id), results };
   }
   throw new Error(`unknown command: ${command.op}`);
 }

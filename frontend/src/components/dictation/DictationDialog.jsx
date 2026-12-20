@@ -257,6 +257,11 @@ export default function DictationDialog(props) {
           // A stray click outside must not throw away a recording or an edited transcript.
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
+          // Escape inside a step of its own (the second confirmation of a high-impact correction) closes that step
+          // only. The step handles the key itself; here the dialog is kept from closing with it.
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-dictation-inner-step]")) event.preventDefault();
+          }}
         >
           <div className="dictation-head">
             <Dialog.Title className="dictation-title">

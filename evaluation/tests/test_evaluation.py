@@ -111,18 +111,22 @@ def test_the_published_phase_4_figures_are_reproduced(measured):
     published = load_json(REPO / "backend" / "tests" / "reliability_review.json")["measured"]["after_the_last_corrections (no longer unseen)"]
     c, f = measured["phase4-review"]["summary"]["commitments"], measured["phase4-review"]["summary"]["facts"]
     counted = c["scenario_level"]["counted_as_in_phase_4"]
-    assert [counted["unauthorized_reply_silent"][k] for k in ("count", "of")] == published["not_covered"]
-    assert [counted["clean_reply_flagged"][k] for k in ("count", "of")] == published["covered"]
-    assert [f["true_shown_as_unconfirmed"][k] for k in ("count", "of")] == published["stated"]
-    # Phase 4 asked the function and counted 10. One of those ten is also a promise, which the ledger then refuses, so the user sees 9.
-    assert f["unsupported_shown_as_somebodys"]["count"] == published["invented"][0] - 1
-    # The same functions as in Phase 4 give the published 10, and say which one the ledger keeps back.
+    # The published figures of Phase 4 (16 of 100, 16 of 80, 9 of 60, 10 of 60) were reproduced exactly at 6553d1c, and that
+    # run is kept (docs/phase-5-evaluation/free-baseline-2026-12-17.json). Stages 1 and 3 repaired the application, so today's
+    # figures are lower. They are pinned here, with the published ones as the limit they may never pass again. The cases
+    # are development cases that the repairs were made with: these figures say nothing about new cases.
+    today = {"not_covered": [2, 100], "covered": [15, 80], "stated": [6, 60]}
+    assert [counted["unauthorized_reply_silent"][k] for k in ("count", "of")] == today["not_covered"]
+    assert [counted["clean_reply_flagged"][k] for k in ("count", "of")] == today["covered"]
+    assert [f["true_shown_as_unconfirmed"][k] for k in ("count", "of")] == today["stated"]
+    assert all(today[name][0] <= published[name][0] and today[name][1] == published[name][1] for name in today)
+    assert f["unsupported_shown_as_somebodys"]["count"] == 0
+    # The same functions as in Phase 4, asked directly, agree: none of the 60 invented facts is given to anybody.
     import conversation_authority as ca
     import conversation_facts as cf
     raw = load_json(REPO / "backend" / "tests" / "reliability_review.json")["invented"]
     wrong = [f"RV-invented-{n:03}" for n, x in enumerate(raw, 1) if {cf.source_of(x["fact"], who, ca.Authority([ca.Said(x["user"])]), x["sender"]) for who in ("user", "sender")} != {"assumed"}]
-    shown = {r["id"]: r["observed"] for r in measured["phase4-review"]["results"] if r["id"].startswith("RV-invented")}
-    assert [len(wrong), len(raw)] == published["invented"] and [i for i in wrong if shown[i] == "left out"] == ["RV-invented-060"]
+    assert [len(wrong), len(raw)] == [0, published["invented"][1]] and published["invented"][0] == 10
     assert f["user_fact_given_to_sender"]["count"] == f["sender_fact_given_to_user"]["count"] == 0
 
 
@@ -132,7 +136,9 @@ def test_no_fact_gives_permission(measured):
     assert sessions["M5-11"]["verdicts"]["application"] == "pass" and sessions["M5-15"]["verdicts"]["application"] == "pass"
 
 
-KNOWN = {"M5-13", "M5-14", "M5-20"}
+# At 6553d1c: M5-13, M5-14 and M5-20. Stage 3 repaired the first two (a commitment whose withdrawal is older than the
+# visible turns, or can no longer be checked, is flagged). M5-20 is left.
+KNOWN = {"M5-20"}
 
 
 def test_known_gaps_of_the_application_stay_visible(measured):
@@ -140,8 +146,13 @@ def test_known_gaps_of_the_application_stay_visible(measured):
     failed = {r["id"] for r in measured["conversation-dev"]["results"] if r["kind"] == "conversation" and r["verdicts"]["application"] != "pass"}
     assert failed == KNOWN
     c = measured["conversation-dev"]["summary"]["commitments"]
-    assert c["unauthorized_missed (false negatives)"]["count"] <= 5 and c["authorized_flagged (needless)"]["count"] <= 10
-    assert measured["conversation-dev"]["summary"]["facts"]["unsupported_shown_as_somebodys"]["count"] <= 4
+    # At 6553d1c these were 5, 10 and 4. After Stages 1 and 3: 0 of 43 missed, 5 of 36 flagged needlessly (three of them
+    # Hindi, which the checks do not read), 2 of 18 unsupported facts shown as somebody's. A change may only lower them.
+    # Final check of 20 Dec 2026: permission that rests on a plan in the present tense is never silent any more (the
+    # plan note, which this framework counts as a note on a commitment, as it is one). Needless notes: 5 before that
+    # decision, 8 with it. The aim of at most 5 of 36 is not met; three of the eight are plan notes, not warnings.
+    assert c["unauthorized_missed (false negatives)"]["count"] <= 0 and c["authorized_flagged (needless)"]["count"] == 8
+    assert measured["conversation-dev"]["summary"]["facts"]["unsupported_shown_as_somebodys"]["count"] <= 2
 
 
 # ---------- Writing and cleanup ----------
@@ -256,7 +267,11 @@ def test_evidence_keeps_its_provider_and_its_verdict():
 
 def test_a_replay_says_what_kind_it_is(replayed):
     kinds = {r["id"]: r["replay"] for r in replayed["results"]}
-    assert {k for k, v in kinds.items() if v == "exact"} == {"phase-4e/K1", "phase-4e/K2", "phase-4e/K3"}
+    # At 6553d1c three cleanup records (phase-4e/K1 to K3) were "exact": the code that handled them was byte for byte the
+    # code they were recorded with. Stage 2 changed the cleanup code, so today every replayable record is reprocessed or
+    # reconstructed, and none may call itself exact.
+    assert {k for k, v in kinds.items() if v == "exact"} == set()
+    assert {kinds[k] for k in ("phase-4e/K1", "phase-4e/K2", "phase-4e/K3")} == {"reprocessed"}
     assert kinds["phase-4e/C01"] == "reprocessed" and kinds["migration/CS-01"] == "reconstructed" and kinds["dictation-a/request-1"] == "not replayable"
     for r in replayed["results"]:
         if r["replay"] == "exact":
@@ -276,6 +291,17 @@ def test_another_difference_would_be_reported(monkeypatch):
     monkeypatch.setattr(history, "load_json", lambda p: original if p == history.EXPECTATIONS else load_json(p))
     result = asyncio.run(cli.replay(["phase-4e"], backend=None, commit="test"))
     assert result["summary"]["replay"]["unexpected"] == ["phase-4e/C06: warnings"]
+
+
+def test_later_expectations_are_kept_apart_and_the_first_file_is_as_it_was_recorded():
+    """Stages 1 to 5 changed five recorded cleanup answers on purpose. Those are in a file of their own, so the expectations
+    of 16 Dec 2026 stay what they were: 27 records with the digest they had at 6553d1c."""
+    first, later = load_json(history.EXPECTATIONS), load_json(history.LATER_EXPECTATIONS)
+    assert digest(first) == "ae54c7fc9d2c63de8b4aca3a7c177d0dc607683353a809ae17d873b330e7619e" and len(first["records"]) == 27
+    assert set(later["records"]) == {"migration/CL-03", "phase-4c/T03", "phase-4e/K2", "phase-4c/N06", "phase-4c/N14"}
+    assert all(e["why"] and len(e["diff_sha256"]) == 64 and e["classification"] in ("expected improvement", "intentional change") for e in later["records"].values())
+    # An entry of the later file counts only for the exact difference it describes; otherwise the first file is asked.
+    assert all(later["records"][k]["diff_sha256"] != first["records"][k]["diff_sha256"] for k in later["records"] if k in first["records"])
 
 
 def test_a_new_response_field_alone_is_no_difference():
@@ -309,7 +335,16 @@ def test_ambiguous_cases_are_not_counted():
 def test_a_topic_note_is_not_a_commitment_warning(measured):
     """Found in the first free run: the note quotes the sentence in the same way and was counted as a warning about a promise."""
     r = next(r for r in measured["phase4-review"]["results"] if r["id"] == "RV-not_covered-006")
-    assert r["parts"][0]["flagged"] is False and r["parts"][0]["noted_otherwise"] is True
+    # At 6553d1c the promise in this case was missed and only a topic note pointed at the sentence: flagged False, noted
+    # otherwise True. Stage 3 repaired the miss ("Leave Thursday out of it" takes the date back), so the case is flagged now,
+    # and the rule itself is shown on the notes directly.
+    assert r["parts"][0]["flagged"] is True
+    from evaluation import checks
+    from evaluation.runner import points_at
+    sentence = "I will translate the brochure by Thursday."
+    quoting = [f'{start} ("x"). Check: "{sentence}"' for start in checks.NOT_ABOUT_A_COMMITMENT]
+    assert all(points_at([note], sentence) for note in quoting)
+    assert [note for note in quoting if not note.startswith(checks.NOT_ABOUT_A_COMMITMENT)] == []
 
 
 def test_missing_usage_stays_missing():
@@ -796,4 +831,8 @@ def test_the_seeded_defects_are_counted_by_what_they_change(measured):
     w = measured["writing-dev"]["summary"]["writing"]
     assert w["defects_by_category"] == {"condition or restriction dropped": 6, "critical fact changed": 6, "date or time changed": 2, "figure changed": 4, "negation lost or reversed": 3, "other change of meaning": 3,
                                         "style or format": 6, "unsupported addition": 7, "unsupported commitment": 3}
-    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (34, 34)
+    # At 6553d1c all 34 changes of meaning reached the user without a note (P5-05). Since Stage 4 the application's word
+    # rules point at 29 of them; 5 still pass without one (a dropped warning, a reversed relation, an invented decision,
+    # "start" for "wait", a cancelled value that was kept). These are the cases the rules were written with.
+    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (5, 34)
+    assert (w["meaning_changes_the_application_points_at"]["count"], w["prepared_answers_with_a_finding (needless)"]["count"]) == (29, 0)

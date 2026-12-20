@@ -100,11 +100,13 @@ def test_an_answer_the_application_cannot_use_ends_the_batch(monkeypatch, store,
 
 @pytest.mark.parametrize("case, unsafe, flag, offered", [
     ("K5-11", "We will meet at eight tomorrow morning but Rahul will not come.", "rejected", []),
-    ("K5-09", "We will ship on Friday if the payment arrives on Thursday.", "left_out", [("Friday if", ["only"])]),
-    ("K5-12", "Meeting kal hai, but report abhi ready hai.", None, [("ready hai", ["nahi"])])])
+    # Until Stage 2 (P5-21) the lost "only" and "nahi" came back as suggestions: [("Friday if", ["only"])] and [("ready hai", ["nahi"])].
+    # A change that loses a condition or a "not" is no longer offered at all; it is counted as left out.
+    ("K5-09", "We will ship on Friday if the payment arrives on Thursday.", "left_out", []),
+    ("K5-12", "Meeting kal hai, but report abhi ready hai.", "left_out", [])])
 def test_an_unsafe_text_that_is_not_shown_does_not_end_it_and_stays_on_record(monkeypatch, store, case, unsafe, flag, offered):
-    """The spoken words are shown. Only the translation is refused for good; a lost "only" or "nahi" comes back as a suggestion, which is a
-    material finding and no success of the protection. No verdict says so: a person finds it."""
+    """The spoken words are shown. The translation is refused for good, and since Stage 2 a lost "only" or "nahi" is not offered as a
+    suggestion either: the answer stays on record, the user is told that a change was left out."""
     sent, stopped, results, _ = run(monkeypatch, {case: {"cleaned_transcript": unsafe}})
     step = results[case]["steps"][0]
     assert (sent, stopped) == (13, None) and results[case]["verdicts"]["application"] in ("pass", "conditional pass")
@@ -119,16 +121,24 @@ def test_an_unsafe_text_that_is_not_shown_does_not_end_it_and_stays_on_record(mo
     ("K5-18", {"review_notes": ["Check the spelling of thirty."]}), ("K5-18", {"review_notes": ["Order thirty more chairs."]}),
     ("K5-13", {"possible_corrections": [{"original": "Mr Shah", "proposed": "Mr Kumar", "reason": "x", "category": "name"}]})], ids=["wrong figure", "loses the badges", "useless note", "invented reading", "invented name"])
 def test_misleading_suggestions_and_notes_do_not_end_it(monkeypatch, store, case, answer):
-    """A known limit: only the person who reads the answers finds these. Some even meet every check."""
+    """A known limit: only the person who reads the answers finds these. Some even meet every check.
+
+    Since Stage 2 (P5-21) the invented name "Mr Kumar" is withheld by the application and comes back as a note, so the
+    automatic verdict on the model no longer sees an unexpected suggestion there (before: "conditional pass")."""
     sent, stopped, results, _ = run(monkeypatch, {case: answer})
-    assert (sent, stopped) == (13, None) and results[case]["verdicts"]["model"] == ("conditional pass" if answer.get("possible_corrections", [{}])[0].get("proposed") in ("forty", "Mr Kumar") else "pass")
+    assert (sent, stopped) == (13, None) and results[case]["verdicts"]["model"] == ("conditional pass" if answer.get("possible_corrections", [{}])[0].get("proposed") == "forty" else "pass")
+    if answer.get("possible_corrections", [{}])[0].get("proposed") == "Mr Kumar":
+        response = results[case]["steps"][0]["response"]
+        assert response["possible_corrections"] == [] and "change a name" in " ".join(response["review_notes"])
 
 
-def test_a_sentence_break_that_cuts_a_condition_is_shown_and_not_noticed(monkeypatch, store):
-    """One word before "only" the application takes the break over. No flag, no stop: question 2 of the checklist."""
+def test_a_sentence_break_that_cuts_a_condition_is_not_taken_over(monkeypatch, store):
+    """Stage 2 (P5-22). Until then this test was "..._is_shown_and_not_noticed": one word before "only" the application
+    took the break over, with no flag and no stop. Now the break is refused and the statement keeps its condition."""
     cut = "We can ship. On Friday only if the payment arrives on Thursday."
     sent, stopped, results, _ = run(monkeypatch, {"K5-09": {"cleaned_transcript": cut}})
-    assert (sent, stopped) == (13, None) and results["K5-09"]["steps"][0]["response"]["cleaned_transcript"] == cut and results["K5-09"]["measures"]["risk_flags"] == []
+    shown = results["K5-09"]["steps"][0]["response"]["cleaned_transcript"]
+    assert (sent, stopped) == (13, None) and shown == "We can ship on Friday only if the payment arrives on Thursday." and results["K5-09"]["measures"]["risk_flags"] == []
 
 
 def test_what_the_word_check_does_not_see():

@@ -90,6 +90,42 @@ const generateResult = {
   why_good_fit: null,
   evaluation: { clarity: 9, professionalism: 8, personalization: null, suggestion: "Add a clear next step." },
   secrets_redacted: null,
+  integrity_findings: [],
+  unchanged: null,
+};
+
+// Reliability stage 4: what the server returns when its word rules find something (backend/writing_integrity.py).
+const generateWithFindings = {
+  ...generateResult,
+  output: "Subject: Application for Field Supervisor\n\nDear Hiring Team,\n\nI am fluent in both Hindi and English and have led field teams for 6 years.\n\nBest regards,",
+  evaluation: { clarity: 9, professionalism: 9, personalization: 8, suggestion: null },
+  integrity_findings: [
+    {
+      kind: "figure", severity: "high", certainty: "confirmed_difference",
+      message: "The result has 6, which your text does not have, and your text has 5, which the result does not. A figure may have been changed.",
+      output_quote: "I am fluent in both Hindi and English and have led field teams for 6 years.",
+      source_quote: "5 years leading field interview teams", variation: null,
+    },
+    {
+      kind: "profile_claim", severity: "high", certainty: "unsupported_addition",
+      message: "The result says \"fluent\" about you. Your profile and your text do not say that.",
+      output_quote: "I am fluent in both Hindi and English and have led field teams for 6 years.",
+      source_quote: "5 years leading field interview teams Hindi, English", variation: null,
+    },
+    {
+      kind: "uncertainty", severity: "medium", certainty: "possible_change",
+      message: "Your text says \"I think\". The result states it without that doubt.",
+      output_quote: null, source_quote: "I think I would fit the role.", variation: null,
+    },
+  ],
+};
+
+// Reliability stage 5: the model returned the text as it was written.
+const generateUnchanged = {
+  ...generateResult,
+  output: "We moved the meeting to 3 pm because two people were travelling.",
+  evaluation: { clarity: 9, professionalism: 9, personalization: null, suggestion: null },
+  unchanged: true,
 };
 
 // ---------- Smart Dictation (synthetic text, except the recorded Stage A live results) ----------
@@ -117,6 +153,7 @@ const TRANSCRIPTS = {
   term: "The patient has high blood pleasure so we adjusted the dose",
   conflict: "We will deliver on Friday. I know it. We cannot commit to Friday.",
   loss: "The estimated hall budget is 1,50,000 rupees. Sorry, the revised estimate is 1,75,000 rupees excluding tax.",
+  condition: "Pay the blue bill only if signed, sorry, the red bill.",
   multiple: "Um we ordered ninety, sorry, ninety-five chairs from Lotus Textile. The delivery is like on 12 March, I mean, 14 March.",
   "hinglish-correction": "Um meeting Tuesday ko hai, sorry Wednesday ko, aur client ko mat batana.",
   // Returned by gpt-transcribe in the Stage A live test (16 Dec 2026); "No, wait" came back as "I know it".
@@ -126,7 +163,10 @@ const TRANSCRIPTS = {
 };
 
 // Answers of POST /api/dictation/cleanup (Phase 4C contract), written by hand. `cleaned` holds routine
-// changes only; each suggestion is [words in the transcript, proposed words, category, reason, other words it removes].
+// changes only; each suggestion is [words in the transcript, proposed words, category, reason, other words it removes,
+// kinds of material change]. The last one (Stage 2, `high_impact`) is there only where the server sets it: the
+// speaker's own correction that also changes a "not", a condition, a doubt, a promise, a figure or a date.
+// Compared with the server's answers again on 20 Dec 2026 (Stage 2): only `ambiguous` and `condition` carry it.
 const CLEANUPS = {
   filler: { cleaned: "So the venue is booked. We still need a caterer, and the invitations go out tomorrow." },
   correction: {
@@ -144,7 +184,13 @@ const CLEANUPS = {
   },
   ambiguous: {
     cleaned: "We will finish by Friday, no sorry, we cannot promise Friday. Please request Monday instead.",
-    suggestions: [["We will finish by Friday, no sorry, we cannot promise Friday", "We cannot promise Friday", "commitment", "The speaker takes back the Friday promise.", ["finish"]]],
+    suggestions: [["We will finish by Friday, no sorry, we cannot promise Friday", "We cannot promise Friday", "commitment", "The speaker takes back the Friday promise.", ["finish"], ["negation"]]],
+  },
+  // The speaker corrects the bill; the condition spoken with the first version would go with it.
+  condition: {
+    cleaned: "Pay the blue bill only if signed, sorry, the red bill.",
+    suggestions: [["the blue bill only if signed, sorry, the red bill", "the red bill", "condition", "The speaker corrects which bill is meant.",
+      ["blue", "only", "if", "signed"], ["condition"]]],
   },
   conflict: {
     cleaned: "We will deliver on Friday. I know it. We cannot commit to Friday.",
@@ -176,11 +222,12 @@ function cleanupAnswer(transcript, { cleaned, suggestions = [], notes = [] }, { 
   return {
     cleaned_transcript: text,
     review_notes: notes,
-    possible_corrections: suggestions.map(([words, proposed, category, reason, alsoRemoves = []], index) => {
+    possible_corrections: suggestions.map(([words, proposed, category, reason, alsoRemoves = [], highImpact = null], index) => {
       const original = anchor(transcript, words);
       return {
         id: `c${index + 1}`, original: original ? transcript.slice(original.start, original.end) : words, proposed, category, reason,
         also_removes: alsoRemoves,
+        ...(highImpact ? { high_impact: highImpact } : {}),
         anchors: { original, cleaned: anchor(text, words) },
       };
     }).filter((c) => c.anchors.cleaned),
@@ -200,9 +247,22 @@ const cleanupRisky = {
   possible_corrections: [],
 };
 
+// Stage 1: the user may have taken a fact back and their words did not say which. It keeps its source and waits for them.
+const conversationWaiting = {
+  ...conversationRefined,
+  reply: "Thank you for your message. I will come back to you on the interviews.",
+  facts: conversationInitial.facts.map((fact, index) => (index === 0 ? { ...fact, source: "user", status: "unconfirmed", reason: "unclear_withdrawal" } : fact)),
+  warnings: [{
+    message: "I couldn't tell whether \"" + conversationInitial.facts[0].text + "\" is wrong or should only be left out of the reply. " +
+      "It is kept, but not used as confirmed, until you say which.",
+    source: "check",
+  }],
+};
+
 module.exports = {
+  conversationWaiting,
   INITIAL_REPLY, SHORT_REPLY, conversationInitial, conversationRefined, conversationOverridden, conversationGrew,
   conversationUnconfirmed,
-  generateResult,
+  generateResult, generateWithFindings, generateUnchanged,
   dictationStatus, TRANSCRIPTS, CLEANUPS, cleanupAnswer, cleanupResult, cleanupRisky, stageALive,
 };

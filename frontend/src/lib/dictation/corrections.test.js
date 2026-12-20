@@ -109,3 +109,28 @@ test("forbidden changes are found, and spelling variants are not mistaken for th
   expect(forbiddenChanges("we might not come", "We come.")).toEqual(["uncertainty", "negation"]);
   expect(forbiddenChanges("kal mat aana", "Kal aana.")).toEqual(["negation"]);
 });
+
+// ---------- Stage 2: a high-impact correction needs a second, explicit confirmation ----------
+
+test("a high-impact suggestion is not applied by accepting alone; rejecting and taking back need no confirmation", () => {
+  const [c] = make(TEXT, ["70, sorry, 75", "75"]);
+  const marked = placeSuggestions([{ ...c, high_impact: ["condition", "negation", "made up", 5] }], "original", TEXT);
+  expect(marked[0].highImpact).toEqual(["negation", "condition"]); // known kinds only, in a fixed order
+  const unconfirmed = decide(TEXT, marked, marked[0].id, "accepted");
+  expect(unconfirmed).toEqual({ text: TEXT, list: marked }); // nothing changes
+  expect(decide(TEXT, marked, marked[0].id, "accepted", { confirmed: "yes" }).text).toBe(TEXT); // only true confirms
+  const confirmed = decide(TEXT, marked, marked[0].id, "accepted", { confirmed: true });
+  expect(confirmed.text).toBe(TEXT.replace("70, sorry, 75", "75"));
+  // Taking the decision back, and rejecting, work as for every other suggestion.
+  expect(decide(confirmed.text, confirmed.list, marked[0].id, "pending").text).toBe(TEXT);
+  expect(decide(TEXT, marked, marked[0].id, "rejected").list[0].status).toBe("rejected");
+});
+
+test("a suggestion without the mark, or with an odd value for it, is an ordinary one", () => {
+  const [c] = make(TEXT, ["70, sorry, 75", "75"]);
+  for (const value of [undefined, null, [], "negation", ["unknown"]]) {
+    const [item] = placeSuggestions([{ ...c, high_impact: value }], "original", TEXT);
+    expect(item.highImpact).toEqual([]);
+    expect(decide(TEXT, [item], item.id, "accepted").text).toBe(TEXT.replace("70, sorry, 75", "75"));
+  }
+});

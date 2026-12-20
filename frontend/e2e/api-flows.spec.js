@@ -152,6 +152,43 @@ test("Conversation Studio: real edits keep a suggestion marked; clearing the box
   expect(await apply()).not.toHaveProperty("suggested_text");
 });
 
+for (const [width, height, theme] of [[375, 812, "dark"], [1366, 900, "light"]]) {
+  test(`Conversation Studio: a fact that waits for the user's word is shown apart, sent back as it came, and fits at ${width}px (${theme})`, async ({ page }) => {
+    const bodies = [];
+    await page.route("**/api/conversation/turn", (route) => {
+      bodies.push(route.request().postDataJSON());
+      return respond(route, { json: bodies.length === 1 ? mocks.conversationInitial : mocks.conversationWaiting });
+    });
+    await page.setViewportSize({ width, height });
+    await page.addInitScript((value) => localStorage.setItem("writewise.theme", value), theme);
+    await page.goto("/");
+    await page.getByTestId("studio-conversation").click();
+    await page.getByTestId("cs-example-btn").click();
+    await page.getByTestId("cs-generate-btn").click();
+    await expect(page.getByTestId("cs-workspace")).toBeVisible();
+    await expect(page.getByTestId("cs-waiting")).toHaveCount(0);
+
+    await page.getByTestId("cs-instruction-input").fill("Scratch the interviews");
+    await page.getByTestId("cs-refine-btn").click();
+    const waiting = page.getByTestId("cs-waiting");
+    const fact = mocks.conversationInitial.facts[0].text;
+    await expect(waiting).toContainText(fact);
+    await expect(waiting).toContainText("kept but not used until you say");
+    await expect(page.getByTestId("cs-ledger").locator(".cs-group", { hasText: "Facts from you" })).not.toContainText(fact);
+    await expect(page.getByTestId("cs-unconfirmed")).toHaveCount(0); // the user's own fact, not an assumption of the AI
+    await expect(page.getByTestId("cs-check-warnings")).toContainText("is wrong or should only be left out of the reply");
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
+    expect(await offscreenElements(page)).toEqual([]);
+    expect(await headerProblems(page)).toEqual([]);
+
+    // The next request carries the fact exactly as the server sent it: the browser neither confirms nor drops it.
+    await page.getByTestId("cs-instruction-input").fill("Make it warmer");
+    await page.getByTestId("cs-refine-btn").click();
+    await expect.poll(() => bodies.length).toBe(3);
+    expect(bodies[2].facts).toContainEqual({ text: fact, source: "user", status: "unconfirmed", reason: "unclear_withdrawal" });
+  });
+}
+
 for (const [width, height, theme] of [[320, 740, "light"], [375, 812, "dark"], [1366, 900, "light"], [1366, 900, "dark"]]) {
   test(`Conversation Studio: unconfirmed facts and repeated notes are shown apart and fit at ${width}px (${theme})`, async ({ page }) => {
     let turn = 0;

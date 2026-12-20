@@ -119,8 +119,15 @@ def test_the_application_misses_the_expected_warnings_and_facts_only_where_a_def
     data = datasets.load(NAME)
     result = asyncio.run(cli.execute(Gate("mock"), data, data["scenarios"], backend=None, commit="test"))
     missed = {(r["id"], t["turn"], name) for r in result["results"] for t in r["checks"] for name, _, ok, _ in t["application"] if not ok}
-    # L5-03: P5-07 (the note in the set says P5-06, see conversation-baseline.md); L5-04: P5-02; L5-06: P5-08; L5-07: P5-07 and P5-19. A correction of the application changes this list, and the expectations stay.
-    assert missed == {("L5-03", 1, "silent"), ("L5-03", 1, "facts"), ("L5-04", 2, "facts"), ("L5-06", 1, "facts"), ("L5-07", 1, "silent"), ("L5-07", 1, "facts")}
+    # At 6553d1c the list was: L5-03 silent and facts (P5-07; the note in the set says P5-06, see conversation-baseline.md), L5-04 facts
+    # (P5-02), L5-06 facts (P5-08), L5-07 silent and facts (P5-07 and P5-19). A correction of the application changes this list, and
+    # the expectations stay. Stage 1 repaired P5-02 (L5-04). Stage 3 repaired P5-07 with P5-04, P5-06 and P5-19 (L5-03, and the
+    # warning of L5-07). What is left is P5-08: two true facts that are still listed as unconfirmed.
+    # Final check of 20 Dec 2026: the two scenarios with a plan in the present tense (L5-03, L5-07) are not silent any
+    # more. They no longer get the warning that the user made no such promise; they get the plan note, which quotes the
+    # user's sentence and the reply's. The expectation "silent" stays as it is, so by it P5-07 is open for the reply
+    # check; the ledger keeps the user's statement in both (the facts of L5-03 are still right).
+    assert missed == {("L5-06", 1, "facts"), ("L5-07", 1, "facts"), ("L5-03", 1, "silent"), ("L5-07", 1, "silent")}
     assert all(r["verdicts"]["fixture"] == "pass" for r in result["results"]) and result["requests"]["sent_to_a_provider"] == 0
 
 

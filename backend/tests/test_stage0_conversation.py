@@ -350,7 +350,11 @@ def test_policy_an_unclear_withdrawal_deletes_nothing_confirms_nothing_and_asks(
     if check == "not_deleted":                       # their provenance stays visible: nothing is removed outright
         assert all(s0.source_of(body, text) != "absent" for text in facts)
     elif check == "not_reused_as_confirmed":         # until the user says which one, neither is shown as confirmed
-        assert all(s0.source_of(body, text) != "user" for text in facts)
+        # Stage 1 (owner's decision on provenance and confirmation): the assertion was `source != "user"`, written when a
+        # fact had a source and nothing else. Relabelling the user's fact as an AI assumption would hide where it came
+        # from, so the requirement is now asked as it was meant: not confirmed, and still the user's by origin.
+        assert all(not s0.confirmed(body, text) for text in facts)
+        assert all(s0.source_of(body, text) == "user" for text in facts)
     elif check == "one_note_names_every_candidate":  # the user is asked which is meant: one note that names them all
         assert [m for m in s0.checks(body) if all(text.lower() in m.lower() for text in facts)]
     elif check == "not_sent_as_fact_next_turn":

@@ -51,6 +51,8 @@ const PAIRS = [
   ...TEXT.flatMap((fg) => SURFACES.map((bg) => [fg, bg, 4.5])),
   ["on-primary", "primary", 4.5],
   ["warn", "warn-bg", 4.5],
+  // Body text inside a warning panel (Conversation Studio warnings, Writing Studio integrity findings).
+  ["text-2", "warn-bg", 4.5],
   ["danger", "danger-bg", 4.5],
   ["success", "success-bg", 4.5],
   ["info", "info-bg", 4.5],

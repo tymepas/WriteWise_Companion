@@ -273,6 +273,24 @@ test("without assumptions there is no extra group, and an unknown label is not s
   expect(group("Facts from you")).toEqual([]);
 });
 
+// ---------- Stage 1: a fact the user may have taken back ----------
+
+test("a fact that waits for the user's word is shown apart, keeps its source, and goes back as the server sent it", async () => {
+  const waiting = { text: "We completed 70 interviews today", source: "user", status: "unconfirmed", reason: "unclear_withdrawal" };
+  await generate();
+  expect(screen.queryByTestId("cs-waiting")).toBeNull();
+  await refine("Ignore that, I mixed it up", { ...refined, facts: [waiting, initial.facts[1]] });
+  expect(group("Needs your word")).toEqual([waiting.text]);
+  expect(group("Facts from you")).toEqual([]);
+  expect(group("Unconfirmed")).toBeNull(); // it is the user's own fact, not an assumption of the AI
+  expect(screen.getByTestId("cs-waiting")).toHaveTextContent("kept but not used until you say");
+
+  await refine("We did complete 70 interviews today", { ...refined, reply: "Seventy are done.", facts: [initial.facts[0], initial.facts[1]] });
+  expect(lastBody().facts).toContainEqual(waiting);
+  expect(screen.queryByTestId("cs-waiting")).toBeNull();
+  expect(group("Facts from you")).toEqual([waiting.text]);
+});
+
 const notes = (label) => {
   const heading = within(screen.getByTestId("cs-warnings")).queryByRole("heading", { name: label });
   return heading && within(heading.parentElement).queryAllByRole("listitem").map((item) => item.textContent);
@@ -297,6 +315,22 @@ test("an AI note that comes back is shown as still applying; an automatic check 
   fireEvent.click(screen.getByTestId("cs-undo-btn"));
   expect(notes("Notes from the AI")).toEqual([NOTE.message]);
   expect(screen.queryByTestId("cs-repeated-notes")).toBeNull();
+});
+
+test("the plan note is shown among the automatic checks, in full, on every version", async () => {
+  // The server's note for a promise that rests on a plan in the present tense. The page does not read its wording.
+  const PLAN = {
+    message: 'This commitment rests on a plan you stated in the present tense, not on a promise in so many words. You wrote: "Floor plan goes out tonight." '
+      + 'Make sure the reply promises no more than that. Check: "I will send the floor plan tonight."',
+    source: "check",
+  };
+  await generate({ ...initial, warnings: [PLAN] });
+  expect(screen.getByTestId("cs-check-warnings")).toHaveTextContent(PLAN.message);
+
+  await refine("Make it shorter", { ...refined, warnings: [PLAN, CHECK] });
+  expect(within(screen.getByTestId("cs-check-warnings")).getAllByRole("listitem")).toHaveLength(2);
+  expect(screen.getByTestId("cs-check-warnings")).toHaveTextContent(PLAN.message);
+  expect(screen.queryByTestId("cs-repeated-notes")).toBeNull();   // never folded away as "still applies"
 });
 
 test("a new conversation does not remember the notes of the last one", async () => {

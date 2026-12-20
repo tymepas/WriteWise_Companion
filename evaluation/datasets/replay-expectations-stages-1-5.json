@@ -1,0 +1,31 @@
+{
+ "about": "What a replay of the recorded answers shows differently after the reliability stages 1 to 5 (20 Dec 2026), in addition to replay-expectations.json, which is the record of 16 Dec 2026 and is not changed. Each entry is bound to the exact difference. Read by the development agent, not by a person. A replay runs recorded answers through today's code: it is not a new answer of a model.",
+ "recorded": "2026-12-20, candidate on top of 6553d1c (uncommitted)",
+ "records": {
+  "migration/CL-03": {
+   "classification": "intentional change",
+   "diff_sha256": "8dcd44770273e76c98e90aa09949eb829c0b2af4fb3b2ab55938bdf759b93106",
+   "why": "As on 16 Dec (Phase 4C: the withdrawn statement stays in the text until the user accepts the correction), and since Stage 2 the correction carries high_impact [negation]: \"No wait\" turns a promise into a refusal, so the review asks for a second confirmation."
+  },
+  "phase-4c/T03": {
+   "classification": "intentional change",
+   "diff_sha256": "f954077c500a26740e0758744060bc835ad0c0621d9cd65cbcc1feee769b5490",
+   "why": "As on 16 Dec (Phase 4C.2: category and the words that would also go), and since Stage 2 high_impact [negation] on the speaker's own retraction of a promise."
+  },
+  "phase-4e/K2": {
+   "classification": "intentional change",
+   "diff_sha256": "38589144b456c3fc8bf5593e30bf6c4b8d70527db9186566c608b6e9697931af",
+   "why": "Stage 2: the speaker's own correction drops a date (\"19 March\" for \"any date\"), so it carries high_impact [number, date] and needs a second confirmation. Nothing else differs."
+  },
+  "phase-4c/N06": {
+   "classification": "expected improvement",
+   "diff_sha256": "cd4e21d04ceef4a4a8f967170349c5652e34623d1f2821c2be8331bf7dc180ba",
+   "why": "Stage 5 (P5-09): the application's own finding that two figures that sound alike (\"forty\", \"fourteen\") are both in the transcript. The dataset expects a note at this place."
+  },
+  "phase-4c/N14": {
+   "classification": "expected improvement",
+   "diff_sha256": "ce7e000dd554a3e96d9b47b5776d94b211c4cacad230d023e339b272ff777ac4",
+   "why": "Stage 5 (P5-09): the application's own findings that two similar names stand in the transcript (\"Meera\" and \"Mira\", \"Nair\" and \"Nayar\"). The dataset expects a note at this place."
+  }
+ }
+}

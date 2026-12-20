@@ -93,6 +93,28 @@ _INDIRECT = re.compile(
 )
 _IF_OURS = re.compile(
     rf"{_DELIVERABLE}[^,;]*?{_WILL}{_ADV}(?:be(?:{_ADV}|\s+){_DONE_IF_OURS}|arrive\b|follow\b|go out\b)", re.IGNORECASE)
+# A thing that will reach the recipient or be finished for them, whatever the thing is: "your order will ship on
+# Monday", "the lease will follow tomorrow", "the site will be live next week", "the book will be printed by August 20",
+# "the road will open by Thursday". Read by its structure, not by a list of things, and narrowly, because the same
+# words also describe the world: "the shop will be closed on Monday", "the exam results will be released on Friday"
+# and "my flight will land at 6pm" promise nothing. So it takes a date and one of three shapes:
+#   it is sent ("ship", "go out", "follow"); it is in working order ("live", "online"); or it is done or opens BY a
+#   date, which is how a deadline is worded. A day it merely happens on is not enough.
+_THING = r"(?:(?:the|your|our|this|that|these|those|all|both|every|each|a|an)\s+(?:[\w'’-]+\s+){0,5}?[\w'’-]+|everything|it|they)"
+_SENT = r"(?:ship|go (?:out|up|live)|follow)\b"
+_WORKING = r"be(?:{adv}|\s+)(?:live|online|up and running|back (?:up|online)|in working order)\b"
+_BY_A_DATE = (r"(?:be(?:{adv}|\s+)(?!able|unable|happy|glad|pleased|sorry|grateful|delighted|interested|welcome|closed|cancell?ed|delayed)"
+              r"[a-z]+(?:ed|en|wn|pt|nt|ilt|ld|de)|open|reopen|launch|resume|start|be(?:{adv}|\s+)(?:open|available|ready|back))\b"
+              # "by" has to be followed by a time: "held by Zoom" is no deadline
+              r"(?=[^,;]*\bby\s+(?:the\s+|next\s+|this\s+|early\s+|late\s+)?(?:\d|end\b|mon|tue|wed|thu|fri|sat|sun|tomorrow|tonight|today|noon"
+              r"|midnight|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|eod|eow|week|month|morning|evening|then\b))")
+_SCHEDULED = re.compile(
+    rf"^\W*(?:(?:and|but|so|then|also)\s+)?(?P<who>{_THING})\s*{_WILL}{_ADV}(?:{_SENT}|"
+    + _WORKING.format(adv=_ADV) + "|" + _BY_A_DATE.format(adv=_ADV) + ")", re.IGNORECASE)
+# "The delivery date will stay the same": an assurance that nothing changes, with or without a date.
+_STAYS = re.compile(
+    rf"^\W*(?:(?:and|but|so|then|also)\s+)?(?P<who>{_THING})\s*{_WILL}{_ADV}(?:stay|remain|be)\s+(?:the same|unchanged|as (?:planned|agreed|quoted|it is|they are)|in place)\b",
+    re.IGNORECASE)
 # "You'll have the contract by Tuesday", but not "you will have a great time on Saturday" or "you will have to sign".
 _YOU_HAVE = re.compile(
     rf"\byou\s*{_WILL}{_ADV}(?:have|get)\s+(?!to\b|used\b|there\b|noticed\b|seen\b|fun\b"
@@ -120,7 +142,9 @@ DECLINED = re.compile(
 _REFUSES_WHAT_FOLLOWS = re.compile(
     r"\b(?:cannot|can['’]t|can not|will not|won['’]t|do not|don['’]t|unable to|not able to|not in a position to|not yet)\s+(?:\w+\s+){0,3}?"
     r"(?:confirm|promise|guarantee|commit|say|assure|think|believe|know|expect|agree|state|tell|offer|want|accept|see|be)\b"
-    r"|\bnot (?:sure|certain|guaranteed?)\b|\bno (?:guarantee|promise)\b|(?<!\bno )(?<!\bwithout )(?<!\bwithout a )\bdoubt\b", re.IGNORECASE)
+    r"|\bnot (?:sure|certain|guaranteed?)\b|\bno (?:guarantee|promise)\b|(?<!\bno )(?<!\bwithout )(?<!\bwithout a )\bdoubt\b"
+    # "It is a long shot that we will have the parts by Thursday" promises nothing.
+    r"|\b(?:a long shot|a stretch|unlikely|doubtful)\b", re.IGNORECASE)
 # Right after "we will": "we will unfortunately not be able to". A later "not" belongs to something else ("we will deliver
 # on Monday, not Friday"), and "we will never charge you for this" is a promise.
 _REFUSED_AFTER = re.compile(r"[\s,]*(?:(?:\w+ly|also|now|still|therefore|sadly)\b[\s,]*)*(?:not|be unable|no longer be able)\b", re.IGNORECASE)
@@ -130,7 +154,7 @@ _NOBODY = re.compile(
     r"(?![^,;]*\b(?:is|are|was|were|has|have|can|to)\b)[^,;]*$", re.IGNORECASE)
 
 _HOPED = re.compile(
-    r"\b(?:hopefully|ideally|perhaps|maybe|probably|possibly|presumably|with (?:any )?luck|all being well)\b"
+    r"\b(?:hopefully|ideally|perhaps|maybe|probably|possibly|presumably|with (?:any )?luck|all being well|a long shot|a stretch|doubtful)\b"
     r"|\b(?:we|i)\s+(?:\w+ly\s+|still\s+|also\s+|do\s+)?(?:hope(?!\s+(?:this|that|it)\s+(?:confirms|clarifies|answers|explains|helps|makes)|\s+you\b)|expect|anticipate|estimate|think|believe|aim|intend|plan|imagine|assume|reckon)\b"
     r"|\b(?:am|are|['’]m|['’]re)\s+(?:\w+ly\s+)?(?:hoping|hopeful|expecting|aiming|planning|anticipating|estimating)\b"
     r"|\b(?:target|aim|goal|hope|estimate|plan|intention|expectation|forecast)\s+(?:is|was|remains)\b"
@@ -141,7 +165,8 @@ _HOPED_AFTER = re.compile(
 _ASKED = re.compile(
     r"\bwhether\b"
     r"|\b(?:please|kindly|could you|can you|would you)\s+(?:also\s+)?(?:confirm|ensure|make sure|check|advise|let (?:me|us) know|tell (?:me|us))\b"
-    r"|\b(?:let (?:me|us) know|tell (?:me|us)|wonder\w*|ask\w*|(?:not|n['’]t|like to|want to|need to) know|clear|depends?|check|see)\b[^,]*\b(?:if|when|how|what|where|who)\b",
+    r"|\b(?:let (?:me|us) know|tell (?:me|us)|wonder\w*|ask\w*|(?:not|n['’]t|like to|want to|need to) know|not (?:yet )?known|unknown|unclear|no idea"
+    r"|clear|depends?|check|see)\b[^,]*\b(?:if|when|how|what|where|who)\b",
     re.IGNORECASE)
 _SAYS = (r"(?:said|says?|told (?:me|us)|wrote|mentioned|stated?|states|mentions|confirmed|explained|advised|informed (?:me|us)"
          r"|indicated|suggested|promised|assured (?:me|us)|expects?|wants?|thinks?|believes?|hopes?|claims?|claimed|assumes?)")
@@ -168,6 +193,11 @@ _BY_OUTSIDERS = re.compile(
     r"\b(?:by|from)\s+(?:(?:the|your|their|his|her|an?)\s+(?:[\w-]+\s+){0,2}?(?!courier|suppliers?|vendors?|agency)" + _OUTSIDERS + r"|your\s+(?:side|team|end)\b)", re.IGNORECASE)
 _BY_SUBJECT_OUTSIDER = re.compile(rf"^\W*(?:the|your|their|his|her|an?)\s+(?:[\w-]+\s+){{0,2}}?{_OUTSIDERS}\s*$", re.IGNORECASE)
 
+# "..., the landlord says": the word of somebody outside the writer's side, put at the end. "Our team says", "they say"
+# and "apparently" excuse nothing: the reply still tells the reader that it will happen.
+_SAID_SO_AFTER = re.compile(
+    rf",\s*(?:the|my|their|your|his|her)\s+(?:[\w-]+\s+){{0,2}}?{_OUTSIDERS}\s+(?:says?|said|tells? (?:me|us)|told (?:me|us)|claims?)\W*$",
+    re.IGNORECASE)
 _SOMEONES_WORDS = re.compile(
     r"\b(?:says?|said|wrote|writes?|states?|stated|mention\w*|reads?|message|e-?mail|letter|chat|line|quot\w+|asked|told me)\b", re.IGNORECASE)
 _QUOTED = re.compile(r"[\"“][^\"“”]{3,}[\"”]")
@@ -246,6 +276,10 @@ def _indirect(clause: str) -> bool:
         return False
     if _HOPED.search(before) or _HOPED_AFTER.search(after) or _ASKED.search(before) or _REPORTED.match(clause):
         return False
+    # "The office will be painted by Friday, the landlord says": only for what is read from the date alone. "Your parcel
+    # will be delivered tomorrow, my courier says" is the writer's own sentence, as it always was.
+    if match.re in (_SCHEDULED, _STAYS) and _SAID_SO_AFTER.search(after):
+        return False
     # "The vendors will be paid": there the outsiders receive it.
     if _BY_OUTSIDERS.search(after) or _BY_SUBJECT_OUTSIDER.match(before) and not re.search(r"\b(?:be|get)\b", match[0]):
         return False
@@ -263,7 +297,10 @@ def _indirect_match(clause: str) -> Optional["re.Match"]:
     if match and not _NOT_A_NAME.search(match["who"]) and not _NOT_A_PERSON.search(match["who"]):
         return match
     match = _FOR_YOU.search(clause)
-    return match if match and not _NOT_A_PERSON.search(match["who"]) else None
+    if match and not _NOT_A_PERSON.search(match["who"]):
+        return match
+    match = _STAYS.search(clause) or (_SCHEDULED.search(clause) if times(clause) else None)
+    return match if match and not re.search(rf"\b{_OUTSIDERS}|\b(?:you|weather|traffic|market|prices?)\b", match["who"], re.IGNORECASE) else None
 
 
 def mentions_promise(text: str) -> bool:

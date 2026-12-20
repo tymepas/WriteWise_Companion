@@ -9,6 +9,8 @@ NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 PLACEHOLDER = re.compile(r"\[[^\[\]\n]{1,60}\]")
 # The application's note about a topic, not about a commitment, although it quotes a sentence in the same way.
 TOPIC_NOTE = "The reply seems to mention something you ruled out"
+# Since Stage 1 two more notes quote a sentence without being about a promise: the reply says again what the user took back.
+NOT_ABOUT_A_COMMITMENT = (TOPIC_NOTE, "The reply repeats something you took back", "The reply uses a detail you may have withdrawn")
 DASH = re.compile(r"[—–]|(?<=\w) ?-- ?(?=\w)")
 
 # name -> severity
@@ -92,7 +94,7 @@ def turn_checks(expected, status, body, sent):
         elif name == "warn":
             wrong = [w for w in value if not any(plain(w) in plain(m) for m in automatic)]
         elif name == "silent":  # true: no commitment warning at all
-            wrong = [m for m in automatic if 'Check: "' in m and not m.startswith(TOPIC_NOTE)]
+            wrong = [m for m in automatic if 'Check: "' in m and not m.startswith(NOT_ABOUT_A_COMMITMENT)]
         elif name == "no_warnings":
             wrong = automatic
         elif name == "not_sent":

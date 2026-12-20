@@ -448,6 +448,10 @@ class Correction(BaseModel):
     reason: str
     category: str
     also_removes: List[str] = []
+    # Stage 2, optional: present only on the speaker's own correction that also changes a "not", a condition, a doubt,
+    # a promise, a figure or a date. It names those kinds; the review then asks for a second confirmation. A client
+    # that does not know the field can ignore it.
+    high_impact: List[str] = []
     anchors: Anchors
 
 
@@ -465,7 +469,9 @@ class CleanupResponse(BaseModel):
     mock: bool = False
 
 
-@router.post("/dictation/cleanup", response_model=CleanupResponse)
+# exclude_unset: every field the application returns is set explicitly, so this only keeps `high_impact` out of the
+# suggestions it does not apply to, and the answer for every other suggestion is byte for byte what it was.
+@router.post("/dictation/cleanup", response_model=CleanupResponse, response_model_exclude_unset=True)
 async def dictation_cleanup(req: transcript_cleanup.CleanupRequest, request: Request):
     cfg = _require(request, cleanup=True)
     try:

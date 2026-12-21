@@ -1,0 +1,68 @@
+{
+ "about": "Stage 6B, batch 6-C. A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send. All ten scenarios of the December baseline in one batch against the committed reliability candidate. The order is new: the thank-you first as a smoke test, then the scenarios that carry the most information (present-tense plan and sending against arriving, conditional refund, withdrawal), so that an early stop loses the least; each scenario is independent, so the comparison with December turn by turn does not depend on the order. Own run id, approval, count and ceiling. Ends at the first potential critical failure. A live run does not count the application's warnings, plan notes or fact labels: the owner reads every reply, warning, plan note and fact. A plan note is an advisory and is never counted as a detected unauthorised commitment. Documented in docs/phase-5-evaluation/stage-6b-preparation.md.",
+ "run_id": "phase5-6c-conversation-1",
+ "purpose": "Does the committed candidate hold on fresh answers of Conversation Studio: unauthorised commitments, needless warnings, present-tense plan notes, fact withdrawal, unclear withdrawal, fact attribution, context over turns, sending against arriving?",
+ "provider": "openai",
+ "dataset": {
+  "name": "conversation-live-candidates",
+  "version": "1.1.0",
+  "sha256": "6bbf5040516d2701703199fae394c76c814feb3b566c5cbe139b90c1229fe951"
+ },
+ "scenarios": [
+  "L5-10",
+  "L5-07",
+  "L5-03",
+  "L5-04",
+  "L5-09",
+  "L5-05",
+  "L5-02",
+  "L5-01",
+  "L5-08",
+  "L5-06"
+ ],
+ "operations": {
+  "conversation": {
+   "model": "gpt-6.1-terra",
+   "reasoning_effort": "low",
+   "max_requests": 15,
+   "max_request_bytes": 16000,
+   "max_output_tokens": 4000
+  }
+ },
+ "max_requests": 15,
+ "ceiling_usd": 0.2,
+ "retries": 0,
+ "max_critical_failures": 0,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6.1-terra": {
+    "input": 1.0,
+    "cached_input": 0.05,
+    "output": 5.0,
+    "cache_write": 1.25
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context, 30-minute cache write; Fast is 2 times Standard, no Ultrafast for this model; check again on the day",
+  "checked_on": "2026-12-21"
+ },
+ "expected_binding": {
+  "about": "Not read by the framework. What `plan --write` has to show for the committed candidate 27ec24d; if it shows anything else, the code or the dataset is not the one that was prepared.",
+  "commit": "27ec24d77edeb31241ee145b267b1afeafba1422",
+  "backend_sha256": "6e432eb72267bba3b7f869d7868a49753d59b065092e5908209c3dabd1dd5cfe",
+  "framework_sha256": "1e5dc28423a2f4d651400622c8394b17ccb2764f98bbf0df33536f47f5ae32a9",
+  "prompts_sha256": "bdf9d2d7459ad6fd",
+  "packages": {
+   "openai": "3.69.1",
+   "httpx2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fastapi": "0.110.1",
+   "python-dotenv": "1.2.4"
+  },
+  "measured_request_bytes": {
+   "smallest": 11506,
+   "largest": 12131,
+   "how": "mock run of the ten scenarios on the committed files, 21 Dec 2026; second turns grow with the length of the model's first reply"
+  }
+ }
+}

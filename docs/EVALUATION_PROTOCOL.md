@@ -75,7 +75,7 @@ Both have run, each with its own approval:
 | Expected cost | $0.05 to $0.09; was $0.028 | under $0.01; was $0.0007 |
 | Worst case of all requests; ceiling | $0.62; **$0.12 and $0.18** | $0.03; **$0.05** |
 
-Prices per million tokens (input, cached, cache write, output): `gpt-6.1-terra` $1, $0.05, $1.25, $5; `gpt-6-luna` $0.10, $0.01, $0.125, $0.50. Official page, Standard, read on 16 Dec 2026; check again on the day.
+Prices per million tokens (input, cached, cache write, output): `gpt-6.1-terra` $1, $0.05, $1.25, $5; `gpt-6-luna` $0.10, $0.01, $0.125, $0.50. Official page, Standard, read on 16 Dec 2026; check again on the day. Read again on 21 Dec 2026 for the Stage 6B plans: unchanged, with `gpt-5.6-terra` at $2, $0.20, $2.50, $12; Fast mode is twice Standard for all three models ([stage-6b-preparation.md](phase-5-evaluation/stage-6b-preparation.md#2-models-and-prices-verified-on-21-dec-2026)).
 The models are the ones in use. No other is proposed: there is no measured weakness yet that a larger model would answer. For each conversation turn, a person says whether a warning was right, needless or missing; that cannot be computed, because the model decides what the reply says.
 
 ## Plan for real speech (separate, not approved)

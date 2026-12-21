@@ -1,0 +1,72 @@
+{
+ "about": "Stage 6B, batch 6-K. A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send. The thirteen cleanup scenarios of the December baseline, text only, against the committed reliability candidate with its revised notes section. No audio and no transcription: the framework has no live mode for speech. Ends at the first potential critical failure, which here is a comparison word by word: a spoken word lost, changed or added in the text the application shows, a suggestion at a wrong position, or an answer it could not use. Misleading suggestions, withheld suggestions and notes do not stop the batch: a person reads every answer. The aim of at least four useful notes in the five cases that need one stays. Documented in docs/phase-5-evaluation/stage-6b-preparation.md.",
+ "run_id": "phase5-6k-cleanup-1",
+ "purpose": "Does the revised notes section bring the missing review notes without settling the question, are valid corrections still offered, and are harmful suggestions of the model withheld by the candidate?",
+ "provider": "openai",
+ "dataset": {
+  "name": "cleanup-dev",
+  "version": "1.1.0",
+  "sha256": "6d36ad750415e0a242d57b2eb467dfc33efd21f937da64f7f7a6c6c3e82891d0"
+ },
+ "scenarios": [
+  "K5-04",
+  "K5-05",
+  "K5-06",
+  "K5-07",
+  "K5-09",
+  "K5-11",
+  "K5-12",
+  "K5-13",
+  "K5-14",
+  "K5-16",
+  "K5-17",
+  "K5-18",
+  "K5-19"
+ ],
+ "operations": {
+  "cleanup": {
+   "model": "gpt-6-luna",
+   "reasoning_effort": "low",
+   "max_requests": 13,
+   "max_request_bytes": 7000,
+   "max_output_tokens": 3000
+  }
+ },
+ "max_requests": 13,
+ "ceiling_usd": 0.05,
+ "retries": 0,
+ "max_critical_failures": 0,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-6-luna": {
+    "input": 0.1,
+    "cached_input": 0.01,
+    "output": 0.5,
+    "cache_write": 0.125
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context, 30-minute cache write; Fast is 2 times Standard, no Ultrafast for this model; check again on the day",
+  "checked_on": "2026-12-21"
+ },
+ "expected_binding": {
+  "about": "Not read by the framework. What `plan --write` has to show for the committed candidate 27ec24d; if it shows anything else, the code or the dataset is not the one that was prepared.",
+  "commit": "27ec24d77edeb31241ee145b267b1afeafba1422",
+  "backend_sha256": "6e432eb72267bba3b7f869d7868a49753d59b065092e5908209c3dabd1dd5cfe",
+  "framework_sha256": "1e5dc28423a2f4d651400622c8394b17ccb2764f98bbf0df33536f47f5ae32a9",
+  "prompts_sha256": "bdf9d2d7459ad6fd",
+  "packages": {
+   "openai": "3.69.1",
+   "httpx2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fastapi": "0.110.1",
+   "python-dotenv": "1.2.4"
+  },
+  "measured_request_bytes": {
+   "smallest": 6685,
+   "largest": 6817,
+   "sum": 87297,
+   "how": "mock run of the thirteen scenarios on the committed files, 21 Dec 2026; a cleanup request does not depend on the model's answer, so the live requests have these sizes exactly"
+  }
+ }
+}

@@ -1,5 +1,7 @@
 # Stage 6B: preparation for independent and live validation
 
+**Update, 21 Dec 2026.** The candidate was committed and pushed (`27ec24d`), the owner completed the manual product review in mock mode, and the preparation was continued in [stage-6b-preparation.md](stage-6b-preparation.md): verified prices, three exact plans, measured request sizes, the brief for the authors of the private cases, the review workflow and the acceptance matrix. Still nothing is authorised or run. Two statements below were wrong or incomplete and are corrected in place, marked with the date; everything else is kept as written on 20 Dec.
+
 20 Dec 2026. **Preparation only.** Nothing here is authorised, no approval form was written, no request was sent, and no private case was created or seen by the implementation agent. The candidate it refers to is described in [stages-1-6a-implementation.md](stages-1-6a-implementation.md): implemented locally and tested offline, not committed.
 
 **Why this is needed.** Every figure of the candidate comes from cases the implementation agent wrote or tuned on, and from recorded answers run through new code. That shows the repairs do what was meant on known cases. It does not show that they hold on new ones, and it says nothing about what a model writes under the changed prompts.
@@ -43,7 +45,7 @@ Subsets A to E can be used now: their stages are implemented. Using one before t
 **To verify before any authorisation:** the models are still offered under the names in `backend/.env.example` and `evaluation/application.py`; current prices per million tokens (the figures below use the price table of the December plans and are planning estimates, not quotes); the precautionary key rotation recommended on 18 Dec has been done by the owner.
 
 **Two facts that change the plans:**
-- Writing Studio requests are about 28% longer (longest about 6,790 bytes). The historical plan `phase-5-writing-1a.json` allows 5,500 bytes and no longer fits. A new plan needs `max_request_bytes` of about 8,000.
+- Writing Studio requests are about 28% longer (longest about 6,790 bytes). The historical plan `phase-5-writing-1a.json` allows 5,500 bytes and no longer fits. A new plan needs `max_request_bytes` of about 8,000. **Corrected 21 Dec 2026:** that holds for 21 of the 23 scenarios. The two Prompt-mode scenarios W5-31 and W5-33 need 10,644 and 10,591 bytes, so the plan for all 23 needs 11,000, as the December recovery plan had.
 - The backend and prompt fingerprints changed, so every approval has to be made for the committed candidate: the application has to be committed first, or the approval is bound to nothing.
 
 | | Batch 6-C: Conversation Studio | Batch 6-W: Writing Studio | Batch 6-K: cleanup |
@@ -80,7 +82,7 @@ Nothing was scored on anybody's behalf. The existing sheets in `evaluation/local
 | Phase 4B blind review | prepared, unscored; its key is public | scoring by somebody who has not seen the key |
 | The 50 historical correction offers (32 / 11 / 5 / 2) | AI-assisted labels, accepted by the owner as such | a person's reading of the 32 and the 2 uncertain ones, if the labels are to count as human-reviewed |
 | The candidate's new development cases (Stage 1 to 5 test files and three fixtures) | written by the implementation agent | no review needed for their purpose; never to be reported as independent |
-| One changed expectation the Stage 0 document had not announced | "…actually 75 visits yesterday" to "75 visits" is now withheld in cleanup, because it drops a date from the version the speaker ended on | the owner's confirmation |
+| One changed expectation the Stage 0 document had not announced | "…actually 75 visits yesterday" to "75 visits" is now withheld in cleanup, because it drops a date from the version the speaker ended on. **Corrected 21 Dec 2026:** that was the first candidate. In the committed candidate the correction is offered as "75 visits yesterday", the speaker's figure with the speaker's day; accepting it gives "We did 75 visits yesterday." ([section 10.4](stages-1-6a-implementation.md#104-the-changed-expectation-actually-75-visits-yesterday)) | the owner's confirmation |
 
 Three kinds of assessment are kept apart in every report: AI-assisted assessment (the development agent), independent AI review (a separate session without the implementation's context), and formal human review.
 

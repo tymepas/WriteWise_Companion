@@ -2,7 +2,7 @@
 
 20 Dec 2026. The owner authorised stages 1 to 5 of the [roadmap](../RELIABILITY_ROADMAP.md) as one coordinated implementation, offline verification (6A) and preparation of independent and live validation (6B: [stage-6b-validation-plan.md](stage-6b-validation-plan.md)).
 
-**Status in one line: implemented and tested offline; accepted by the owner as a development candidate and committed locally in two commits (see `git log`; section 10.11); not pushed, not validated by people or on private cases, not run against a model, not deployed.** No provider request was made ($0). Final acceptance of Phase 5 and readiness for production are not claimed. **Section 10 is the final check before the commit and corrects parts of sections 5 and 7.**
+**Status in one line: implemented and tested offline; accepted by the owner as a development candidate, committed in two commits and pushed on 21 Dec 2026 with the owner's authorisation (`2fa918f`, `27ec24d`; sections 10.11 and 10.12); not validated by people or on private cases, not run against a model, not deployed.** No provider request was made ($0). Final acceptance of Phase 5 and readiness for production are not claimed. **Section 10 is the final check before the commit and corrects parts of sections 5 and 7.**
 
 | Word used here | Means |
 |---|---|
@@ -24,7 +24,7 @@ The accepted baseline of 46 live scenarios (31 pass, 16 conditional, 4 fail), it
 | 4 Writing Studio grounding | P5-15, P5-16, P5-05 | implemented, offline tested; **P5-05 partially**; prompt effect unverified live | none allocated |
 | 5 Notes and quality | P5-09, P5-13, P5-14, P5-17 | implemented, offline tested; **P5-09 partially** (3 of 5 by rule); prompt effect unverified live | none allocated |
 | 6A Offline verification | | done; see section 5 | |
-| 6B Preparation | | plan written; nothing authorised or run | |
+| 6B Preparation | | plan written on 20 Dec; preparation completed on 21 Dec ([stage-6b-preparation.md](stage-6b-preparation.md)); nothing authorised or run | |
 
 Stages 1, 2 and 4 share no file and were worked on side by side, as the roadmap allows; stage 3 followed stage 1 and stage 5 followed 2 and 4. Each had its own gate in a tree that held the baseline and only that stage's changes, before the combined candidate was verified.
 
@@ -222,7 +222,7 @@ The exception: in `/api/generate` a prompt the provider refuses, and a text too 
 | Providers | fake clients in every test; a synthetic key; the base address on a closed local port; a guard that refuses every connection, lookup or datagram outside the computer, including the asyncio path on Windows. The only refused attempts were the evaluation framework's own probes of the reserved address 192.0.2.1 |
 | Provider requests, cost | **0; $0** |
 | Evidence at the start and at the end | 285 evidence and accounting files have the SHA-256 they had at the start; the 5 review-key files have the same size and time stamp, which is the only check made on them; 6 ledgers; 7 registered datasets with their digests; both Stage 0 fixtures with their pinned digests. The earlier report counted 256 and 5: the 29 more are compiled cache files (section 10.7) |
-| Git | during the work: `HEAD` and the remote branch at `6553d1c`, the hackathon branch at `71b22cd`; no branch, stash or push. At the end, on the owner's authorisation: two local commits on `feature/post-hackathon-improvements` on top of `6553d1c`, not pushed |
+| Git | during the work: `HEAD` and the remote branch at `6553d1c`, the hackathon branch at `71b22cd`; no branch, stash or push. At the end, on the owner's authorisation: two local commits on `feature/post-hackathon-improvements` on top of `6553d1c`. Pushed on 21 Dec 2026 with one normal push, on the owner's separate authorisation (section 10.12) |
 
 **Three process deviations, reported as they happened:**
 
@@ -385,6 +385,8 @@ No file in the inventory is newer than 18 Dec 2026 00:40, so none was created by
 
 **3. A fault in the session's own test hook** (`item.keywords.pop`) stopped test collection in all three workstreams for a short time. No result was taken from a failed collection.
 
+**4. A third search that passed over a review key (added 21 Dec 2026).** During the verification before the push, `git grep -n "633\|8,752\|8752" HEAD -- docs memory` was run to check that no wrong statistic stood in the committed documents. `git grep` over `docs` at a commit reads every tracked file under `docs`, so it read the tracked Phase 4B key `docs/phase-4-evaluation/blind-review-key.json` as well. Five lines were shown, from `docs/PHASE_4_CONVERSATION_QUALITY.md`, a dictation results file and a migration results file. No line of the key was displayed, copied or sent anywhere, as far as the recorded command and its recorded output show. It is the access the owner's rule of 20 Dec forbids, and it happened although the handover already said to write the excluded path out. The rule since: `git grep <text> <commit> -- docs` is a recursive search too; name the files, or add `':!docs/phase-4-evaluation/blind-review-key.json'`.
+
 **Rules since, in [DEVELOPMENT_HANDOVER.md](../DEVELOPMENT_HANDOVER.md):** content searches name tracked source paths and write the excluded paths out (`:!docs`, `:!evaluation/local`); never the repository root, `evaluation/`, `docs/` or the user's folder; the same sentence goes into every subagent brief (the four reviewer briefs of this section carry it). The network guard is installed and proved by inspection before any self-test, and self-tests use a reserved documentation address or a closed loopback port only.
 
 Provider requests: 0. Cost: $0. No model, provider, token limit, retry setting or `store` setting changed.
@@ -470,3 +472,17 @@ Expected failures in the suite, 15: RV-033, RV-039, S0-07-04, the pinned same-we
 **Not done:** the plan note and the repairs after the fourth check were not reviewed by a further independent agent, on the owner's instruction to end the review cycle. The four checks and their limits are in 10.1.
 
 **63 files and 69 files, and the final count.** At the report before this one, 69 files were changed or new: 63 outside `docs/` and `memory/` (the first commit, the files that are fingerprinted) and 6 documents (the second commit). Two test files of this section came after it: **65 and 6, 71 in all** (52 changed, 19 new).
+
+### 10.12 After the commit (21 Dec 2026)
+
+| | |
+|---|---|
+| Published | one normal push on the owner's authorisation: `origin/feature/post-hackathon-improvements` at `27ec24d77edeb31241ee145b267b1afeafba1422`; the hackathon branch unchanged at `71b22cd`; no force, no branch, no pull request, no merge, no deployment |
+| First commit `2fa918f` | 65 files, 8,121 insertions, 270 deletions |
+| Second commit `27ec24d` | 6 files, **631** insertions, 3 deletions. A completion report of 20 Dec gave 633; that figure was wrong and stands in no tracked file |
+| Both against `6553d1c` | 71 files, 8,752 insertions, 273 deletions |
+| A third search that passed over a review key | section 10.8, item 4 |
+| Manual product review in mock mode | completed by the owner on 21 Dec with a local review setup (the committed backend with fake providers; not part of the application, not tracked). What it showed, what it cannot show, and eight candidates for interface improvement: [stage-6b-preparation.md](stage-6b-preparation.md#1-the-manual-product-review-in-mock-mode-21-dec-2026) |
+| Stage 6B | prepared on 21 Dec: models and prices verified, three plans proposed, request sizes measured, a brief for the authors of the private cases, the review workflow, a speech proposal, the acceptance matrix. **Nothing authorised, nothing run, $0.** One figure of the 20 Dec plan was incomplete: Writing Studio needs a byte limit of 11,000, not about 8,000, because two Prompt-mode scenarios are 10.6 KB |
+
+The statements in the sections above describe the candidate as it was verified on 20 Dec; nothing in the application has changed since.

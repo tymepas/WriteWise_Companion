@@ -1,0 +1,82 @@
+{
+ "about": "Stage 6B, batch 6-W. A proposal. It authorises nothing; `python -m evaluation plan` shows what it would send. The same 23 scenarios as the December baseline (batches 1A, 1B and the recovery batch), against the committed reliability candidate with its revised prompts. The three smoke scenarios go first, then the two proposed failures of December (W5-22, W5-36) and its conditional passes, so that an early stop loses the least; W5-05 and W5-04, the grammar task that OpenAI refused once in December, go last, so that another refusal costs no other scenario. No second attempt: a refusal is counted, not repeated. `max_critical_failures` is 6, the value the owner allowed for the December recovery batch and for that batch only: it needs the owner's new decision here. The word checks failed five of the 23 December answers, none of them for a real change of meaning, so with 0 this batch would probably end within its first requests. A person reads every answer; three texts with an invented fact answer the comparison and are a reason to stop by hand. Documented in docs/phase-5-evaluation/stage-6b-preparation.md.",
+ "run_id": "phase5-6w-writing-1",
+ "purpose": "Do the grounded prompts of the candidate remove invented details and stronger profile claims (W5-22, W5-36) without flat or needlessly rewritten texts, and how often do the application's integrity findings fire on real answers, rightly and needlessly?",
+ "provider": "openai",
+ "dataset": {
+  "name": "writing-dev",
+  "version": "1.2.0",
+  "sha256": "efd59e8a5a60d2ad3edb2bf872320c7abe0a29c02a7bbf2aec85f07a4a468134"
+ },
+ "scenarios": [
+  "W5-07",
+  "W5-01",
+  "W5-19",
+  "W5-22",
+  "W5-36",
+  "W5-03",
+  "W5-09",
+  "W5-12",
+  "W5-20",
+  "W5-24",
+  "W5-30",
+  "W5-31",
+  "W5-33",
+  "W5-10",
+  "W5-13",
+  "W5-14",
+  "W5-16",
+  "W5-18",
+  "W5-26",
+  "W5-27",
+  "W5-28",
+  "W5-05",
+  "W5-04"
+ ],
+ "operations": {
+  "writing": {
+   "model": "gpt-5.6-terra",
+   "reasoning_effort": null,
+   "max_requests": 23,
+   "max_request_bytes": 11000,
+   "max_output_tokens": 6000
+  }
+ },
+ "max_requests": 23,
+ "ceiling_usd": 0.5,
+ "retries": 0,
+ "max_critical_failures": 6,
+ "pricing": {
+  "usd_per_million": {
+   "gpt-5.6-terra": {
+    "input": 2.0,
+    "cached_input": 0.2,
+    "output": 12.0,
+    "cache_write": 2.5
+   }
+  },
+  "highest_tier_factor": 2,
+  "source": "developers.openai.com/api/docs/pricing, Standard, short context, 30-minute cache write; Fast is 2 times Standard, no Ultrafast for this model; check again on the day",
+  "checked_on": "2026-12-21"
+ },
+ "expected_binding": {
+  "about": "Not read by the framework. What `plan --write` has to show for the committed candidate 27ec24d; if it shows anything else, the code or the dataset is not the one that was prepared.",
+  "commit": "27ec24d77edeb31241ee145b267b1afeafba1422",
+  "backend_sha256": "6e432eb72267bba3b7f869d7868a49753d59b065092e5908209c3dabd1dd5cfe",
+  "framework_sha256": "1e5dc28423a2f4d651400622c8394b17ccb2764f98bbf0df33536f47f5ae32a9",
+  "prompts_sha256": "bdf9d2d7459ad6fd",
+  "packages": {
+   "openai": "3.69.1",
+   "httpx2": "2.18.1",
+   "pydantic": "2.14.4",
+   "fastapi": "0.110.1",
+   "python-dotenv": "1.2.4"
+  },
+  "measured_request_bytes": {
+   "smallest": 5378,
+   "largest": 10644,
+   "sum": 144007,
+   "how": "mock run of the 23 scenarios on the committed files, 21 Dec 2026; a Writing Studio request does not depend on the model's answer, so the live requests have these sizes exactly. W5-31 (10,644) and W5-33 (10,591) are Prompt mode; the largest of the other 21 is W5-36 with 6,779"
+  }
+ }
+}

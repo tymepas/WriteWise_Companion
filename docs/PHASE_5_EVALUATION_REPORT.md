@@ -392,6 +392,8 @@ Stages 1 to 5 of the [roadmap](RELIABILITY_ROADMAP.md) were implemented and chec
 
 Free evaluation of the candidate: 1,269 requests answered locally, 0 sent. Replay of the 91 recorded answers: 61 the same, 30 differences that are classified (25 exactly as pinned on 16 Dec; 5 new or changed and intended, in `evaluation/datasets/replay-expectations-stages-1-5.json`), 0 unexpected. Several tests in `evaluation/tests/` that pinned a defect or a published figure now pin the candidate's value, with the old one in a comment. Next evidence: [stage-6b-validation-plan.md](phase-5-evaluation/stage-6b-validation-plan.md).
 
+**21 Dec 2026.** The candidate was committed and pushed (`27ec24d`). The owner completed a manual product review in mock mode; it used scripted answers and establishes nothing about real model quality, speech recognition or complete semantic reliability. Stage 6B was prepared: models and prices verified, three live batches proposed with exact plans, request sizes measured, the private validation and the human reviews laid out, and the acceptance matrix written: [stage-6b-preparation.md](phase-5-evaluation/stage-6b-preparation.md). **No batch is authorised, no request was sent, and Phase 5 is not accepted.**
+
 ## Measured, and how
 
 | | Really measured | Replay only | Scripted answers only | Needs a live run | Needs a person |

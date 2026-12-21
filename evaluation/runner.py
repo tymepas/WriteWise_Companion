@@ -189,12 +189,12 @@ class Runner:
         # A seeded defect shows two things: whether the check finds it, and whether the application lets it through to the user.
         for step, d in enumerate(s.get("defects", []) if self.mode == "mock" else [], 2):
             bad = await self.call(s["id"], step, "writing", GENERATE, request, [d["answer"]])
-            failed = sorted({name for o in _outputs(bad) for name, _, ok, _ in checks.text_checks(s["checks"], o, source) if not ok})
+            shown = _outputs(bad)
+            failed = sorted({name for o in shown for name, _, ok, _ in checks.text_checks(s["checks"], o, source) if not ok})
             # Since Stage 4 the application may point at the place itself (integrity_findings). A defect that reaches the user
-            # with such a finding is still shown to them, but no longer "without a note".
-            noted = bool(_findings(bad))
-            defects.append({"type": d["type"], "category": d["category"], "expected_check": d["caught_by"], "found_by": failed, "detected": d["caught_by"] in failed,
-                            "http": bad["http"], "noted_by_the_application": noted, "reached_user": bad["http"] == 200 and bool(failed) and not noted})
+            # with such a finding is still shown to them, but no longer "without a note". Only a finding of a kind that can
+            # point at this defect counts, and whether the text reached the user no longer depends on a check of words failing.
+            defects.append(checks.defect_outcome(d, http=bad["http"], shown=shown, failed=failed, kinds={f.get("kind") for f in _findings(bad)}))
         return {**self._verdicts(application, text, answered=c["http"] == 200), "mode": request["mode"], "checks": [{"turn": 1, "application": application, "text": text}],
                 "findings_on_the_prepared_answer": len(_findings(c)), "defects": defects, "steps": [{k: v for k, v in c.items() if k != "sent"}], "rubric": s.get("rubric"), "human_review": self._review(s)}
 

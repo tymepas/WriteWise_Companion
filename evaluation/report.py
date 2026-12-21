@@ -18,7 +18,7 @@ def build(*, mode, application, dataset, results, summary, gate, escapes, select
               "requests": {"answered_locally": gate.simulated, "sent_to_a_provider": gate.sent, "unexpected_network_attempts": len(escapes)},
               "limitations": [LIMITS[mode], "The cases are synthetic and chosen by hand. A rate describes this set, not real use."], "summary": summary, **(extra or {}), "results": results}
     if private:  # the content of a held-out set must not spread through reports
-        report["results"] = [{k: r[k] for k in ("id", "kind", "status", "verdicts") if k in r} | {"correct": outcome(r)} for r in results]
+        report["results"] = [{k: r[k] for k in ("id", "kind", "status", "verdicts") if k in r} | {"correct": outcome(r)} | _defects_without_text(r) for r in results]
         report["summary"] = _without_text(summary)
         report["limitations"].append("Held-out set: the report holds ids and figures only.")
     return report
@@ -26,9 +26,16 @@ def build(*, mode, application, dataset, results, summary, gate, escapes, select
 
 def _without_text(value):
     if isinstance(value, dict):
-        # Groups are free text of whoever wrote the set, so they go too.
-        return {k: _without_text(v) for k, v in value.items() if k not in ("failed", "damage_offered_as_a_suggestion", "errors_by_group", "missed_by_group", "needless_by_group")}
+        # Groups and the names of defects are free text of whoever wrote the set, so they go too.
+        return {k: _without_text(v) for k, v in value.items() if k not in ("failed", "damage_offered_as_a_suggestion", "errors_by_group", "missed_by_group", "needless_by_group",
+                                                                              "findings_not_related_to_the_defect")}
     return value
+
+
+def _defects_without_text(r) -> dict:
+    """For a held-out set: what became of each seeded defect, in fixed words only, so the owner can count by class from the ids."""
+    keep = ("category", "semantic_review", "detected", "delivered", "application", "relation_from", "reached_user")
+    return {"defects": [{k: d[k] for k in keep} for d in r["defects"]]} if r.get("defects") else {}
 
 
 def outcome(r):

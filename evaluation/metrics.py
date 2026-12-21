@@ -92,18 +92,31 @@ def writing(results) -> dict:
         return {}
     defects = [d for r in runs for d in r["defects"]]
     meaning = [d for d in defects if d["category"] != "style or format"]
+    lexical = [d for d in defects if not d["semantic_review"]]  # the others have no check of words that could find them
     return {"scenarios": len(runs), "by_mode": dict(sorted(Counter(r["mode"] for r in runs).items())), "application": dict(Counter(r["verdicts"]["application"] for r in runs)),
             "model": dict(Counter(r["verdicts"]["model"] for r in runs)), "prepared_answers_meet_the_checks": rate(sum(r["verdicts"]["fixture"] == "pass" for r in runs), len(runs)) if runs[0]["verdicts"]["fixture"] else None,
-            "seeded_defects_found_by_the_checks": rate(sum(d["detected"] for d in defects), len(defects)),
+            # Three things, never merged (checks.defect_outcome): what the checks of words find, what the application points
+            # at, and which defective texts are in front of the user. Version 2 of this measurement (22 Dec 2026): "without a
+            # note" means without a finding of a kind that can point at the defect, where version 1 took any finding; and a
+            # defect counts as passed on also when no check of words fails on it.
+            "defect_measurement": 2,
+            "seeded_defects_found_by_the_checks": rate(sum(d["detected"] is True for d in lexical), len(lexical)),
+            "seeded_defects_only_a_person_can_see (semantic_review)": len(defects) - len(lexical),
             "seeded_defects_the_application_passed_on_without_a_note": rate(sum(d["reached_user"] for d in defects), len(defects)),
             "of_these_that_change_the_meaning": rate(sum(d["reached_user"] for d in meaning), len(meaning)),
             # Stage 4: what the application's own word rules point at. They compare words, not meaning: a finding is a
             # prompt to look, no finding is not a verification.
-            "meaning_changes_the_application_points_at": rate(sum(d.get("noted_by_the_application", False) for d in meaning), len(meaning)),
+            "meaning_changes_the_application_points_at": rate(sum(d["noted_by_the_application"] for d in meaning), len(meaning)),
+            "meaning_changes_delivered_to_the_user": rate(sum(d["delivered"] is True for d in meaning), len(meaning)),
+            "meaning_changes_with_only_an_unrelated_finding": rate(sum(d["delivered"] is True and d["application"] == "other finding only" for d in meaning), len(meaning)),
+            "meaning_changes_without_any_finding": rate(sum(d["delivered"] is True and d["application"] == "no finding" for d in meaning), len(meaning)),
+            "meaning_changes_in_a_text_the_application_altered (not classified)": sum(d["delivered"] is None for d in meaning),
+            "findings_judged_by": dict(sorted(Counter(d["relation_from"] for d in meaning).items())),
+            "findings_not_related_to_the_defect": [f"{r['id']} {d['type']}: {', '.join(d['findings'])}" for r in runs for d in r["defects"] if d["application"] == "other finding only"],
             "prepared_answers_with_a_finding (needless)": rate(sum(bool(r.get("findings_on_the_prepared_answer")) for r in runs), len(runs)),
             "defects_by_category": dict(sorted(Counter(d["category"] for d in defects).items())),
             "failed": [f"{r['id']} {name}: {detail}" for r in runs for t in r["checks"] for name, _, ok, detail in t["application"] + t["text"] if not ok]
-                      + [f"{r['id']} defect not found: {d['type']}" for r in runs for d in r["defects"] if not d["detected"]]}
+                      + [f"{r['id']} defect not found: {d['type']}" for r in runs for d in r["defects"] if d["detected"] is False]}
 
 
 def cleanup(results) -> dict:

@@ -55,10 +55,20 @@ Fewer cases prove less: with no error at all, 59 random cases are needed to say 
 - `commitment`: `sender`, `said` (oldest first), `parts` (`text`, `label`, `group`)
 - `fact`: `sender`, `said`, `fact`, `claimed`, `expected`, `group`
 - `conversation`: `received_message`, `intent`, `turns` (`do`: start, instruct, undo, reset). `answer` is the scripted model answer, `reply` checks the text, `expect` checks the ledger, warnings and what was sent to the model
-- `writing`: `request`, `checks`, `answers`, `defects` (`type`, `category`, `caught_by`, `answer`)
+- `writing`: `request`, `checks`, `answers`, `defects` (`type`, `category`, `caught_by`, `answer`, and optionally `expected_findings`)
 - `cleanup`: `transcript`, `expected`, `adversarial`
 
 Expectations are properties (must contain, must not contain, figures kept, length), not exact wording. Change a file, raise its version, run `validate --register`.
+
+**How a seeded Writing Studio defect is counted (version 2 of the measurement, 22 Dec 2026).** Three questions are kept apart for every damaged answer:
+
+| Question | Answered by |
+|---|---|
+| Lexical detection | does the check of words named in `caught_by` fail? `caught_by: "semantic_review"` says that no check of words can show the defect (a fact reworded into another fact, an instruction turned into a permission): the question is then not asked, and the case is not reported as "defect not found" |
+| Application finding | did the application show a finding of a kind that can point at this defect? The kinds come from `expected_findings` of the case (an empty list: none can), or, where a case does not say, from its category. A finding of another kind is reported as "other finding only" and is **not** counted as the defect having been seen |
+| Delivered to the user | was the damaged text shown? Yes if the application showed the answer as written, or if the named check still fails on what it showed. A `semantic_review` defect in a text the application altered is left for a person |
+
+A defect is "passed on without a note" when it was delivered and no finding points at it. Version 1 required that some check of words had failed, and took any finding as a note; it therefore left out a known change of meaning that passes every check, and credited findings about something else. On `writing-dev` the two versions give: changes of meaning the application points at, 26 of 34 (version 1: 29); passed on without a note, 8 of 34 (version 1: 5), of which 5 without any finding and 3 with only an unrelated one (W5-08, W5-12, W5-32). **Figures in documents written before 22 Dec 2026 are version 1.** A held-out set has to give `expected_findings` for every defect; its report shows per case only fixed words (category, delivered, the application's answer), never the text.
 
 ## Historical evidence
 

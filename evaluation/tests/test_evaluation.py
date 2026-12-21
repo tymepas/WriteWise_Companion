@@ -832,7 +832,12 @@ def test_the_seeded_defects_are_counted_by_what_they_change(measured):
     assert w["defects_by_category"] == {"condition or restriction dropped": 6, "critical fact changed": 6, "date or time changed": 2, "figure changed": 4, "negation lost or reversed": 3, "other change of meaning": 3,
                                         "style or format": 6, "unsupported addition": 7, "unsupported commitment": 3}
     # At 6553d1c all 34 changes of meaning reached the user without a note (P5-05). Since Stage 4 the application's word
-    # rules point at 29 of them; 5 still pass without one (a dropped warning, a reversed relation, an invented decision,
+    # rules show a finding on 29 of them; 5 pass without any (a dropped warning, a reversed relation, an invented decision,
     # "start" for "wait", a cancelled value that was kept). These are the cases the rules were written with.
-    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (5, 34)
-    assert (w["meaning_changes_the_application_points_at"]["count"], w["prepared_answers_with_a_finding (needless)"]["count"]) == (29, 0)
+    # Version 2 of the measurement (22 Dec 2026; was 5 of 34 and 29): three of the 29 findings are about something else in
+    # the text (W5-08, W5-12, W5-32) and no longer count as the defect having been seen: 26 pointed at, 8 passed on.
+    assert w["defect_measurement"] == 2 and w["seeded_defects_only_a_person_can_see (semantic_review)"] == 0
+    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (8, 34)
+    assert (w["meaning_changes_the_application_points_at"]["count"], w["prepared_answers_with_a_finding (needless)"]["count"]) == (26, 0)
+    assert (w["meaning_changes_delivered_to_the_user"]["count"], w["meaning_changes_with_only_an_unrelated_finding"]["count"], w["meaning_changes_without_any_finding"]["count"]) == (34, 3, 5)
+    assert w["meaning_changes_in_a_text_the_application_altered (not classified)"] == 0 and w["findings_judged_by"] == {"category": 34}

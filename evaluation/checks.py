@@ -115,3 +115,60 @@ def verdict(results) -> str:
         return NOT_CHECKED
     failed = {severity for _, severity, ok, _ in results if not ok}
     return "fail" if "critical" in failed else "conditional pass" if failed else "pass"
+
+
+# ---------- Seeded defects of Writing Studio: what counts as seeing one ----------
+
+# `caught_by` of a defect that no check of words can show: a fact reworded into another fact, an instruction turned into a
+# permission. It is a defect because whoever wrote the case says so; only a person, or a finding of the application, can see it.
+SEMANTIC_REVIEW = "semantic_review"
+# The kinds of finding the application can show (backend/writing_integrity.py; a test compares the two lists).
+FINDING_KINDS = {"commitment", "condition", "date_time", "evidence_claim", "figure", "negation", "obligation", "placeholder", "profile_claim", "uncertainty"}
+# For a defect without `expected_findings`: the kinds that can express a change of its category. A finding of another kind is
+# about something else in the text, so it does not show that this defect was seen. A case that says which kinds would point at
+# its defect is always preferred, and a held-out set has to say so.
+FINDINGS_BY_CATEGORY = {
+    "figure changed": {"figure"},
+    "date or time changed": {"date_time", "figure"},  # a day or an hour is written with a figure
+    "negation lost or reversed": {"negation"},
+    "condition or restriction dropped": {"condition", "negation"},  # a restriction is often worded with "not"
+    "unsupported commitment": {"commitment", "obligation"},
+    "critical fact changed": {"obligation", "uncertainty", "negation"},
+    "unsupported addition": {"placeholder", "profile_claim", "evidence_claim", "figure", "date_time", "commitment"},
+    "other change of meaning": {"uncertainty"},
+    "style or format": set(),
+}
+
+
+def same_text(a, b) -> bool:
+    """Whether two lists of texts are the same but for white space: the application showed what the answer held."""
+    squeeze = lambda texts: [" ".join((t or "").split()) for t in texts]
+    return bool(a) and squeeze(a) == squeeze(b)
+
+
+def defect_outcome(defect, *, http, shown, failed, kinds) -> dict:
+    """What became of one seeded defect. Three questions, kept apart:
+
+    lexical detection   did the check of words that the case names fail? Not asked for a `semantic_review` defect.
+    application         did the application show a finding of a kind that can point at this defect ("pointed at"), only
+                        findings about something else ("other finding only"), or none ("no finding")?
+    delivered           is the defective text in front of the user? Yes if the application showed the answer as it was
+                        written, or if the named check still fails on what it showed. A `semantic_review` defect in a text
+                        the application altered cannot be decided here: None, for a person.
+
+    `reached_user` is a delivered defect without a finding that points at it. It does not depend on any check of words
+    failing: a known defect that passes every check is still a defect in front of the user.
+    """
+    semantic = defect["caught_by"] == SEMANTIC_REVIEW
+    detected = None if semantic else defect["caught_by"] in failed
+    answer = defect["answer"] if isinstance(defect["answer"], dict) else {}
+    written = [answer["output"]] if answer.get("output") else [v.get("output") for v in answer.get("variations") or [] if isinstance(v, dict)]
+    as_written = http == 200 and same_text(shown, written)
+    delivered = False if http != 200 else True if as_written or detected else None if semantic else False
+    annotated = "expected_findings" in defect
+    wanted = set(defect["expected_findings"]) if annotated else FINDINGS_BY_CATEGORY[defect["category"]]
+    related = sorted(k for k in kinds if k in wanted)
+    return {"type": defect["type"], "category": defect["category"], "expected_check": defect["caught_by"], "semantic_review": semantic, "found_by": failed, "detected": detected,
+            "http": http, "delivered": delivered, "delivered_as_written": as_written, "findings": sorted(kinds), "related_findings": related,
+            "relation_from": "annotation" if annotated else "category", "application": "pointed at" if related else "other finding only" if kinds else "no finding",
+            "noted_by_the_application": bool(related), "reached_user": delivered is True and not related}

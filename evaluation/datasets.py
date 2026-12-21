@@ -67,7 +67,14 @@ def problems_with(data) -> list:
         if s["language"] not in LANGUAGES:
             found.append(f"{at}: language {s['language']!r} is not one of {sorted(LANGUAGES)}")
         found += [f"{at}: {p}" for p in _kind_problems(s)]
+        if data["split"] == "held-out" and kind_is_writing(s):
+            # Nobody tuned the fallback by category on a held-out set, so it must not decide there.
+            found += [f"{at}: defect {d.get('type')!r} of a held-out set has to say expected_findings" for d in s.get("defects", []) if isinstance(d, dict) and "expected_findings" not in d]
     return found
+
+
+def kind_is_writing(s) -> bool:
+    return s.get("kind") == "writing"
 
 
 def _kind_problems(s):
@@ -99,8 +106,12 @@ def _kind_problems(s):
     elif kind == "writing":
         yield from checks.problems_with(s["checks"], checks.TEXT)
         for d in s.get("defects", []):
-            if set(d) != {"type", "answer", "caught_by", "category"} or d["category"] not in DEFECTS:
-                yield f"a defect needs type, answer, caught_by and a category from {sorted(DEFECTS)}"
+            if not isinstance(d, dict) or set(d) - {"expected_findings"} != {"type", "answer", "caught_by", "category"} or d["category"] not in DEFECTS:
+                yield f"a defect needs type, answer, caught_by and a category from {sorted(DEFECTS)}; it may say expected_findings"
+            elif d["caught_by"] != checks.SEMANTIC_REVIEW and d["caught_by"] not in s["checks"]:
+                yield f"defect {d['type']!r}: caught_by must name one of the scenario's checks, or be {checks.SEMANTIC_REVIEW} when no check of words can show the defect"
+            elif "expected_findings" in d and not (isinstance(d["expected_findings"], list) and set(d["expected_findings"]) <= checks.FINDING_KINDS):
+                yield f"defect {d['type']!r}: expected_findings lists kinds of finding from {sorted(checks.FINDING_KINDS)}; an empty list means no finding can point at it"
     elif kind == "cleanup" and not {"routine_cleanup", "suggestions", "notes_about"} <= set(s["expected"]):
         yield "expected needs routine_cleanup, suggestions and notes_about"
 

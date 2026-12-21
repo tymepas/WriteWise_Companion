@@ -105,6 +105,17 @@ _NO_APOSTROPHE = {word.replace("'", ""): word for word in NEGATIONS if word.ends
 CORRECTION_MARKERS = frozenset("""
 actually sorry no wait rather correction instead oops matlab nahi nahin नहीं नही मतलब सॉरी असल
 """.split())
+# Markers of more than one word. The browser's hint for the reviewer (findSpokenCorrections in
+# frontend/src/lib/dictation/cleanup.js) has listed "i meant", "or rather", "scratch that" and "make that" since Phase 2;
+# the server did not know them, so "six, make that eight" was withheld as a deletion the model had made up, and
+# "sixty or rather sixty-five" was offered with the "or" left standing.
+_MARKER_PHRASES = frozenset((("i", "mean"), ("i", "meant"), ("or", "rather"), ("make", "that"), ("scratch", "that")))
+# These are ordinary words too ("please make that payment today", "that is what I meant"). They announce a correction
+# only between two versions of one thing (_same_thing_twice); anywhere else they are words like any other.
+_ORDINARY_TOO = frozenset((("i", "meant"), ("make", "that"), ("scratch", "that")))
+# Words that say how firmly something is meant. A correction from one to another ("we will, I mean, we might") replaces
+# it; the first one is not a word the correction merely left out.
+_MODALS = frozenset("can could should would may will shall must might won't can't cannot couldn't shouldn't wouldn't".split())
 # Times and days are dates to the reader, although a figure changes.
 _TIME_WORDS = MONTHS | frozenset("am pm a.m p.m o'clock oclock baje बजे".split())
 # Small words that carry nothing on their own once the words around them are gone.
@@ -494,10 +505,37 @@ def categorise(original: str, proposed: str, claimed: str = "", parts: Optional[
     return claimed if claimed in ("name", "term", "filler") else "wording"
 
 
+def _marker_phrase(tokens: List[Token], i: int) -> Optional[Tuple[str, ...]]:
+    """The two-word marker that word i is part of ("I mean", "or rather", "make that"), or None."""
+    for pair in (tuple(t.key for t in tokens[i:i + 2]), tuple(t.key for t in tokens[max(0, i - 1):i + 1])):
+        if pair in _MARKER_PHRASES:
+            return pair
+    return None
+
+
 def _is_marker(tokens: List[Token], i: int) -> bool:
-    """A word that announces a correction: one of CORRECTION_MARKERS, or either word of "I mean"."""
-    pair = tuple(t.key for t in tokens[i:i + 2]), tuple(t.key for t in tokens[max(0, i - 1):i + 1])
-    return tokens[i].key in CORRECTION_MARKERS or ("i", "mean") in pair
+    """A word that announces a correction: one of CORRECTION_MARKERS, or either word of a marker of two words."""
+    return tokens[i].key in CORRECTION_MARKERS or _marker_phrase(tokens, i) is not None
+
+
+def _only_between_versions(tokens: List[Token], i: int) -> bool:
+    """Whether word i is a marker only because of a phrase that is also ordinary speech ("make that", "I meant")."""
+    return tokens[i].key not in CORRECTION_MARKERS and _marker_phrase(tokens, i) in _ORDINARY_TOO
+
+
+def _same_thing_twice(first: List[Token], second: List[Token]) -> bool:
+    """Two versions of one thing: a word of the first comes again in the second ("one large coffee, make that two large
+    coffees"), or the first ends on a figure or a day and the second starts with one ("Tuesday, make that Wednesday").
+    "Send it today, make that payment tomorrow" has neither: two instructions, of which none corrects the other."""
+    if {t.key for t in first if t.key not in _GLUE} & {t.key for t in second if t.key not in _GLUE}:
+        return True
+    ends, starts = [u for u in _units(first) if u[0] or u[1][0] not in _GLUE], [u for u in _units(second) if u[0] or u[1][0] not in _GLUE]
+    return bool(ends and starts) and ends[-1][0] in ("number", "date") and ends[-1][0] == starts[0][0]
+
+
+def _stance(token: Token) -> bool:
+    """A modal verb, a doubt or a "not": how firmly something is said."""
+    return token.key in _MODALS or token.key in NEGATIONS or token.key in UNCERTAINTY
 
 
 def _retake(said: List[Token], wanted: List[Token]) -> Optional[Tuple[int, int]]:
@@ -517,6 +555,12 @@ def _retake(said: List[Token], wanted: List[Token]) -> Optional[Tuple[int, int]]
             continue
         if any(said[k].key in NEGATIONS and not _is_marker(said, k) for k in range(i, start)):
             return None
+        # "Make that", "scratch that", "I meant": a marker only where the same thing is said twice, and only with the
+        # second version right behind it. In "send it today make that payment tomorrow" a suggestion of "tomorrow" alone
+        # would pass over "payment": the words after the marker are then no second version, and nothing is offered.
+        if _only_between_versions(said, i) and not (all(_is_marker(said, k) for k in range(i, start)) and _same_thing_twice(
+                [t for k, t in enumerate(said[:i]) if not _is_marker(said, k)], said[start:])):
+            continue
         while i > 1 and said[i - 1].key == "no":  # "no wait", "no sorry"
             i -= 1
         return i, start
@@ -568,13 +612,18 @@ def keep_unrelated(source: str, tokens: List[Token], first: int, last: int, prop
     outside = {t.key for t in tokens[:first] + tokens[last + 1:]} | {t.key for t in said[:parts[0]]} | _GLUE
     if any(not _is_marker(said, i) and said[i].key not in outside for i in range(*parts)):
         return proposed
-    # "... 75 interviews tomorrow": the speaker gave a new time, so the old one must not come back.
+    # "... 75 interviews tomorrow": the speaker gave a new time, so the old one must not come back. And "we will, I mean,
+    # we | might attend": the "will" is what was corrected, by the "might" that follows. Putting it back gave "we will
+    # might attend", and hid that the correction changes a promise.
     kinds = {kind for kind, _, _ in rest if kind}
+    firm = any(_stance(t) for _, _, unit in rest for t in unit)
     for i in range(last + 1, len(tokens)):
         if re.search(r"[.!?;।\n]", source[tokens[i - 1].end:tokens[i].start]):
             break
         if _kind(tokens[i]) in kinds or tokens[i].key in {key for _, keys, _ in rest for key in keys}:
             return proposed
+        if firm and i == last + 1 and _stance(tokens[i]):
+            return proposed  # the word that took its place stands right behind the suggestion
     return f"{proposed} {source[rest[0][2][0].start:rest[-1][2][-1].end]}"
 
 
@@ -587,7 +636,7 @@ def also_removed(tokens: List[Token], first: int, last: int, proposed: str, part
     # A figure, date or similar in the replacement stands for one that was corrected. Without a spoken correction,
     # only a new one does: "seventy boxes" says nothing about the "two vans" that went. A condition, a hedge or a
     # "not" is never made up for by another one, so those are always named.
-    corrected = parts or any(_is_marker(said, i) and t.key not in NEGATIONS for i, t in enumerate(said))
+    corrected = parts or any(_is_marker(said, i) and t.key not in NEGATIONS and not _only_between_versions(said, i) for i, t in enumerate(said))
     new = {j for tag, _, _, j1, j2 in codes if tag != "equal" for j in range(j1, j2)}
     stands_for = Counter(kind for kind, _, _ in _units([t for j, t in enumerate(wanted) if _kind(t) in ("number", "date", "commitment")
                                                           and (corrected or j in new)]))
@@ -655,6 +704,8 @@ def _reworded_retake(said: List[Token], wanted: List[Token]) -> Optional[Tuple[i
         start += 1
     first, second = said[:end], said[start:]
     if not second or not any(not _is_marker(said, i) and said[i].key not in FILLER_SOUNDS for i in range(end)):
+        return None
+    if _only_between_versions(said, strong[-1]) and not _same_thing_twice([t for k, t in enumerate(first) if not _is_marker(said, k)], second):
         return None
     available = Counter(t.key for t in first + second)
     proposed = Counter(t.key for t in wanted)
@@ -964,7 +1015,9 @@ def _corrected_later(source: str, tokens: List[Token], last: int, gone: List[Tok
         breaks += bool(_BREAK.search(source[tokens[i - 1].end:tokens[i].start]))
         if breaks > 1:
             return False
-        if _is_marker(tokens, i) and tokens[i].key not in NEGATIONS:
+        # Not after "make that", "scratch that" or "I meant": between sentences those are ordinary words too often
+        # ("We invited thirty people. Please make that ninety percent clear.").
+        if _is_marker(tokens, i) and tokens[i].key not in NEGATIONS and not _only_between_versions(tokens, i):
             marker = i
         elif marker is not None and i - marker <= 6 and [t.key for t in tokens[i:i + len(wanted)]] == wanted:
             return True
@@ -974,13 +1027,24 @@ def _corrected_later(source: str, tokens: List[Token], last: int, gone: List[Tok
 _IMPACT_ORDER = ("negation", "condition", "uncertainty", "commitment", "number", "date")
 
 
-def high_impact(tokens: List[Token], first: int, last: int, proposed: str, parts: Tuple[int, int], dropped: List[str]) -> List[str]:
+def high_impact(tokens: List[Token], first: int, last: int, proposed: str, parts: Tuple[int, int], dropped: List[str],
+                source: str = "") -> List[str]:
     """What the speaker's own correction changes besides the thing it corrects: a "not", a condition, a doubt or a
     promise that the first version had and the second has not (or the other way round), and every figure, date,
     condition or "not" among the words it drops without a replacement."""
     said, wanted = tokens[first:last + 1], tokenize(proposed)
     count = lambda words: Counter(kind for kind in map(_fine_kind, words) if kind in ("negation", "condition", "uncertainty", "commitment"))
-    before, after = count(said[:parts[0]]), count(wanted)
+    second = list(wanted)
+    # "we can, sorry, we | cannot deliver": a suggestion made from the model's text can end before the word that carries
+    # the change. Where the first version says how firmly something is meant and the suggestion does not, the words that
+    # take its place stand right behind the suggestion, and they are what the speaker ended on.
+    # Only the words directly behind it: a "not" further on ("we ship, but not today") makes up for nothing.
+    if source and any(_stance(t) for t in said[:parts[0]]) and not any(map(_stance, wanted)):
+        for i in range(last + 1, min(len(tokens), last + 4)):
+            if _BREAK.search(source[tokens[i - 1].end:tokens[i].start]) or not _stance(tokens[i]):
+                break
+            second.append(tokens[i])
+    before, after = count(said[:parts[0]]), count(second)
     # A "not" or a promise counts in both directions. A condition or a doubt counts when it is lost: one the speaker
     # adds in the second version makes it more careful, and is theirs in full.
     kinds = set(before - after) | {kind for kind in after - before if kind in ("negation", "commitment")}
@@ -1053,7 +1117,7 @@ def place_corrections(source: str, listed: List[dict], edits: List[Edit]) -> Pla
                 return withheld
         category = categorise(original, proposed, claimed, own)
         dropped = [] if category == "filler" else also_removed(tokens, first, last, proposed, own)
-        impact = high_impact(tokens, first, last, proposed, own, dropped) if own else []
+        impact = high_impact(tokens, first, last, proposed, own, dropped, source) if own else []
         placed.append(Correction(first, last, original, proposed, reason, category, dropped, impact))
         return None
 

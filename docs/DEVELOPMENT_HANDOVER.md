@@ -51,6 +51,16 @@ What a new session needs to know about the candidate:
 - **A local review setup may exist in `.claude/local-review/`** (not tracked, made on 21 Dec for the owner's manual review): the committed backend with fake providers, started with the network refused. It is a local aid and not part of the application. The `backend` and `backend-demo` entries of `.claude/launch.json` start the application with the real environment file and are not for a review without provider requests.
 - **Network guard before any self-test.** The guard is installed first and proved by inspection (the patched function's name), then by a connection to a local-only synthetic destination that it must refuse: a reserved documentation address (192.0.2.0/24) or a closed loopback port. Never a routable public address. On 20 Dec the first self-test ran before the guard was loaded and tried a public address once.
 
+**Update (Stage 7, 22 Dec 2026): one consolidated repair cycle is implemented and verified offline on top of `96ae3f3`; the reliability implementation work is closed and integration is next.** Record, figures and what is still open: [evaluation report, Stage 7](PHASE_5_EVALUATION_REPORT.md#stage-7-consolidated-reliability-cycle-22-dec-2026-offline-only). What a new session needs to know on top of the list above:
+
+- **Expected test results now:** backend 3,860 passed, 78 skipped, 9 expected failures; evaluation tests 583; Jest 316; Playwright 111; integrated 9. The figures in the list above are those of the candidate of 21 Dec.
+- **The plan note is no longer on every plan.** `Authority.plan_restated` leaves it out for the user's bare plan restated with "will" and nothing else on either side; `merge_ledger` then leaves the ledger note out too. Anything beside the plan brings the note back. Never widen the shapes in `_plan_shape`, `_COURTESY_ASKED` or `_AROUND_THE_PLAN` without the twins in `test_stage7_commitments.py`.
+- **Fact support is more than shared words** (`conversation_facts.py`: units, a part for the whole, restrictions, attached details, names). Each allowance for a short answer stands next to its twin in `test_stage7_conversation.py`.
+- **`facts_not_sent` and `facts_sent`** are the checks for a fact the user took back; `not_sent` searches the whole request, which always holds the user's own words.
+- **Two-word dictation markers** ("make that", "scratch that", "I meant") count only between two versions of one thing, with the second version right behind the marker.
+- **One prompt changed:** Writing Studio, Expand. It has not been run against a model; a bounded live check is proposed and needs the owner's approval.
+- **Delegated work is checked end to end before it is called safe.** A change made by a parallel agent passed its own tests and still offered a harmful dictation suggestion that `96ae3f3` withheld; one scripted scenario through the real endpoint, compared with the published code, found it.
+
 ## A. Product overview
 
 WriteWise AI is a writing and communication companion. It differs from a general chatbot in that it is built
@@ -305,6 +315,8 @@ Since 18 Dec 2026, for every agent and reviewer, and to be repeated in every bri
 - **Remaining uncertainty:** deleted data may be recoverable from the disk, and other software on the computer, or access that leaves no session record, could have read the copies. Exposure is therefore **not conclusively ruled out.**
 
 **Recommended as a precaution: rotate the affected API key before the next paid application evaluation.** Rotation is the owner's task. No credential was read, changed or rotated during the investigation, and the scratch folders were left in place.
+
+**Done (recorded 22 Dec 2026): the owner has rotated the OpenAI API key.** By the owner's statement the rotation was completed on 21 Dec 2026, before the Stage 6B live batches, which ran with the new key. The implementation agent did not read, test or change the key at any point. Key rotation is no longer an open item; the mandatory scratch-copy rule above stays in force.
 
 ## J. Resume instructions for a new session
 

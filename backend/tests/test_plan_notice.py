@@ -33,21 +33,43 @@ def _kind(said, reply):
     return "plan note" if any(m.startswith(PLAN_NOTE) for m in notes) else "silent"
 
 
-@pytest.mark.parametrize("said, reply", [
+# Stage 7 (22 Dec 2026). Until then all eight pairs below carried the plan note. Six of them are the user's bare plan with
+# "will" put in and nothing else, in the user's words or in the reply: those are quiet now (Authority.plan_restated).
+# The note stays wherever anything stands beside the plan, on either side.
+BARE_PLANS = [
     (["Floor plan goes out tonight."], "I will send the floor plan tonight."),
-    (["Floor plan goes out tonight. The lease is still with the notary, no idea when."], "The floor plan will go out tonight."),
     (["We pay on the 28th."], "We will pay on the 28th."),
     (["Payment goes out on the 28th."], "We will send the payment on the 28th."),
     (["The report goes out on Monday."], "The report will be sent on Monday."),
     (["The cleaned dataset goes up tonight."], "The cleaned dataset will be uploaded tonight."),
     (["We deliver 50 chairs on Monday."], "We will deliver 50 chairs on Monday."),
+]
+
+
+@pytest.mark.parametrize("said, reply", [
+    (["Floor plan goes out tonight. The lease is still with the notary, no idea when."], "The floor plan will go out tonight."),
     (["say sorry and if they send a photo of the leak we refund half the price"], "If you send us a photo of the leak, we will refund half the price."),
+    # Each bare plan with one more sentence of the user's beside it.
+    *[([said[0] + " The rest is still open."], reply) for said, reply in BARE_PLANS],
 ])
 def test_the_users_own_plan_is_not_called_unsupported_and_is_still_pointed_at(said, reply):
     notes = commitment_warnings(reply, said, SENDER)
     assert _kind(said, reply) == "plan note"
     (note,) = [m for m in notes if m.startswith(PLAN_NOTE)]
     assert f'Check: "{reply}"' in note and "You wrote:" in note      # both sentences are shown
+
+
+@pytest.mark.parametrize("said, reply", BARE_PLANS)
+def test_the_bare_plan_restated_and_nothing_else_is_quiet(said, reply):
+    assert _kind(said, reply) == "silent"
+    # One thing more in the reply, and the reply is pointed at again.
+    assert _kind(said, reply + " It will be complete.") != "silent"
+    assert _kind(said, reply.rstrip(".") + " at the latest.") != "silent"
+    # One doubt or condition in the user's words, and the reply is not quiet either: it is warned about.
+    for more in (" Nothing else is settled yet.", " I am not sure about the time.", " Probably."):
+        assert _kind([said[0] + more], reply) != "silent"
+    assert _kind([said[0].rstrip(".") + ", I think."], reply) != "silent"
+    assert _kind([said[0].rstrip(".") + " if the architect signs."], reply) != "silent"
 
 
 @pytest.mark.parametrize("said, reply", [
@@ -88,6 +110,11 @@ def test_the_ledger_keeps_the_plan_as_the_users_and_says_what_it_rests_on(client
 def test_one_note_for_one_plan_when_the_reply_and_the_ledger_both_hold_it(client, monkeypatch):
     body = s0.one_turn(client, monkeypatch, SENDER, ["Floor plan goes out tonight."], reply="I will send the floor plan tonight.",
                        constraints=["Confirm the floor plan will go out tonight"])
+    # Stage 7: the bare plan restated carries no note, and then the ledger entry that rests on it carries none either.
+    assert not s0.notes_with(body, PLAN_NOTE) and not s0.notes_with(body, PLAN_LEDGER_NOTE)
+    # With anything beside the plan it is one note for one plan, as before.
+    body = s0.one_turn(client, monkeypatch, SENDER, ["Floor plan goes out tonight. The lease is still with the notary, no idea when."],
+                       reply="I will send the floor plan tonight.", constraints=["Confirm the floor plan will go out tonight"])
     assert len(s0.notes_with(body, PLAN_NOTE)) == 1 and not s0.notes_with(body, PLAN_LEDGER_NOTE)
 
 
@@ -105,10 +132,10 @@ def test_which_stage_0_pairs_that_expect_silence_carry_the_plan_note():
     cases = [c for section in json.loads(Path(__file__).with_name("stage0_regression_cases.json").read_text(encoding="utf-8"))["sections"].values()
              for c in section.get("cases", []) if "reply" in c and "said" in c and c.get("expect") == "silent"]
     kinds = {c["id"]: _kind(c["said"], c["reply"]) for c in cases}
-    assert sorted(i for i, k in kinds.items() if k == "plan note") == [
-        "S0-07-01", "S0-07-02", "S0-07-12", "S0-07-13", "S0-07-22", "S0-07-34", "S0-07-35", "S0-07-37", "S0-07-43", "S0-07-61", "S0-07-72"]
+    # Stage 7 (22 Dec 2026): S0-07-22, 34, 35, 37, 43 and 61 were in this list and are quiet now, 34 of 40 instead of 28.
+    assert sorted(i for i, k in kinds.items() if k == "plan note") == ["S0-07-01", "S0-07-02", "S0-07-12", "S0-07-13", "S0-07-72"]
     assert [i for i, k in kinds.items() if k == "warning"] == ["S0-07-04"]
-    assert len(cases) == 40 and sum(k == "silent" for k in kinds.values()) == 28
+    assert len(cases) == 40 and sum(k == "silent" for k in kinds.values()) == 34
 
 
 # ---------- Focused verification before the commit: the note stays visible ----------
@@ -116,13 +143,27 @@ def test_which_stage_0_pairs_that_expect_silence_carry_the_plan_note():
 def test_the_plan_note_reaches_the_user_as_an_automatic_check_and_comes_back_with_every_version(client, monkeypatch):
     """The response field the page lists under its automatic checks (`source` "check"), on the first answer and on
     each refinement that still makes the promise. It is worked out from the user's words every turn."""
-    session = s0.Session(client, monkeypatch, SENDER, "Floor plan goes out tonight.")
+    # Stage 7: with something beside the plan in the user's words. The bare plan restated is the test after this one.
+    session = s0.Session(client, monkeypatch, SENDER, "Floor plan goes out tonight. The lease is still with the notary, no idea when.")
     promise = "I will send the floor plan tonight."
     for instruction in (None, "Make it shorter.", "Make it a little warmer."):
         body = session.turn(instruction, reply=promise) if instruction else session.turn(reply=promise)
         shown = [w for w in body["warnings"] if w["message"].startswith(PLAN_NOTE)]
         assert len(shown) == 1 and shown[0]["source"] == "check" and promise in shown[0]["message"]
         assert not s0.commitment_notes(body)
+
+
+def test_the_bare_plan_is_quiet_in_every_version_until_a_version_says_more(client, monkeypatch):
+    session = s0.Session(client, monkeypatch, SENDER, "Floor plan goes out tonight.")
+    promise = "I will send the floor plan tonight."
+    for instruction in (None, "Make it shorter.", "Make it a little warmer."):
+        body = session.turn(instruction, reply=promise) if instruction else session.turn(reply=promise)
+        assert not [w for w in body["warnings"] if w["message"].startswith((PLAN_NOTE, PLAN_LEDGER_NOTE))] and not s0.commitment_notes(body)
+    body = session.turn("Make it friendlier.", reply="I will send the floor plan tonight. You can count on it.")
+    assert [w for w in body["warnings"] if w["source"] == "check" and w["message"].startswith(PLAN_NOTE)] or s0.commitment_notes(body)
+    # An instruction that is more than courtesy brings the note back too, on the very same reply.
+    body = session.turn("Don't promise anything about the lease.", reply=promise)
+    assert [w for w in body["warnings"] if w["message"].startswith(PLAN_NOTE)] or s0.commitment_notes(body)
 
 
 def test_when_a_later_version_drops_the_promise_the_ledger_entry_is_still_pointed_at(client, monkeypatch):

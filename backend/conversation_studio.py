@@ -1019,13 +1019,17 @@ def merge_ledger(req: ConversationTurnRequest, turn: ModelTurn, view: Optional["
     kept_constraints, new_constraints = merge("constraint", req.constraints, turn.constraints)
     constraints = _record_directives(req, kept_constraints + new_constraints, facts, changes)
 
+    # Stage 7: where the reply restates the user's plan and nothing else, the reply carries no plan note
+    # (Authority.plan_restated), and a ledger entry that rests on that same plan carries none either: the turn is quiet.
+    restated = {plan for sentence in _sentences(turn.reply or "") for part in commitments.promises(sentence)
+                for plan in [granted.plan_restated(part, turn.reply)] if plan}
     # Entries the browser returned are checked too: one from an earlier answer may hold a promise the user
     # never gave, or one they gave so long ago that it can no longer be checked.
     for text in [*constraints, *(f.text for f in facts if f.source != provenance.SENDER)]:
         if _unconfirmed_promise(text, granted):
             warnings.append(f"The context ledger holds a commitment that your own instructions do not confirm: "
                             f"\"{_quote(text)}\" If you do agree to it, say so; if not, tell WriteWise not to commit to it.")
-        elif _reads_as_a_promise(text) and granted.rests_on_plan(text):
+        elif _reads_as_a_promise(text) and granted.rests_on_plan(text) and granted.rests_on_plan(text) not in restated:
             warnings.append(f"{PLAN_LEDGER_NOTE}: \"{_quote(text)}\" If you mean it as a promise, say so; if it says more "
                             "than you meant, correct it.")
 

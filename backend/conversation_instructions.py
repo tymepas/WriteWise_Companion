@@ -701,7 +701,9 @@ _LIFT_CUE = re.compile(
     r"|cancel|confirm|commit|promise|mention|include|add|say|tell|use|now|change|replace|rather)\b", re.IGNORECASE)
 _WRONG_CUE = re.compile(
     r"\b(?:actually|correct(?:ion|ed)?|instead|rather than|should (?:be|say|read)|wrong|incorrect|mistake|typo|sorry"
-    r"|not|isn['’]t|wasn['’]t|meant|change|remove|forget|drop|no longer|never)\b", re.IGNORECASE)
+    r"|not|isn['’]t|wasn['’]t|meant|change|remove|forget|drop|no longer|never"
+    # Stage 7: "make that 14 August", "no wait, 15", "scratch that".
+    r"|make (?:that|it)|no,? wait|wait,? no|scratch that)\b", re.IGNORECASE)
 _REVOKE_ANY = re.compile(
     r"\b(?:ignore|forget|drop|remove|cancel|lift|scrap|undo)\s+(?:(?:all|my|the|that|those|these|previous|earlier|last|other|of)\s+)*"
     r"(?:restriction|constraint|instruction|limit|rule|preference|fact|condition)s?\b"
@@ -816,6 +818,9 @@ _ERROR = re.compile(
     r"|a mistake|inaccurate|mistaken|not correct)\b"
     r"|\b(?:i|we) (?:was|were|am|are) (?:wrong|mistaken)\b|\b(?:i|we) got (?:that|it|this|them) (?:wrong|mixed up|confused)\b"
     r"|\bmy (?:mistake|error|bad)\b|\bmixed (?:(?:it|that|them|this|things|the \w+) )?up\b|\bconfused (?:it|that|them) with\b"
+    # Stage 7: the user's own slip in a few more words. Only in the first person: "they mixed the orders up" is about them.
+    r"|\b(?:i|we)(?:['’]ve| have| had)? (?:just )?(?:mixed|muddled|got) (?:\w+ ){1,3}(?:up|wrong|confused)\b|\b(?:i|we) (?:made|have made|['’]ve made) a mistake\b"
+    r"|\b(?:i|we) mis(?:spoke|remembered|read|typed|heard)\b"
     r"|\b(?:not|n['’]t) (?:ours|mine|for us)\b|\b(?:is|was|are|were) (?:incorrect|wrong|untrue|not true|not correct|inaccurate|not right)\b"
     r"|\b(?:never|did not|didn['’]t) happen(?:ed)?\b|\bno longer (?:true|correct|the case)\b", re.IGNORECASE)
 # "It was the other building": a mistake when it stands as the reason of a dismissal or after "sorry", and an ordinary
@@ -838,7 +843,9 @@ _RETRACTS = re.compile(
 _NOT_OURS = re.compile(r"\b(?:not|n['’]t) (?:ours|mine|for us)\b(?=\W*$|\s*[,.;!])", re.IGNORECASE)
 _POINTING_ERROR = re.compile(
     r"\b(?:that|it|this)(?:['’]s| is| was) (?:(?:all|just|simply|completely|totally) )?(?:wrong|incorrect|not right|not true|untrue|a mistake"
-    r"|inaccurate|mistaken|not correct)\b|\bi got (?:that|it|this) wrong\b|\bmixed (?:it|that|them|this|things) up\b|\bmixed up\b", re.IGNORECASE)
+    r"|inaccurate|mistaken|not correct)\b|\bi got (?:that|it|this) wrong\b|\bmixed (?:it|that|them|this|things) up\b|\bmixed up\b"
+    r"|\b(?:i|we)(?:['’]ve| have| had)? (?:just )?(?:mixed|muddled|got) (?:something|things|some things|a few things|it all) (?:up|wrong|confused)\b"
+    r"|\b(?:i|we) (?:made|have made|['’]ve made) a mistake\b|\b(?:i|we) mis(?:spoke|remembered)\b", re.IGNORECASE)
 # The answer that nothing was meant to be taken back. It only ever releases facts that wait for the user's word.
 # It is the whole sentence or nothing: "keep everything short", "they are fine with Friday", "they are not true" and
 # "those are not the facts" say something else, and a fact the user may have taken back is not confirmed by them.
@@ -858,7 +865,11 @@ _KEEPS = re.compile(
 _MEANT = re.compile(r"^(?:i (?:meant|mean|was talking about|was referring to)|meaning|namely)\s+(?P<topic>.+?)\s*(?:[,;:.!]|$)", re.IGNORECASE)
 _IT_ONLY = re.compile(r"^(?:that|it|this|those|them|all (?:of )?that)$", re.IGNORECASE)
 # Where one sentence gives two instructions: "the inspection part is right, but ignore what I said about the railings".
+# Stage 7: also at a comma in front of the verb ("Tuesday no longer works, forget Tuesday"), unless what stands before the
+# comma is a condition ("if they call, ignore it").
 _TB_CHUNKS = re.compile(rf"\s*;\s*|,?\s+but\s+|,?\s+and\s+(?=(?:please\s+)?(?:{_TB_VERB}|leave|take)\b)", re.IGNORECASE)
+_TB_AFTER_COMMA = re.compile(rf",\s+(?=(?:please\s+)?(?:so\s+)?{_TB_VERB}\b)", re.IGNORECASE)
+_TB_CONDITION = re.compile(r"^\W*(?:if|unless|in case|when|whenever|once|should)\b", re.IGNORECASE)
 
 
 def is_error_statement(text: str) -> bool:
@@ -876,7 +887,8 @@ def take_backs(sentence: str) -> Tuple[TakeBack, ...]:
     if sentence in _TAKE_BACKS:
         return _TAKE_BACKS[sentence]
     found, parts = [], [(chunk or "").strip() for chunk in _TB_CHUNKS.split(sentence)]
-    parts = [part for part in parts if part]
+    parts = [piece.strip() for part in parts if part
+             for piece in ([part] if _TB_CONDITION.match(part) else _TB_AFTER_COMMA.split(part)) if piece.strip()]
     for part in parts:
         one = _take_back(part)
         # "Nothing was taken back" is said by a whole sentence: "what I said is right but not about the railings" and

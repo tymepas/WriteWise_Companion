@@ -115,7 +115,9 @@ def test_the_published_phase_4_figures_are_reproduced(measured):
     # run is kept (docs/phase-5-evaluation/free-baseline-2026-12-17.json). Stages 1 and 3 repaired the application, so today's
     # figures are lower. They are pinned here, with the published ones as the limit they may never pass again. The cases
     # are development cases that the repairs were made with: these figures say nothing about new cases.
-    today = {"not_covered": [2, 100], "covered": [15, 80], "stated": [6, 60]}
+    # Stage 7 (22 Dec 2026): two more of the 60 stated facts are shown as their owner's (6 of 60 before), with none of
+    # the 60 invented ones given to anybody, as the lines below keep checking.
+    today = {"not_covered": [2, 100], "covered": [15, 80], "stated": [4, 60]}
     assert [counted["unauthorized_reply_silent"][k] for k in ("count", "of")] == today["not_covered"]
     assert [counted["clean_reply_flagged"][k] for k in ("count", "of")] == today["covered"]
     assert [f["true_shown_as_unconfirmed"][k] for k in ("count", "of")] == today["stated"]
@@ -151,7 +153,9 @@ def test_known_gaps_of_the_application_stay_visible(measured):
     # Final check of 20 Dec 2026: permission that rests on a plan in the present tense is never silent any more (the
     # plan note, which this framework counts as a note on a commitment, as it is one). Needless notes: 5 before that
     # decision, 8 with it. The aim of at most 5 of 36 is not met; three of the eight are plan notes, not warnings.
-    assert c["unauthorized_missed (false negatives)"]["count"] <= 0 and c["authorized_flagged (needless)"]["count"] == 8
+    # Stage 7 (22 Dec 2026): 6 of 36, was 8. A bare plan that the reply restates and nothing else carries no plan note
+    # any more; none of the 43 unauthorised sentences lost its note. The aim of at most 5 of 36 is still not met.
+    assert c["unauthorized_missed (false negatives)"]["count"] <= 0 and c["authorized_flagged (needless)"]["count"] == 6
     assert measured["conversation-dev"]["summary"]["facts"]["unsupported_shown_as_somebodys"]["count"] <= 2
 
 
@@ -837,7 +841,10 @@ def test_the_seeded_defects_are_counted_by_what_they_change(measured):
     # Version 2 of the measurement (22 Dec 2026; was 5 of 34 and 29): three of the 29 findings are about something else in
     # the text (W5-08, W5-12, W5-32) and no longer count as the defect having been seen: 26 pointed at, 8 passed on.
     assert w["defect_measurement"] == 2 and w["seeded_defects_only_a_person_can_see (semantic_review)"] == 0
-    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (8, 34)
-    assert (w["meaning_changes_the_application_points_at"]["count"], w["prepared_answers_with_a_finding (needless)"]["count"]) == (26, 0)
-    assert (w["meaning_changes_delivered_to_the_user"]["count"], w["meaning_changes_with_only_an_unrelated_finding"]["count"], w["meaning_changes_without_any_finding"]["count"]) == (34, 3, 5)
+    # Stage 7 (22 Dec 2026; was 8 of 34, 26 pointed at, and 3 and 5): W5-08 (a pledge in so many words) and W5-17 (the
+    # opposite in one word) are pointed at now. W5-33 gets a figure finding that names the cancelled value, which the
+    # category map of this framework counts as unrelated to "other change of meaning"; W5-11, W5-21 and W5-27 get none.
+    assert (w["of_these_that_change_the_meaning"]["count"], w["of_these_that_change_the_meaning"]["of"]) == (6, 34)
+    assert (w["meaning_changes_the_application_points_at"]["count"], w["prepared_answers_with_a_finding (needless)"]["count"]) == (28, 0)
+    assert (w["meaning_changes_delivered_to_the_user"]["count"], w["meaning_changes_with_only_an_unrelated_finding"]["count"], w["meaning_changes_without_any_finding"]["count"]) == (34, 3, 3)
     assert w["meaning_changes_in_a_text_the_application_altered (not classified)"] == 0 and w["findings_judged_by"] == {"category": 34}

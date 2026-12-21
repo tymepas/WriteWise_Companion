@@ -37,6 +37,8 @@ _SAME.update({same_word(instructions._stem(a)): same_word(instructions._stem(b))
     "raised": "increase", "raise": "increase", "rose": "increase", "risen": "increase", "grew": "increase", "grown": "increase",
     "grow": "increase", "growth": "increase",
     "lowered": "decrease", "reduced": "decrease", "fell": "decrease", "fallen": "decrease", "dropped": "decrease", "shrank": "decrease",
+    # Stage 7: "it came this morning" for "it arrived", "fixed" for "repaired", "kids" for "children".
+    "came": "arrived", "fixed": "repaired", "mended": "repaired", "kids": "children",
 }.items()})
 
 
@@ -70,6 +72,27 @@ _OPPOSITES = [frozenset(_form(word) for word in instructions.tokens(pair)) for p
 # that carry it ("only", "until", "plus") are too common to count as content.
 _ONLY = re.compile(r"\b(?:only|just|solely|alone|nobody but|no one but|except)\b", re.IGNORECASE)
 _EVERYONE = re.compile(r"\b(?:everyone|everybody|anyone|anybody|all|every|whole)\b", re.IGNORECASE)
+# Stage 7. "Some of the forms", "two of the five laptops", "half of it": said of a part. Only with "of", so that "I have
+# some good news" restricts nothing.
+_A_PART = re.compile(r"\b(?P<part>some|most|many|few|several|half|part|a couple|a number|none|\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+of\b"
+                     r"|\bnot (?:all|every|everything|everyone)\b", re.IGNORECASE)
+_PART_WORD = re.compile(r"\b(?:some|most|many|few|several|half|part|partly|partial|a couple|a number|none|not all|not every\w*)\b", re.IGNORECASE)
+
+
+def _part_kept(piece_text: str, claim_text: str) -> bool:
+    """Whether the fact still says of a part what the words said of a part: the same number ("two of the five" as "two
+    laptops", "one of our drivers" as "a driver"), or a word for a part where the words had one ("some forms")."""
+    for match in _A_PART.finditer(piece_text):
+        part = (match["part"] or "").lower()
+        number = _SPOKEN.get(part, part) if part in _SPOKEN or part.isdigit() else None
+        if number is None:
+            if not _PART_WORD.search(claim_text):
+                return False
+        elif number not in instructions.figures(claim_text) and not (number == "1" and re.search(r"\b(?:a|an|one)\b", claim_text, re.IGNORECASE)):
+            return False
+    return True
+# A restriction that belongs to what is said: "approved for the first phase only".
+_RESTRICTS = re.compile(r"\b(?:only|solely|except(?: for)?|apart from|other than|but not|limited to|nobody but|no one but)\b", re.IGNORECASE)
 _BEGINS = re.compile(r"\b(?:starts?|begins?|started|began|opens? on|opened on)\b", re.IGNORECASE)
 _ENDS = re.compile(r"\b(?:until|till|ends?|ended|runs? (?:until|to))\b", re.IGNORECASE)
 # "28 are left", "left to do": not "she left the keys at the door".
@@ -118,6 +141,9 @@ def _other_way_round(claim_text: str, piece_text: str) -> bool:
         return True
     if remains and not remains2 and not not_done2:
         return True   # "we did 28" does not say that 28 are left
+    # Stage 7: what was said of a part is not said of the whole ("some of the forms" for "all of the forms", or for "the forms").
+    if not _part_kept(piece_text, claim_text):
+        return True
     # "Carla is covering for Ben" is not "Ben is covering for Carla", unless one of them is turned round with "by".
     theirs = [name for name in names2 if name in names]
     ours = [name for name in names if name in theirs]
@@ -161,9 +187,13 @@ _DOUBTED = re.compile(r"\b(?:doubt\w*|not (?:so |quite |really )?(?:sure|certain
                       r"|except(?: for)?|apart from|other than|aside from)\b", re.IGNORECASE)
 _UNSURE = re.compile(r"\b(?:whether|not know|unsure|uncertain)\b", re.IGNORECASE)
 _ABOUT_USER = re.compile(r"^\W*(?:the user|you|we|i)\b(?!.*\b(?:asked|requested|invited)\b)", re.IGNORECASE)
-_ASKS_USER = re.compile(r"^\W*(?:\w+\W+){0,2}?(?:are|were|did|do|have|will|can|could) you\b", re.IGNORECASE)
+_ASKS_USER = re.compile(r"^\W*(?:\w+\W+){0,2}?(?:are|were|did|do|have|will|can|could|would) (?:you|u|ya)\b", re.IGNORECASE)
 _POLAR = re.compile(
     r"\W*(?:(?:and|also|but|so)\s+)?(?:is|are|was|were|do|does|did|has|have|can|will|could|would)\s+(?!(?:you|we|i)\b)", re.IGNORECASE)
+# Stage 7. A question about the sender's own side ("can we use the hall?", "can I come at ten?") states nothing either,
+# unless the fact only says that they ask.
+_POLAR_OWN = re.compile(
+    r"\W*(?:(?:and|also|but|so|hey+|hi|hello)\W+)*(?:is|are|was|were|do|does|did|has|have|can|will|could|would|may|shall|should)\s+(?:we|i)\b", re.IGNORECASE)
 _HEDGES = re.compile(r"\b(?:thinks?|believes?|hopes?|expects?|estimates?|tries|aims?|assumes?|unsure|uncertain|approximately|about|around)\b", re.IGNORECASE)
 
 # "Wait, no": about whatever was said just before.
@@ -190,15 +220,63 @@ _AGREES = re.compile(
     r"|\byou(?:['’]re| are) (?:right|correct)\b|\b(?:i|we)(?: can)? confirm (?:that|this|it)\W*$", re.IGNORECASE)
 
 
+# Stage 7. "Drill yes", "the 9th yes": a yes that names what it is about.
+_YES_AFTER = re.compile(r"^\W*(?:[\w'’]+\s+){1,3}(?:yes|yep|yeah|yup)\W*$", re.IGNORECASE)
+# "No.", "Not yet.": the whole answer to the one question there is.
+_ONLY_NO = re.compile(r"^\W*(?:no|nope|nah|not yet|no,? not yet|not really|not at the moment|not so far|not at all)\W*$", re.IGNORECASE)
+_HOW_MANY = re.compile(r"\b(?:how (?:many|much|long|far|old|often)|what (?:time|date|day|number|price|amount)|when|which (?:day|date|time))\b", re.IGNORECASE)
+_ROUGH = re.compile(r"\b(?:around|about|approximately|approx|roughly|maybe|perhaps|probably|possibly|or so|at least|at most|up to|nearly|almost|i think|i guess)\b|~", re.IGNORECASE)
+_ROUGHLY = frozenset(same_word(word) for word in ("around", "about", "approximately", "roughly", "maybe", "perhaps", "probably", "more", "less"))
+_ONLY_STRESS = frozenset(same_word(word) for word in ("each", "exactly", "indeed", "correct", "right", "sure"))
 _AT_MOST = re.compile(r"\b(?:at (?:the )?most|up to|no more than|not more than|max\.?)(?=\W|$)", re.IGNORECASE)
 _AT_LEAST = re.compile(r"\b(?:at (?:the )?least|no less than|not less than|min\.?)(?=\W|$)", re.IGNORECASE)
 # "The parcel was damaged when it got here" tells what was so. It hangs on nothing.
 _PAST_WHEN = re.compile(r"\bwhen\s+(?:it|they|he|she|we|i|the \w+)\s+(?:got|arrived|came|was|were|did|had|went|left|opened|started|\w+ed)\b", re.IGNORECASE)
 
 
+# Stage 7. A note says "tue" where the ledger says "Tuesday". The three that are also words ("wed", "sat", "sun") count
+# as days only where a day is expected.
+_DAY_SHORT = {"mon": "monday", "tue": "tuesday", "tues": "tuesday", "wed": "wednesday", "thu": "thursday", "thur": "thursday",
+              "thurs": "thursday", "fri": "friday", "sat": "saturday", "sun": "sunday"}
+_DAY_ABBREVIATED = re.compile(
+    r"\b(?:(?P<plain>mon|tues?|thu(?:rs?)?|fri)|(?<=\bon )(?P<a>wed|sat|sun)|(?<=\bby )(?P<b>wed|sat|sun)|(?<=\bnext )(?P<c>wed|sat|sun)"
+    r"|(?<=\bthis )(?P<d>wed|sat|sun)|(?<=\buntil )(?P<e>wed|sat|sun)|(?<=\blast )(?P<f>wed|sat|sun))\b(?!['’])", re.IGNORECASE)
+
+
+def _days_in_full(text: str) -> str:
+    return _DAY_ABBREVIATED.sub(lambda m: _DAY_SHORT[m.group(0).lower()], text)
+
+
+# A figure and its unit are one statement: "12 kg" is not "12 pounds". A closed list of units of measure, by family.
+_UNIT_FAMILY = {form: family for family, forms in {
+    "kg": "kg kgs kilo kilos kilogram kilograms", "g": "g gram grams", "lb": "lb lbs pound pounds", "t": "ton tons tonne tonnes",
+    "km": "km kms kilometre kilometres kilometer kilometers", "m": "m metre metres meter meters", "cm": "cm centimetre centimetres centimeter centimeters",
+    "mm": "mm", "mi": "mile miles", "ft": "ft foot feet", "in": "inch inches", "l": "l litre litres liter liters", "ml": "ml",
+    "min": "min mins minute minutes", "h": "h hr hrs hour hours", "d": "day days", "wk": "week weeks", "mo": "month months", "y": "year years",
+    "inr": "rupee rupees rs inr", "usd": "dollar dollars usd", "eur": "euro euros eur", "gbp": "gbp",
+}.items() for form in forms.split()}
+_WITH_UNIT = re.compile(r"(?<![\w.])(?P<figure>\d+(?:[.,]\d+)*)\s?(?P<unit>" + "|".join(sorted(_UNIT_FAMILY, key=len, reverse=True)) + r")\b", re.IGNORECASE)
+_SPOKEN = {word: str(n) for n, word in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_SPOKEN_WORD = re.compile(r"\b(?:" + "|".join(_SPOKEN) + r")\b", re.IGNORECASE)
+
+
+def _units(text: str) -> dict:
+    """figure -> the families of unit it is given in."""
+    found: dict = {}
+    for match in _WITH_UNIT.finditer(text):
+        found.setdefault(re.sub(r"(?<=\d),(?=\d)", "", match["figure"]), set()).add(_UNIT_FAMILY[match["unit"].lower()])
+    return found
+
+
+def _in_digits(text: str) -> str:
+    """"Two of the five laptops" as "2 of the 5 laptops", for the patterns that read a part and its whole."""
+    return _SPOKEN_WORD.sub(lambda m: _SPOKEN[m.group(0).lower()], text)
+
+
 def _words(text: str) -> frozenset:
     """Content words in one common form, without figures."""
-    text = re.sub(r"['’]s\b", "", text)
+    text = re.sub(r"['’]s\b", "", _days_in_full(text))
     text = _AT_LEAST.sub(" minimum ", _AT_MOST.sub(" maximum ", text))
     found = {same_word(word) for word in instructions.tokens(text) if not word[0].isdigit() and "'" not in word and "’" not in word}
     found = {_SAME.get(word, word) for word in found if word not in instructions.SPOKEN_NUMBERS}
@@ -227,6 +305,10 @@ class _Piece:
     correcting: bool = False  # its sentence is offered as a correction: "sorry, it was 104"
 
 
+_CUT_SHORT = re.compile(r"\b(?:is|are|was|were|has|have|does|do|did)(?:n['’]t| not)\W*$", re.IGNORECASE)
+_INTERJECTED = frozenset(same_word(word) for word in ("wait", "sorry", "oops", "correction", "actually"))
+
+
 def _pieces(authority: Authority, sender: bool = False) -> List[_Piece]:
     found: List[_Piece] = []
     statements = authority.statements
@@ -248,8 +330,13 @@ def _pieces(authority: Authority, sender: bool = False) -> List[_Piece]:
             s.sentence == statement.sentence and _TAKES_BACK.search(s.text) and not _words(s.text) - _DENIAL_WORDS for s in after))
         for text in _PARTS.split(statement.text):
             words, figures = _words(text), instructions.amounts(text)
-            if not words - _DENIAL_WORDS and figures and found:
-                words |= found[-1].words  # "Budget: 2,000"
+            days = frozenset(instructions.times(_days_in_full(text)))
+            if not words - _DENIAL_WORDS - _words(" ".join(days)) and found and (
+                    figures or days and (correcting.get(statement.sentence) or found[-1].sentence == statement.sentence and not _NEGATED.search(text))):
+                # "Budget: 2,000". Stage 7: "sorry, it is on the 15th"; "free on Tuesday and on Thursday"; and after
+                # "no wait" the statement before it is the one that is meant.
+                words |= next((piece.words for piece in reversed(found) if piece.figures or piece.words - _DENIAL_WORDS - _INTERJECTED),
+                              found[-1].words) - _INTERJECTED
             found.append(_Piece(
                 text=text, sentence=statement.sentence, words=words, figures=figures,
                 denies=bool(_NEGATED.search(text)),
@@ -258,7 +345,7 @@ def _pieces(authority: Authority, sender: bool = False) -> List[_Piece]:
                 settled=statement.asserts and not asks and not FUTURE.search(text) and not _PLANNED.search(text) and not _IF.search(text)
                 and not _UNFINISHED.search(text),
                 reported=not statement.asserts and not sender and not wish, wish=wish and not sender, taken_back=withdrawn,
-                asked=statement.sentence.endswith("?"), times=frozenset(instructions.times(text)),
+                asked=statement.sentence.endswith("?"), times=days,
                 done=_done_words(text), outdated=bool(re.search(r"\b(?:was|were|used to)\b", text, re.IGNORECASE)
                                                       and re.search(r"\bnow\b", statement.sentence, re.IGNORECASE) and not re.search(r"\bnow\b", text, re.IGNORECASE)),
                 message=origins[position], first=(origins[position], statement.sentence) not in seen,
@@ -290,7 +377,8 @@ class _Claim:
     @classmethod
     def read(cls, text: str) -> "_Claim":
         about_others = re.sub(r"\b(?:the\s+)?(?:user|sender)(?:['’]s)?\s+\w+", " ", text, flags=re.IGNORECASE)
-        words = _words(text)
+        # Stage 7: "no decision has been made", "no action was taken": the noun says what, the verb only that it happened.
+        words = _words(_LIGHT_PASSIVE.sub(" ", text))
         happened = list(_HAPPENED.finditer(text))
         return cls(
             text=text, words=words - _FRAME or words, figures=instructions.amounts(text),
@@ -299,9 +387,10 @@ class _Claim:
             and not re.search(r"\b(?:asked|requested|invited)\b", text, re.IGNORECASE) and not _IF.search(text),
             reported=bool(REPORTED.search(about_others)), wishes=bool(_WISHES.search(text)), unsure=bool(_UNSURE.search(text)),
             verbs=frozenset().union(*(_done_words(next(filter(None, match.groupdict().values()), "")) for match in happened)),
-            times=frozenset(instructions.times(text)), names=frozenset(_NAME.findall(text)) - {"I", "The"})
+            times=frozenset(instructions.times(_days_in_full(text))), names=frozenset(_NAME.findall(text)) - {"I", "The"})
 
 
+_LIGHT_PASSIVE = re.compile(r"(?:(?<=\bbeen )|(?<=\bwas )|(?<=\bwere ))(?:made|taken|done|given|reached|held)\b", re.IGNORECASE)
 _ASKS_TO_CONFIRM = re.compile(r"\b(?:confirm|verify|check|tell (?:me|us)|let (?:me|us) know)\b[^?]*\b(?:that|whether|if)\b", re.IGNORECASE)
 
 
@@ -333,6 +422,12 @@ def _usable(claim: _Claim, pieces: List[_Piece], sender: bool) -> List[_Piece]:
                 len(piece.words & claim.words) >= 0.5 * len(piece.words - _FRAME) and _POLAR.match(piece.text)
                 or _ABOUT_USER.match(claim.text) and _ASKS_USER.match(piece.text)):
             continue
+        if sender and piece.asked and piece.words and _POLAR_OWN.match(piece.text) and not _SENDER_ASKS.search(claim.text) \
+                and not claim.reported and not claim.unsure and len(piece.words & claim.words) >= 0.5 * len(piece.words - _FRAME):
+            continue
+        # Stage 7: a restriction is part of what was said. "Approved for the first phase only" does not say "approved".
+        if _RESTRICTS.search(piece.text) and not _RESTRICTS.search(claim.text) and _matter(piece.words) - claim.words:
+            continue
         usable.append(piece)
     if claim.denies and not any(piece.denies and piece.words & claim.words for piece in usable):
         return []
@@ -343,13 +438,17 @@ def _holds(claim: _Claim, piece: _Piece, figure: str, pieces: List[_Piece]) -> b
     """Whether the piece gives this figure for the matter of the claim, and not as the whole of which a part is meant."""
     if figure not in piece.figures or claim.words and not piece.words & claim.words:
         return False
+    # Stage 7: the same figure in another unit is another quantity ("12 kg", "12 pounds").
+    mine, theirs = _units(claim.text).get(figure), _units(piece.text).get(figure)
+    if mine and theirs and not mine & theirs:
+        return False
     if any(other.figures - piece.figures and other.words & claim.words - piece.words for other in pieces if other.sentence == piece.sentence):
         return False  # "The kitchen costs 8,000 and the bathroom 5,000."
     for match in _FOR_WHAT.finditer(piece.text):
         named = _form(instructions._stem(match["what"].lower()))
         if named in claim.words and figure not in instructions.amounts(match["amount"]) and instructions.amounts(match["amount"]):
             return False  # the claim is about the delivery, and the delivery has a figure of its own here
-    for match in _PART_OF.finditer(piece.text):
+    for match in _PART_OF.finditer(_in_digits(piece.text)):
         if not re.search(r"\b(?:total|altogether|planned|of)\b", claim.text, re.IGNORECASE) and figure in instructions.amounts(match["whole"]) and not instructions.amounts(match["part"]) & claim.figures:
             return False
     return not any(figure in instructions.amounts(match["old"]) and not instructions.amounts(match["new"]) & claim.figures
@@ -375,7 +474,21 @@ def _details_given(claim: _Claim, pieces: List[_Piece], anywhere: str) -> bool:
     days = frozenset().union(*(piece.times for piece in pieces)) if pieces else frozenset()
     if claim.happened and not claim.denies and not claim.verbs <= frozenset().union(*(piece.done for piece in pieces if piece.settled or piece.reported)):
         return False
+    anywhere = _days_in_full(anywhere)  # Stage 7: "tue" names Tuesday
     return claim.times <= days and all(re.search(rf"\b{re.escape(name)}\b", anywhere, re.IGNORECASE) for name in claim.names)
+
+
+def _attaches_unsaid(claim: _Claim, pieces: List[_Piece]) -> bool:
+    """"She started a new job as operations manager": a detail nobody gave, attached to something true."""
+    said = frozenset().union(*(piece.words for piece in pieces)) if pieces else frozenset()
+    for detail in _ATTACHED.split(claim.text)[1:]:
+        words = _words(detail) - _FRAME
+        if len(words) >= 2 and not words & said:
+            return True
+        # Stage 7: a single word counts when it is all the detail there is ("as lead", "by courier").
+        if len(words) == 1 and not words & said and not instructions.amounts(detail) and not instructions.times(detail):
+            return True
+    return False
 
 
 # What the user's words, read in order, leave of something they said.
@@ -388,7 +501,7 @@ WHICH, WRONG_OR_LEFT_OUT = "which", "wrong_or_left_out"
 
 # "Sorry, it was 104 tickets": the figure or the date is new and the rest is the same statement.
 _CORRECTS = re.compile(
-    r"^\W*(?:sorry|actually|correction|oops|whoops|wait|no\b|my (?:mistake|bad|error))|\bi meant\b|\bshould (?:be|have been|read|say)\b",
+    r"^\W*(?:sorry|actually|correction|oops|whoops|wait|no\b|my (?:mistake|bad|error)|make (?:that|it)\b)|\bi meant\b|\bshould (?:be|have been|read|say)\b",
     re.IGNORECASE)
 _ADDS = re.compile(r"\b(?:more|another|additional|extra|also|further|plus|as well|too|other|second|third|next|then|later)\b", re.IGNORECASE)
 _FILLER = frozenset(same_word(word) for word in instructions.tokens("part bit thing one point detail whole"))
@@ -492,7 +605,13 @@ def _standing(claim: _Claim, pieces: List[_Piece]) -> tuple:
                     state, resolved = SAID, True           # they have said which one was meant, and it was another
         mine = handled == (piece.message, piece.sentence)
         if _NOT_THAT.search(piece.text) and before and before.words & claim.words and not mine and not _about_something_else(piece):
-            state, resolved = WITHDRAWN, False
+            # Stage 7: "no wait, 104 tickets" takes back the 140 and gives the 104 in the same breath. The fact with the
+            # new figure or date is not what the "no" is about.
+            given = any(other.sentence == piece.sentence and other.message == piece.message and not other.denies
+                        and (other.figures & claim.figures or other.times & claim.times)
+                        and _matter(other.words) - _words(" ".join(other.times)) <= claim.words for other in pieces[index + 1:index + 4])
+            if not given:
+                state, resolved = WITHDRAWN, False
             continue
         before = piece
         words = _matter(piece.words)
@@ -610,7 +729,11 @@ class Provenance:
         if self.standing(text)[0] == WITHDRAWN:
             # The sender may still have said it, but not for the user: "you confirmed it", "I never did".
             return SENDER if by_sender and not _ABOUT_USER.match(text) else ASSUMED
-        by_user = self._supports(claim, self._mine, self._mine_text) or self._confirmed(claim) or self._answers(claim)
+        by_user = self._supports(claim, self._mine, self._mine_text) or self._confirmed(claim) or self._answers(claim) \
+            or self._says_no(claim) or self._gives_the_figure(claim) or self._denied_in_short(claim)
+        # Stage 7: an answer or a yes covers what was asked, not a detail that neither of them wrote ("... as team lead").
+        if by_user and _attaches_unsaid(claim, self._mine + self._theirs):
+            by_user = False
         if by_user and by_sender:
             return claimed if claimed in (USER, SENDER) else USER
         return USER if by_user else SENDER if by_sender else ASSUMED
@@ -621,10 +744,13 @@ class Provenance:
         if _share(claim, usable) < SUPPORT or not _details_given(claim, usable, text):
             return False
         # "She started a new job as operations manager": a detail nobody gave, attached to something true.
-        for detail in _ATTACHED.split(claim.text)[1:]:
-            words = _words(detail) - _FRAME
-            if len(words) >= 2 and not any(words & piece.words for piece in usable):
-                return False
+        if _attaches_unsaid(claim, usable):
+            return False
+        opener = re.match(r"\W*([A-Z][a-zà-ÿ]+)\b", claim.text)
+        if opener and opener[1] not in _NOT_A_PERSON and not re.search(rf"\b{re.escape(opener[1])}", text, re.IGNORECASE):
+            others = {name for piece in usable for name in _relations(piece.text)[9]}
+            if others and not any(re.search(rf"\b{re.escape(name)}\b", claim.text) for name in others):
+                return False  # "Sunita approved the budget" when they wrote "Ravi approved the budget"
         # "The report is late because of a strike" says two things, and each needs support.
         parts = [part for part in _REASON.split(claim.text) if _words(part) - _FRAME]
         return len(parts) < 2 or all(_share(part, _usable(part, pieces, sender)) >= SUPPORT for part in map(_Claim.read, parts))
@@ -641,6 +767,43 @@ class Provenance:
         return bool(claim.figures) and _share(claim, own) > 0 and _share(replace(claim, figures=frozenset()), both) >= SUPPORT \
             and _details_given(claim, both, f"{self._mine_text} {self._sender_text}")
 
+    def _says_no(self, claim: _Claim) -> bool:
+        """Stage 7. "Not yet." to "is the report ready?": the user denies the one thing that was asked, in the question's words."""
+        if not claim.denies or len(self._questions) != 1 or claim.figures - instructions.amounts(self._questions[0]):
+            return False
+        asked = _words(self._questions[0])
+        return bool(claim.words) and claim.words <= asked | _FRAME and claim.times <= frozenset(instructions.times(_days_in_full(self._questions[0]))) \
+            and any(s.by_user and _ONLY_NO.match(s.sentence) for s in self._granted.statements) \
+            and not any(piece.words & claim.words and not piece.denies and piece.settled for piece in self._mine)
+
+    def _denied_in_short(self, claim: _Claim) -> bool:
+        """Stage 7. "The hall is booked, catering isn't": the user denies of the catering what they said of the hall. The
+        short clause names the thing, the clause before it in the same sentence says what is denied, and nothing else
+        is taken from it: "the hall is not booked" finds no support here."""
+        if not claim.denies or claim.figures or claim.times:
+            return False
+        for index, piece in enumerate(self._mine[1:], 1):
+            before, named = self._mine[index - 1], _matter(piece.words)
+            if _CUT_SHORT.search(piece.text) and before.sentence == piece.sentence and before.message == piece.message and not before.denies \
+                    and not piece.hedged and not piece.wish and not piece.reported and before.done and named and named <= claim.words \
+                    and not named & before.words and claim.words <= named | before.done | _FRAME and claim.words & before.done:
+                return True
+        return False
+
+    def _gives_the_figure(self, claim: _Claim) -> bool:
+        """Stage 7. "There are 12 of us" to "how many people are coming?": the figure is the user's, the words are the
+        question's. The last figure they gave counts ("no wait, 15"), and only where one thing was asked."""
+        if not claim.figures or claim.denies or claim.happened or len(self._questions) != 1 or not _HOW_MANY.search(self._questions[0]):
+            return False
+        # A rough figure ("around 35, maybe more") supports a rough fact only: "35 people are coming" is firmer than that.
+        bare = [piece for piece in self._mine if piece.figures and not piece.denies and not piece.wish
+                and (claim.hedged or not piece.hedged and not _ROUGH.search(piece.sentence))
+                and not _matter(piece.words) - _words(self._questions[0]) - _ROUGHLY]
+        asked = [piece for piece in self._theirs if piece.asked]
+        return bool(bare) and claim.figures <= bare[-1].figures and not claim.figures & instructions.amounts(self._questions[0]) \
+            and _share(replace(claim, figures=frozenset()), asked) >= SUPPORT \
+            and claim.times <= frozenset().union(*(piece.times for piece in asked + bare))
+
     def _confirmed(self, claim: _Claim) -> bool:
         """The user agrees to the one thing the sender asked or stated. With several it takes a word of theirs to tell which."""
         if not claim.denies and any(piece.denies and piece.words & claim.words for piece in self._mine):
@@ -649,9 +812,28 @@ class Provenance:
             return bool(claim.words) and claim.words <= _words(text) | _FRAME and claim.figures <= instructions.amounts(text)
         stated = _words(self._granted.said) & claim.words
         for statement in self._granted.statements:
-            yes = _YES.match(statement.text) if statement.asserts else None
-            if not yes or claim.happened and yes["weak"]:
+            yes = (_YES.match(statement.text) or _YES_AFTER.match(statement.text)) if statement.asserts else None
+            if not yes or claim.happened and yes.groupdict().get("weak"):
                 continue
+            # Stage 7. "Yes, came this morning" to "did the parcel arrive?": the question says what, the user says yes and
+            # adds a detail. Everything they add has to be in the fact, or their yes is about something narrower.
+            # The clause with the yes ("yes came this morning", before ", box was wet"), or the whole sentence where the
+            # detail stands after a comma ("Yes, on Friday.").
+            for spoken in (statement.text, statement.sentence):
+                added = _matter(_words(_YES.sub(" ", spoken, count=1))) - _ONLY_STRESS
+                if len(self._questions) == 1 and not _YES_BUT.search(statement.sentence) and added and added <= claim.words \
+                        and claim.words <= _words(self._questions[0]) | added | _FRAME \
+                        and len(claim.words & _words(self._questions[0])) >= SUPPORT * len(claim.words) \
+                        and claim.figures <= instructions.amounts(f"{self._questions[0]} {spoken}") \
+                        and claim.times <= frozenset(instructions.times(_days_in_full(f"{self._questions[0]} {spoken}"))):
+                    return True
+            added = _matter(_words(_YES.sub(" ", statement.text, count=1))) - _ONLY_STRESS
+            # "Yes 500 each" to "is the fee 500 per person?": the yes repeats the figure that was asked about.
+            if len(self._questions) == 1 and not _YES_BUT.search(statement.sentence) and not added \
+                    and instructions.amounts(statement.text) and instructions.amounts(statement.text) <= instructions.amounts(self._questions[0]) \
+                    and claim.figures == instructions.amounts(self._questions[0]) and claim.words <= _words(self._questions[0]) | _FRAME \
+                    and claim.times <= frozenset(instructions.times(_days_in_full(self._questions[0]))) and not claim.denies:
+                return True
             # "Yes" answers the only question there is, unless the rest of what they say takes something back...
             if len(self._questions) == 1 and is_in(self._questions[0]) and _ONLY_YES.match(statement.sentence) \
                     and not any(later.by_user and (later.refuses or _YES_BUT.search(later.text)) for later in self._granted.statements):
@@ -696,9 +878,10 @@ def repeated_in(reply: str, statements: List[str]) -> List[tuple]:
 
 def still_used(fact: str, reply: str, proposed: List[str]) -> bool:
     """Whether an unconfirmed item still matters: the reply says something like it, or the AI brought it up again."""
-    words = _words(fact) - _FRAME
+    words, figures = _words(fact) - _FRAME, instructions.amounts(fact)
     near = [*instructions.sentences(reply), *proposed]
-    return any(words and len(words & _words(text)) / len(words) >= 0.5 for text in near)
+    # Stage 7: with another figure it is another statement, however many words it shares.
+    return any(words and len(words & _words(text)) / len(words) >= 0.5 and figures <= instructions.amounts(text) for text in near)
 
 
 def find_equal(text: str, others: List[str]) -> Optional[str]:

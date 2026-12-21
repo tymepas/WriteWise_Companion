@@ -121,6 +121,7 @@ _NO_PLAN = re.compile(
     r"|tentative(?:ly)?|provisional(?:ly)?|in principle|in theory|supposedly|reportedly|apparently|presumably|roughly|approximately"
     r"|more or less|give or take|depending|depends|fingers crossed|touch wood|with luck|as far as (?:i|we) know|at the earliest|if all goes well"
     r"|or|either|no,? (?:it|we|they|that|he|she) (?:does|do|is|are|will|did|wo)(?:n['’]?t| not))\b", re.IGNORECASE)
+_A_CHOICE = re.compile(r"\b(?:or|either)\b", re.IGNORECASE)
 _ONE_OFF = re.compile(r"\b(?:they|he|she|you|them|him|her|this|that|the)\b", re.IGNORECASE)
 
 
@@ -340,6 +341,19 @@ def _said_after_it(sentence: str, clause: str) -> Set[str]:
             after = after or part == clause
         _FRAGMENTS[key] = found
     return _FRAGMENTS[key]   # "Confirm the floor plan will go out tonight": the ledger's wording
+def _closing_remark(sentence: str) -> Set[str]:
+    """The words of a remark of at most three words that ends the user's sentence after a comma: "..., God willing",
+    "..., in principle", "..., hopefully". Its dates aside ("..., not Friday" names the day it is not)."""
+    key = (sentence, "", "remark")
+    if key not in _FRAGMENTS:
+        if len(_FRAGMENTS) >= 512:
+            _FRAGMENTS.clear()
+        _, comma, remark = sentence.rstrip(" .!").rpartition(",")
+        short = bool(comma) and 0 < len(remark.split()) <= 3
+        _FRAGMENTS[key] = _action_words(remark) - _action_words(" ".join(times(remark))) if short else set()
+    return _FRAGMENTS[key]
+
+
 _SAME_ACT_ANY_WORD = frozenset({"give", "pay"})   # "goes out" and "send", "pay" and "payment". Not "meet" and "visit".
 _LIGHT = frozenset(same_word(word) for word in "make do process issue offer give carry have get complete finish done".split())
 _NAME = re.compile(r"(?<=[\w,] )[A-Z][a-z]+\b")
@@ -658,6 +672,151 @@ def _kinds(text: str) -> dict:
     return found
 
 
+# ---------- A plan in the present tense, restated and nothing else (Stage 7) ----------
+#
+# The plan note (conversation_studio.PLAN_NOTE) stays the rule: whether a reply promises more than a plan says is not for
+# word rules to decide. It is left out in one case only, and that case is decided by what has to be there, not by a list
+# of what may not be:
+#   the user's sentence is the bare plan and nothing else ("The report goes out on Monday.");
+#   the user wrote nothing beside it but an instruction of courtesy or tone ("Make it a bit warmer.");
+#   the reply's sentence is that very plan with "will" put in; and
+#   the reply holds nothing beside that sentence but a greeting, thanks, an apology for the wait and a sign-off.
+# Every word of the user's sentence then stands in the reply's sentence, in the same order, and the reply's sentence
+# holds no word beside them but "will", "be", the verb in another form, "we" or "I", and "the" or "your" in front of
+# the thing. A doubt, a condition, a second thing, somebody else or a question in the user's words is a character, a
+# word or a sentence that these shapes have no place for, and then the note is shown as before.
+_PLAIN_TEXT = re.compile(r"[A-Za-z0-9 ]+\.?")
+_LEAD_IN = re.compile(r"^(?:please )?(?:(?:tell|let) (?:them|him|her) (?:know )?|say )(?:that )?")
+_DETERMINERS = frozenset("the this that these those your our my their his her its a an".split())
+_ONE_PLAN_VERB = re.compile(_PLAN_VERB)
+# "goes out" is said of the thing; the user's side sends it. "Ships" is said of both.
+_OF_THE_THING = {"out": ("go out", "send", "sent"), "up": ("go up", "upload", "uploaded"), "ships": ("ship", "ship", "shipped"),
+                 "arrives": ("arrive", "", ""), "follows": ("follow", "", ""), "leaves": ("leave", "", ""), "lands": ("land", "", ""),
+                 "launches": ("launch", "", ""), "reopens": ("reopen", "", "")}
+# After "ships" a thing may follow ("Ravi ships order 12 on Monday"), and then the words in front are who ships it. "We
+# will ship ..." is read from "... ships" only where what follows says when.
+_STARTS_A_TIME = frozenset("on at by in before within this next today tonight tomorrow early late".split())
+_HOW = r"(?:short|shorter|brief|concise|polite|formal|friendly|friendlier|warm|warmer|professional|casual|kind|kinder)"
+# The whole of what else the user may have written: an instruction about courtesy or tone, in one of these shapes. None
+# of them has room for "not", "only", a word of time, of doubt or of secrecy, so none can take the plan back or hedge it.
+_COURTESY_ASKED = re.compile(
+    rf"(?:please )?(?:(?:make|keep) it (?:a (?:little |bit )?(?:bit )?)?(?:more |less |very )?{_HOW}"
+    rf"|be (?:more |less |very )?{_HOW}|(?:more |less )?{_HOW}"
+    r"|(?:say|tell (?:them|him|her)) (?:sorry|thanks|thank you)|(?:thank|apologi[sz]e to) (?:them|him|her)|apologi[sz]e"
+    r"|(?:reply|answer|respond|write) (?:politely|briefly|kindly|formally))(?: please)?")
+# And the whole of what else the reply may hold, each in its place: a greeting in front, thanks or an apology for the
+# wait, a line that invites questions, and a sign-off at the end. A name is one or two capitalised words, and it stands
+# only where a name stands: after the greeting and after the sign-off.
+_A_NAME = r"[A-Z][a-z]+(?: [A-Z][a-z]+)?"
+_THANKS = (r"(?:[Tt]hank you|[Tt]hanks|[Mm]any thanks)(?: very much)?(?: for (?:your|the) (?:message|email|note|patience|understanding|update|reply"
+           r"|question|enquiry|inquiry))?|(?:(?:I am|We are|I['’]m|We['’]re) s|S)orry for the (?:delay|wait|inconvenience)"
+           r"|(?:I|We) apologi[sz]e for the (?:delay|wait|inconvenience)")
+_CLOSING = r"Please let (?:me|us) know if you have any (?:other |further )?questions|(?:I|We) hope (?:this|that) helps"
+_SIGN_OFF = r"(?:Best regards|Kind regards|Warm regards|Regards|Best wishes|Best|Sincerely|Yours sincerely|Thanks|Thank you)"
+_AROUND_THE_PLAN = (rf"\s*(?:(?:Hi|Hello|Dear)(?: {_A_NAME})?,?\s+)?(?:(?:{_THANKS})[.!]\s+)*",
+                    rf"\s*(?:(?:{_THANKS}|{_CLOSING})[.!]\s*)*(?:{_SIGN_OFF},?(?:\s+{_A_NAME})?[.!]?)?\s*")
+
+
+def _only_courtesy(text: str) -> bool:
+    """Every sentence of what else the user wrote is an instruction of courtesy. Read from the text as it was written."""
+    return all(_COURTESY_ASKED.fullmatch(part.strip().lower()) for part in re.split(r"[.!\n]+", text) if part.strip())
+
+
+_PLAN_SHAPES: dict = {}
+
+
+def _plain_words(text: str) -> Optional[List[str]]:
+    """The words of a sentence that holds letters, figures and spaces only, or None."""
+    text = re.sub(r"['’]ll\b", " will", text.strip())
+    return text.lower().rstrip(".").split() if _PLAIN_TEXT.fullmatch(text) else None
+
+
+def _with_your(thing: List[str], may_add: bool = False) -> List[List[str]]:
+    """The thing as a reply may name it: "the order" as "your order", and "floor plan" as "the floor plan"."""
+    if thing and thing[0] == "the":
+        return [thing, ["your"] + thing[1:]]
+    if not may_add or not thing or thing[0] in _DETERMINERS:
+        return [thing]
+    return [thing, ["the"] + thing, ["your"] + thing]
+
+
+def _plan_shape(sentence: str) -> Optional[tuple]:
+    """("we", who, verb, rest) for "We ship the order on Monday", ("thing", thing, forms, rest) for "The report goes out on
+    Monday", or None when the sentence is anything else."""
+    if sentence in _PLAN_SHAPES:
+        return _PLAN_SHAPES[sentence]
+    if len(_PLAN_SHAPES) >= 512:
+        _PLAN_SHAPES.clear()
+    shape, words = None, _plain_words(sentence)
+    if words:
+        words = _LEAD_IN.sub("", " ".join(words)).split()
+        if len(words) >= 3 and words[0] in ("we", "i") and _ONE_PLAN_VERB.fullmatch(words[1]):
+            shape = ("we", words[0], words[1], words[2:])
+        else:
+            for index in range(1, min(len(words), 5)):
+                word = words[index]
+                if word in ("goes", "go"):
+                    word, size = (words[index + 1] if index + 1 < len(words) else ""), 2
+                    if word not in ("out", "up"):
+                        continue
+                elif word in _OF_THE_THING and word not in ("out", "up"):
+                    size = 1
+                else:
+                    continue
+                if words[index + size:]:
+                    shape = ("thing", words[:index], _OF_THE_THING[word], words[index + size:])
+                break
+    _PLAN_SHAPES[sentence] = shape
+    return shape
+
+
+def restates(plan_sentence: str, reply_sentence: str) -> bool:
+    """Whether the reply's sentence is the user's plan with "will" put in, word for word, and nothing else."""
+    shape, reply = _plan_shape(plan_sentence), _plain_words(reply_sentence)
+    if not shape or not reply or "will" not in reply:
+        return False
+    at = reply.index("will")
+    before, after = reply[:at], reply[at + 1:]
+    if shape[0] == "we":
+        _, who, verb, rest = shape
+        if before == [who] and after[:1] == [verb]:
+            return after[1:] in _with_your(rest)                       # "We will ship your order on Monday."
+        # "Your order will be shipped on Monday.": the thing, then what is left of the plan
+        return bool(before) and len(after) >= 2 and after[0] == "be" and same_word(_stem(after[1])) == same_word(_stem(verb)) \
+            and len(before) < len(rest) and before in _with_your(rest[:len(before)]) and after[2:] == rest[len(before):]
+    _, thing, (stays, done_by_us, done), rest = shape
+    named = _with_your(thing, may_add=True)
+    if before in named and after == stays.split() + rest:
+        return True                                                     # "The report will go out on Monday."
+    if not done or stays == "ship" and not (rest[0] in _STARTS_A_TIME or times(rest[0])):
+        return False
+    if before in named:
+        return after == ["be", done] + rest                             # "The report will be sent on Monday."
+    return before in (["we"], ["i"]) and after[:1] == [done_by_us] and any(after[1:] == name + rest for name in named)  # "We will send the report ..."
+
+
+# ---------- More than a promise in so many words says (Stage 7) ----------
+# After the user's own "we will" the reply may word the same promise in its own way, and that is still so: a rule that
+# asked for the user's own words here ("nothing beside the thing they named") flagged a sound live reply and the accepted
+# "the signed contract", and was not kept. Four things are more than the user said whatever the wording, and each of
+# them only ever adds a warning:
+#   a pledge on top of the promise ("we guarantee", "I promise", "rest assured", "without fail") that the user did not make;
+#   an earlier day ("before the 28th" after "on the 28th");
+#   all of it, where the user spoke of no whole ("the full amount", "everything", "in full");
+#   the promise without the remark that ended the user's sentence ("..., God willing"), or one day of a choice of days.
+# The words that pledge are the ones conversation_commitments.DIRECT reads as a promise by themselves.
+_PLEDGES_MORE = [(re.compile(reply, re.IGNORECASE), re.compile(user, re.IGNORECASE)) for reply, user in
+                 ((r"guarant", r"guarant"), (r"promis", r"promis"), (r"assur", r"assur"), (r"\bwithout fail\b", r"\bwithout fail\b"),
+                  (r"\byou have (?:my|our) word\b", r"\bword\b"),
+                  # "before the 28th" is earlier than "on the 28th". After the user's "by the 28th" it says the same.
+                  (r"\bbefore\b", r"\b(?:before|by)\b"))]
+_ALL_OF_IT_SAID = frozenset(_action_words("full everything entire whole total"))
+_WHOLE_OF = re.compile(r"\b(?:full|entire|whole|total)\s+([a-z]+)", re.IGNORECASE)
+_ANY_WHOLE = re.compile(r"\b(?:full\w*|everything|entire\w*|whole|total\w*)\b", re.IGNORECASE)
+# Said to be friendly, and no part of what is promised.
+_FRIENDLY = _ONLY_CONFIRMS | frozenset(_action_words("gladly happily thanks thank sorry"))
+
+
 # What the user's words say about one sentence of the reply.
 AUTHORISED, REFUSED, REQUESTED, CHANGED, REASSURANCE, UNSUPPORTED = (
     "authorised", "refused", "requested", "changed", "reassurance", "unsupported")
@@ -693,11 +852,16 @@ class _Reply:
         # A fee or a deduction may stand in the sentence after the promise: "We will deliver on Sunday. There is an extra fee."
         # (`around` is read once for the whole reply: see Authority.verdict.)
         self.mentions_a_fee, self.all_figures = around or (_names_a_fee(sentence), amounts(sentence))
+        self.promised_words, self.promise = _action_words(part), part
+        # Filled in by Authority._judge: every word the user wrote, and their text as it stands.
+        self.said_words: frozenset = frozenset()
+        self.typed = ""
 
     def repeats(self, s: Statement) -> bool:
         """The user wrote this very sentence."""
         return s.grants and not s.refuses and not s.reassures and bool(self.condition or not s.condition) and (self.hedged or not s.qualified) \
-            and len(self.plain.split()) >= 4 and self.plain in s.plain and self._limits_kept(s)  # not the sentence without its "for an extra fee"
+            and len(self.plain.split()) >= 4 and self.plain in s.plain and self._limits_kept(s) \
+            and not self._drops_what_qualified_it(s)  # not the sentence without its "for an extra fee", or its "God willing"
 
     def matches(self, s: Statement) -> bool:
         """The same act, on the same thing, under the same condition, and no larger."""
@@ -706,6 +870,8 @@ class _Reply:
         if not self._limits_kept(s) or not self._each_thing_allowed(s):
             return False
         if s.plan and not self._same_plan(s):
+            return False
+        if not s.plan and self._more_than_was_said(s):
             return False
         # "Commit to Friday", "we can do Friday": names only the date.
         promised = _verbs(s.text)
@@ -731,6 +897,30 @@ class _Reply:
         # One of the two names no thing. Then the verb itself and the date, or two other words, have to agree.
         # "It ships on Monday" is about the thing that was asked about: the verb is enough.
         return len(self.words & s.words) >= 2 or not mine and bool(asked & acts) and (not theirs or bool(_IT_DOES.match(s.text)))
+
+    def _more_than_was_said(self, s: Statement) -> bool:
+        """After a promise in so many words: a pledge on top of it, an earlier day, the whole where the user spoke of
+        none, or the promise without what qualified it. See the note above _PLEDGES_MORE."""
+        if any(more.search(self.promise) and not theirs.search(self.typed) for more, theirs in _PLEDGES_MORE):
+            return True
+        if self.promised_words & _ALL_OF_IT_SAID and not (self.said_words | s.words) & _ALL_OF_IT and not self._whole_of_what_was_named(s):
+            return True   # "the full amount", "everything", "in full", and the user spoke of no whole anywhere
+        return self._drops_what_qualified_it(s)
+
+    def _whole_of_what_was_named(self, s: Statement) -> bool:
+        """"The full dataset" after "I'll send the dataset": the whole of the very thing the user promised, which the
+        cases accepted in Phase 4 read as the same promise. "The full amount" and "in full" after "we will pay" name a
+        whole the user did not speak of, and "everything" names none at all: those stay more than was said."""
+        whole = _WHOLE_OF.findall(self.promise)
+        return bool(whole) and len(whole) == len(_ANY_WHOLE.findall(self.promise)) \
+            and all(_action_words(thing) and _action_words(thing) <= s.words for thing in whole)
+
+    def _drops_what_qualified_it(self, s: Statement) -> bool:
+        """The user's sentence ends in a short remark that the reply leaves out, or names a choice of days of which the
+        reply promises one. Either is part of what the user said: without it the promise is not the same."""
+        if _closing_remark(s.sentence) - self.words - _FRIENDLY - _PLEDGE_WORDS:
+            return True
+        return len(s.times) > 1 and bool(_A_CHOICE.search(s.text)) and not s.times <= self.when | self.condition_times
 
     def _same_plan(self, s: Statement) -> bool:
         """A plan in the present tense ("we pay on the 28th", "the report goes out tonight") says less than a promise in so
@@ -819,6 +1009,12 @@ class Authority:
         self._refusing = frozenset(sentence for sentence, style in said_by_user.items() if not style and _NO_COMMITMENT.search(sentence))
         self._around: dict = {}
         self._verdicts: dict = {}
+        self._said_words = frozenset().union(*(_sentence_words(s.sentence) for s in self.statements if s.by_user))
+        self._typed = " ".join(item.text for item in said if item.by_user)
+        # For restates(): the texts as they were written, and whether each is the user's own and may give permission.
+        self._texts = [item.text for item in said]
+        self._all_own = all(item.by_user and item.may_authorise for item in said)
+        self._nothing_else: dict = {}
 
     def verdict(self, sentence: str, whole_reply: str = "") -> Tuple[str, Set[str]]:
         """(verdict, the dates it is about). The latest statement that concerns the sentence decides."""
@@ -827,7 +1023,7 @@ class Authority:
             self._verdicts = {}
         if (sentence, whole_reply) not in self._verdicts:   # a sentence that comes twice in a reply is judged once
             self._verdicts[sentence, whole_reply] = self._judge(sentence, whole_reply)
-        verdict, about, _ = self._verdicts[sentence, whole_reply]
+        verdict, about, _, _ = self._verdicts[sentence, whole_reply]
         return verdict, set(about)
 
     def rests_on_plan(self, sentence: str, whole_reply: str = "") -> str:
@@ -835,13 +1031,40 @@ class Authority:
 
         "Floor plan goes out tonight" is a plan, not a promise in so many words. The application reads it as the user's
         and still says so every time: whether the reply promises exactly that and no more is not something word rules
-        can settle (four independent checks found ways past them), so it is never accepted without a note."""
+        can settle (four independent checks found ways past them), so it is not accepted without a note. The one
+        exception is a plan that the reply restates and nothing else: see plan_restated()."""
         self.verdict(sentence, whole_reply)
-        verdict, _, plan = self._verdicts[sentence, whole_reply]
-        return plan if verdict == AUTHORISED else ""
+        verdict, _, plan, restated = self._verdicts[sentence, whole_reply]
+        return plan if verdict == AUTHORISED and not restated else ""
 
-    def _judge(self, sentence: str, whole_reply: str) -> Tuple[str, Set[str], str]:
+    def plan_restated(self, sentence: str, whole_reply: str = "") -> str:
+        """The user's plan in the present tense that this sentence of the reply restates and nothing else, or "".
+
+        Each of these has to hold, and each is a matter of what is there, not of a list of what may not be: the user's
+        sentence is the bare plan (_plan_shape) and names nobody else who does it; the user wrote nothing else but an
+        instruction of courtesy (_nothing_else_said); the reply's sentence is the plan with "will" put in, word for
+        word (restates); and the reply holds nothing else but courtesy (_nothing_else_in). Then there is nothing the
+        reply could have added and nothing of the user's it could have dropped, and no note is needed."""
+        self.verdict(sentence, whole_reply)
+        verdict, _, plan, restated = self._verdicts[sentence, whole_reply]
+        return plan if verdict == AUTHORISED and restated else ""
+
+    def _nothing_else_said(self, plan_sentence: str) -> bool:
+        """The user's texts hold the plan's sentence once, and beside it only instructions of courtesy and tone. Read
+        from the texts as they were written, so that nothing a sentence splitter or a quotation rule leaves out can
+        hide here. Every text has to be the user's own: an AI suggestion, or an intention whose later corrections can
+        no longer be seen, keeps the note."""
+        if plan_sentence not in self._nothing_else:
+            core = plan_sentence.strip().rstrip(".").strip()
+            whole = " \n ".join(self._texts)
+            self._nothing_else[plan_sentence] = bool(
+                self._all_own and core and whole.count(core) == 1
+                and _only_courtesy(whole.replace(core, "\n", 1)))
+        return self._nothing_else[plan_sentence]
+
+    def _judge(self, sentence: str, whole_reply: str) -> Tuple[str, Set[str], str, bool]:
         reply = _Reply(sentence, self._typed_amounts, self._around.get(whole_reply))
+        reply.said_words, reply.typed = self._said_words, self._typed
         verdict, about = UNSUPPORTED, set()
         granted_in = None        # the sentence that gave the permission, perhaps for another date
         needs_condition = False
@@ -912,11 +1135,27 @@ class Authority:
                 # "Actually the end of the month is when I can pay": what was promised for Tuesday no longer is.
                 verdict, about = CHANGED, set(reply.when)
         if verdict == AUTHORISED and needs_condition and not reply.condition:
-            return UNSUPPORTED, set(), ""
+            return UNSUPPORTED, set(), "", False
         if verdict == AUTHORISED and by_plan is not None and self._said_more_about_it(by_plan, reply):
-            return UNSUPPORTED, set(), ""
+            return UNSUPPORTED, set(), "", False
         plan = by_plan if by_plan is not None else moved_plan
-        return verdict, about, self.statements[plan].sentence if verdict == AUTHORISED and plan is not None else ""
+        if verdict != AUTHORISED or plan is None:
+            return verdict, about, "", False
+        said = self.statements[plan].sentence
+        # Only a plan that still stands as it was written: one whose day a later instruction moved keeps its note.
+        restated = by_plan is not None and not self.statements[by_plan].doer and self._nothing_else_said(said) \
+            and restates(said, sentence) and self._nothing_else_in(whole_reply, sentence)
+        return verdict, about, said, restated
+
+    @staticmethod
+    def _nothing_else_in(whole_reply: str, sentence: str) -> bool:
+        """The reply holds this sentence once and beside it only a greeting in front, thanks, an apology for the wait
+        and a sign-off at the end. Another sentence ("It is on us.") may add to the promise, and nothing here can tell."""
+        if not whole_reply:
+            return True   # a ledger entry: there is nothing around it
+        before, found, after = whole_reply.partition(sentence)
+        return bool(found) and sentence not in after and bool(
+            re.fullmatch(_AROUND_THE_PLAN[0], before) and re.fullmatch(_AROUND_THE_PLAN[1], after))
 
     def _said_more_about_it(self, position: int, reply: "_Reply") -> bool:
         """After a plan in the present tense the user said something else that may be about it."""

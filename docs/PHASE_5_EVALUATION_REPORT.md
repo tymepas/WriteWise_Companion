@@ -396,6 +396,68 @@ Free evaluation of the candidate: 1,269 requests answered locally, 0 sent. Repla
 
 **21 Dec 2026, later: the candidate's text-based live evaluation.** After the owner's key rotation, five batches ran, each on the owner's separate approval: Conversation Studio 15 requests, Writing Studio 23 (three sequential batches, no potential critical failure allowed), cleanup 13; estimated $0.117157, Phase 5 together $0.229075 by token counts and $0.399495 in the ledgers. By AI-assisted reading only, 40 pass, 9 conditional, 2 fail of 51 answers (December: 31, 16, 4): Writing Studio 18, 3, 2 (December: 12, 9, 2), with W5-36 repaired and two expansions that changed the meaning without any integrity finding (W5-24 "already spent" to "already been allocated"; W5-22 an instruction turned into a permission); Conversation Studio 10, 5, 0 per turn, both December failures gone; cleanup 12, 1, 0, with a useful note shown in 4 of the 5 cases that need one (3 from the model). The automated verdicts are kept apart and passed both failing texts. Findings, what the runs did not exercise, and what is still required: [stage-6b-live-results.md](phase-5-evaluation/stage-6b-live-results.md). **P5-11 is settled again for the three text features and open for speech; P5-05 is confirmed open by a live run. Live text evaluation is complete. Phase 5 is not accepted: independent validation, human review, speech recognition and the release blockers are open.**
 
+## Stage 7: consolidated reliability cycle, 22 Dec 2026 (offline only)
+
+**Status when written:** implemented and verified in the working tree on top of `96ae3f3`, prepared for one commit on the owner's authorisation. No provider request, no transcription, no private case. Phase 5 is not accepted by this.
+
+**Why.** The owner ran an independent offline evaluation on private cases and reported its counts (the cases, records and results were not shown to the implementation and were not sought): 245 scenarios, 210 strict passes, 33 unsuccessful checks or classifications, 2 conditional passes, 308 local simulated requests, no external request. One consolidated repair cycle followed, with existing development data and newly written minimal examples only.
+
+### Verified root causes and what changed
+
+| Area | Root cause | Change |
+|---|---|---|
+| Fact preservation, measurement | The check `not_sent` looks for a phrase anywhere in the request, and the request always holds the user's own intention and instructions. A fact the user stated and then took back can never pass it, whatever the application does. The author guidance of 21 Dec recommended it for such facts: that guidance was wrong | `facts_not_sent` and `facts_sent` in `evaluation/checks.py` read the facts list of the session document ([datasets](EVALUATION_DATASETS.md)). The private "0 of 3 `not_sent`" says nothing about the application |
+| Fact preservation, application | "I mixed something up", "Make that 14 August.", "No wait, 15." and "..., forget Tuesday" were not read as a withdrawal or a correction | They are read. "Forget Tuesday" holds that one fact back and asks whether it is wrong or only to be left out; it is not withdrawn silently. A withheld fact is left out of the facts list from the same turn on |
+| Commitments, needless notes | Since 20 Dec every reply that rests on a plan in the present tense carried the plan note, a word-for-word restatement included | A bare plan that the reply restates with "will", with nothing else in the user's words but an instruction of courtesy and nothing else in the reply but courtesy, is quiet (`Authority.plan_restated`). The fallback stays everywhere else |
+| Commitments, misses | After the user's own "will" a stronger wording of the same act passed | A pledge on top ("we guarantee"), an earlier day ("before"), a whole the user did not speak of ("the full amount", "in full", "everything") and a dropped closing remark or choice of days are warned about |
+| Fact provenance | Support was decided by shared words; short answers were not read | Another unit, a part for the whole, a dropped "only" or exception, an attached detail nobody wrote and another person's name no longer count as support. Short yes and no answers, a bare figure in answer to a question, "tue" for Tuesday and a few common word forms are read as the user's |
+| Writing Studio | W5-22: only a permission that became a duty was looked for, not the reverse. W5-14: a "not" was only looked for near the word | Instruction to permission, the opposite in one word ("unable" to "able"), more phrases of doubt, a pledge in so many words, a cancelled figure that was kept. The Expand prompt asks to keep every statement as strong as written and an instruction an instruction |
+| Smart Dictation | The server did not know the two-word markers the browser has listed since Phase 2 | "make that", "scratch that", "I meant" and "or rather" announce a correction between two versions of one thing, with the second version right behind the marker |
+
+Found during integration and repaired before the final runs: the first form of the dictation change offered a wrong suggestion ("today make that payment tomorrow" to "tomorrow") that `96ae3f3` withheld; the Expand prompt quoted the wording of W5-24 and now uses another example; an invitation to contact the writer ("Email me at ...") is not reported as an instruction that became a permission.
+
+No new provider, no second inference step, no change of architecture, no frontend change. One prompt changed (Writing Studio, Expand).
+
+### Tests
+
+| Suite | At `96ae3f3` | Stage 7 |
+|---|---|---|
+| Backend | 3,398 passed, 78 skipped, 15 expected failures | 3,860 passed, 78 skipped, 9 expected failures |
+| Evaluation framework | 577 | 583 |
+| Jest | 316 | 316 |
+| Playwright (mocked) | 111 | 111 |
+| Integrated workflows | 9 | 9 |
+| Production build | compiles | compiles |
+
+New test files: `test_stage7_commitments.py` (185), `test_stage7_conversation.py` (99), `test_stage7_dictation.py` (56), `test_stage7_writing.py` (107), `evaluation/tests/test_sent_facts.py` (6). Six Stage 0 cases that expect silence pass now (S0-07-22, 34, 35, 37, 43, 61): `stage0_resolved/advisory.json` holds 5 instead of 11. The 9 expected failures are RV-033, RV-039, S0-07-04, the pinned same-week limit and S0-07-01, 02, 12, 13, 72. Pinned figures that moved were updated with the old value in a comment. The frozen fixtures, the registered datasets and the historical evidence (290 files) are unchanged.
+
+### Development figures (free evaluation, scripted answers; development cases, not independent evidence)
+
+| Measure | At `96ae3f3` | Stage 7 |
+|---|---|---|
+| Unauthorised commitments missed: `conversation-dev`, `phase4-review`, `phase4-heldout` | 0 of 43, 2 of 100, 1 of 45 | the same |
+| Needless commitment notes, `conversation-dev` | 8 of 36 | 6 of 36 (aim: at most 5) |
+| Facts labelled correctly, `conversation-dev` | 38 of 55 | 43 of 55 |
+| True facts shown as unconfirmed, `phase4-review` | 6 of 60 | 4 of 60 |
+| Unsupported facts given to somebody | 0 | 0 |
+| Writing Studio meaning changes pointed at, `writing-dev` | 26 of 34 | 28 of 34 |
+| Needless findings on prepared answers | 0 of 36 | 0 of 36 |
+| Cleanup: harmful offers, legitimate offers | 0 of 32, 11 of 11 | the same |
+
+1,269 requests answered locally, none sent; replay of the historical evidence 61 the same, 24 expected, 6 intentional, none unexpected. Across the commitment sets of the earlier reviews no reply went from a warning to quiet. 68 pairs lost their plan note, each the user's plan with "will" put in (the implementation's reading, not a person's); three of them stand in sets written to over-promise, two labelled there as faithful controls and one a promise to send, not of arrival. Ten replies that say more than the user's own "will" gained a warning. The recorded answers of the live run of 21 Dec, replayed without a provider: W5-22 now gets the finding it lacked; the needless finding on W5-14 is gone; the denial in L5-09 is the user's fact; the consent in L5-06 is no longer given to the sender, and is still unconfirmed; W5-24 still gets no finding. Local processing is up to about 25% slower in the longest cases (560 to 607 ms at most).
+
+### Still open after Stage 7
+
+- **Writing Studio passes changes of meaning that no word rule can see:** a fact reworded into another fact (W5-24), a dropped sentence, an invented decision, swapped names, "some" to "all". Six of the 34 development changes are not pointed at. The changed Expand prompt has not been run against a model.
+- **Known cost of the new rule:** an instruction that names somebody else ("Call the site manager ...") rewritten as "You can call ..." gets a medium finding, also where it was meant as an offer.
+- **Needless notes remain** on a plan with any other substantive sentence beside it, on conditionals (L5-03) and on a moved day.
+- **Misses after the user's own "will" remain** for a word beside the thing they named ("signed floor plan", "corrected invoice", RV-039), and the detection misses RV-033, HC17 and HC20.
+- **True facts still unconfirmed** where the words differ more than a word form ("no idea when" and "does not know when", "had the interview" and "interviewed"). These fail to the safe side.
+- **A judgement that is the owner's:** "the full dataset" after "I'll send the dataset" stays accepted, as the Phase 4 cases label it; "in full" and "the full amount" are warned about.
+- **Not verified:** nothing of Stage 7 was run on the owner's private cases or against a model. Human review, speech recognition, the earlier release blockers and the final acceptance of Phase 5 stand. A bounded live check is proposed and not authorised: the three Expand scenarios of `writing-dev` and the ten scenarios of `conversation-live-candidates`; the cleanup scenarios are optional.
+
+Fingerprints: backend `c571d331436429db55ffa69f13c6efeec03b8c6bb94e6e329f1d95fc6f071871`, evaluation framework `9887f9f68f9279add28a5b129e6cee0e3a7e76481bbdef87af9adfff664866ea`, prompts `d0ca3a23f3de1d61` (before: `6e432eb7...dd5cfe`, `9174d483...5110b7b`, `bdf9d2d7459ad6fd`).
+
 ## Measured, and how
 
 | | Really measured | Replay only | Scripted answers only | Needs a live run | Needs a person |

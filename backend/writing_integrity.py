@@ -3,13 +3,15 @@
 After the model has answered, the generated text is compared with what the user supplied, and what word rules can
 decide is reported as a finding next to the text. The text itself is never changed, cut or blocked.
 
-What the rules look at: figures and currencies, dates and times, a lost or added "not", lost conditions, promises
-the source does not hold, a permission that became a duty, doubt that became certainty, claims about the writer that
-the profile does not state, references to evidence, and bracketed placeholders.
+What the rules look at: figures and currencies, dates and times, a lost or added "not" (also as "unable" to "able" or
+"closed" to "open"), lost conditions, promises the source does not hold, a permission that became a duty and an
+instruction that became a permission, doubt that became certainty, claims about the writer that the profile does not
+state, references to evidence, and bracketed placeholders.
 
-What they cannot do: they compare words, not meaning. Invented content that brings no new figure, date or promise
-(a facility that does not exist, a reversed relation, a dropped sentence) is not found. So an empty list never means
-that the text was verified, and nothing here may be shown to the user as such.
+What they cannot do: they compare words, not meaning. A fact reworded into another fact ("spent" to "allocated"),
+invented content that brings no new figure, date or promise (a facility that does not exist), most reversed relations
+and a dropped sentence are not found. So an empty list never means that the text was verified, and nothing here may
+be shown to the user as such.
 
 Feature-specific on purpose: Writing Studio rewords, shortens and expands, so nothing here expects the same words,
 as transcript cleanup does, and nothing here asks for the user's permission, as Conversation Studio does. Only the
@@ -61,7 +63,8 @@ _IRREGULAR = {"sent": "send", "went": "go", "gone": "go", "paid": "pay", "made":
               "met": "meet", "left": "leave", "kept": "keep", "written": "write", "wrote": "write", "came": "come", "began": "begin",
               "begun": "begin", "sold": "sell", "built": "build", "spent": "spend", "lost": "lose", "found": "find", "chose": "choose",
               "chosen": "choose", "knew": "know", "known": "know", "saw": "see", "seen": "see", "ran": "run", "shown": "show",
-              "heard": "hear", "felt": "feel", "thought": "think", "got": "get", "forgot": "forget", "forgotten": "forget"}
+              "heard": "hear", "felt": "feel", "thought": "think", "got": "get", "forgot": "forget", "forgotten": "forget",
+              "worn": "wear", "wore": "wear", "shut": "shut"}
 
 
 def _stem(word: str) -> str:
@@ -202,6 +205,18 @@ def _currencies(text: str) -> Dict[str, str]:
     return {_CURRENCY[m[0].lower()]: m[0] for m in _CURRENCY_WORD.finditer(text or "")}
 
 
+# A figure, a word that takes it back, another figure: "20000, no wait under 25000", "40, sorry, 45".
+_TAKEN_BACK = re.compile(r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)[^\w.!?]+(?:\w+[^\w.!?]+)??(?:no,? wait|no,? sorry|sorry|i mean|scratch that|make that)[^\w.!?]+"
+                         r"(?:\w+[^\w.!?]+){0,2}?(\d[\d,]*(?:\.\d+)?)", re.IGNORECASE)
+
+
+def _same_number(written: str, value: str) -> bool:
+    try:
+        return _number(written.rstrip(".,")) == value
+    except ValueError:
+        return False
+
+
 def _figure_findings(source: str, output: str, mode: str) -> List[Dict]:
     before, after = figures(source), figures(output)
     added = [written for value, written in after.items() if value not in before]
@@ -219,6 +234,17 @@ def _figure_findings(source: str, output: str, mode: str) -> List[Dict]:
     elif missing and mode not in FIGURES_MAY_GO:
         origin = _sentence_with(source, re.compile(r"(?<![\w.,])" + re.escape(missing[0]) + r"(?![\w])", re.IGNORECASE))
         found.append(_finding("figure", MEDIUM, POSSIBLE, f"Your text has {', '.join(missing[:4])}, which was not found in the result.", None, origin))
+    # "under 20000, no wait under 25000": the writer took the first figure back, and the result still has it.
+    for corrected in _TAKEN_BACK.finditer(_plain(source)):
+        try:
+            old, new = _number(corrected[1].rstrip(".,")), _number(corrected[2].rstrip(".,"))
+        except ValueError:
+            continue
+        said_once = sum(1 for m in _DIGITS.finditer(_plain(source)) if _same_number(m[0], old)) == 1
+        if old != new and said_once and old in after and not added:
+            found.append(_finding("figure", HIGH, POSSIBLE, f"Your text corrects {corrected[1].rstrip('.,')} to {corrected[2].rstrip('.,')}. The result still has {after[old]}.",
+                                  _sentence_with(output, re.compile(r"(?<![\w.,])" + re.escape(after[old]) + r"(?![\w])", re.IGNORECASE)), _quote(corrected[0])))
+            break
     new_currency = [written for name, written in _currencies(output).items() if name not in _currencies(source)]
     if new_currency:
         found.append(_finding("figure", MEDIUM, ADDED, f"The result names a currency ({new_currency[0]}) that your text does not.",
@@ -230,7 +256,7 @@ def _figure_findings(source: str, output: str, mode: str) -> List[Dict]:
 
 _WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
 _MONTHS = "january february march april june july august september october november december".split()
-_DAY_WORD = re.compile(r"\b(?:" + "|".join(_WEEKDAYS + _MONTHS) + r"|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
+_DAY_WORD = re.compile(r"\b(?:(?:" + "|".join(_WEEKDAYS) + r")s?|" + "|".join(_MONTHS) + r"|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec"
                        r"|tomorrow|today|tonight|yesterday|noon|midnight|weekend|tmrw|tmr|tomo|2moro|2morrow|tdy|2day|tonite|2nite|yday)\b\.?", re.IGNORECASE)
 # "May" is a month only where a date can stand: beside a day number or after a word that takes a date.
 _MAY = re.compile(r"(?:\b\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?may\b|\bmay\s+\d{1,2}\b|\b(?:in|by|until|till|before|after|since|during|of|from|to|early|late|mid)\s+may\b)", re.IGNORECASE)
@@ -256,6 +282,8 @@ def _day_words(text: str, lenient: bool = False) -> Dict[str, str]:
         word = match[0].rstrip(".").lower()
         if word in ("sat", "sun", "mar", "dec", "jan") and match[0][0].islower() and not lenient:
             continue  # "sat down", "the sun"
+        if word.endswith("days") and word[:-1] in _WEEKDAYS:
+            word = word[:-1]   # "Sundays" is the day "Sunday"
         found.setdefault(_SAME_DAY.get(word, word), match[0].rstrip("."))
     if _MAY.search(text):
         found.setdefault("may", "May")
@@ -348,6 +376,15 @@ def _denied_in(tokens: List[str], index: int) -> bool:
     return any(_is_negation(t) or t in _NEGATIVE_WORDS for t in window)
 
 
+_REFERS_BACK = frozenset({"it", "them", "that", "this", "those", "these"})
+
+
+def _denied_later(tokens: List[str], index: int) -> bool:
+    """Whether the same sentence goes on to deny the thing by a pronoun: "Section 5 is still changing, so please do not
+    review it." The "not" stands far from the word and still says no to it."""
+    return any(_is_negation(t) and _REFERS_BACK & set(tokens[j + 1:j + 4]) for j, t in enumerate(tokens) if j > index)
+
+
 # text -> its index, for the one comparison that is running. A plain dictionary and no standard-library cache: the
 # evaluation framework refuses a backend that imports a module it has not vetted (it read `functools` as one).
 _INDEXED: Dict[str, Dict[str, list]] = {}
@@ -392,7 +429,8 @@ def _negation_findings(source: str, output: str, mode: str) -> List[Dict]:
             continue
         places = list(_occurrences(output, negation["word"]))
         # Kept when the verb or its object is still denied: "don't use pandas" and "use plain Python, not pandas".
-        if any(_denied_in(tokens, index) for word in negation["words"] for _, tokens, index in _occurrences(output, word)):
+        if any(_denied_in(tokens, index) or (not negation["prohibition"] and _denied_later(tokens, index))
+               for word in negation["words"] for _, tokens, index in _occurrences(output, word)):
             continue
         # The same word again, but nothing denies it: "do not restart" became "please restart".
         affirmed = [sentence for sentence, _, _ in places if negation["prohibition"] or not _ASKS.search(sentence)]
@@ -426,14 +464,91 @@ def _negation_findings(source: str, output: str, mode: str) -> List[Dict]:
     return []
 
 
+# A "not" that is part of a word. Only where the word without it is a word of its own and means the opposite: "un" with
+# the few beginnings that are no prefix left out, and a short list for the other prefixes, which are mostly no negation
+# at all ("income", "display", "improve").
+_NOT_UN = ("uni", "under", "until", "unless", "unto", "uncle")
+_NEGATED_FORMS = {"incomplete": "complete", "incorrect": "correct", "invalid": "valid", "ineligible": "eligible", "insufficient": "sufficient",
+                  "inactive": "active", "inaccurate": "accurate", "impossible": "possible", "illegal": "legal", "disagree": "agree",
+                  "disagrees": "agrees", "disagreed": "agreed", "disapprove": "approve", "disapproved": "approved", "disallowed": "allowed"}
+# Words that say the opposite of each other about a state or a direction. Small on purpose: only pairs in which either
+# word is a complete statement by itself, so that one standing where the other stood is a reversal and not a rewording.
+_OPPOSITES = (
+    (frozenset("open opens opened".split()), frozenset("closed closes shut".split())),
+    (frozenset("accept accepts accepted approve approves approved".split()), frozenset("reject rejects rejected refuse refuses refused deny denies denied".split())),
+    (frozenset("pass passes passed".split()), frozenset("fail fails failed".split())),
+    (frozenset("increase increases increased rise rises rose risen higher above exceed exceeds exceeded".split()),
+     frozenset("decrease decreases decreased fall falls fell fallen lower below".split())),
+    (frozenset("include includes included including".split()), frozenset("exclude excludes excluded excluding".split())),
+)
+# With these in the sentence the opposite word can say the same thing: "open until Friday" for "closes on Friday",
+# "yet to be paid" for "unpaid".
+_STILL_OPEN = re.compile(r"\b(?:yet to|still to|remains? to be|awaiting|pending|to be|until|till|before|after|only|through|from)\b", re.IGNORECASE)
+
+
+# In front of the word these make it something asked for, possible or still to come, not a fact: "could it be paid",
+# "once it is available", "should be able to".
+_NOT_A_FACT = frozenset("to should must can could would may might need needs if once when whether please until unless".split())
+
+
+def _plainly_said(text: str, words, as_a_fact: bool = False) -> Optional[str]:
+    """The sentence of a text that says one of these words with nothing in it that denies anything, or None.
+    `as_a_fact` also leaves out a question and a word that is only asked for or expected ("could it be paid this week?")."""
+    for sentence in sentences(text):
+        tokens = _tokens(sentence)
+        if not any(t in words for t in tokens) or any(_is_negation(t) or (t in _NEGATIVE_WORDS and t not in words) for t in tokens):
+            continue
+        if _STILL_OPEN.search(_plain(sentence)):
+            continue
+        if as_a_fact and (_ASKS.search(sentence) or any(_NOT_A_FACT & set(tokens[max(0, i - 4):i]) for i, t in enumerate(tokens) if t in words)):
+            continue
+        return sentence
+    return None
+
+
+def _same_thing(source_sentence: str, output_sentence: str, pair) -> bool:
+    """Whether the two sentences speak of the same thing, the pair of words apart: every day and figure of the source's
+    sentence is in the result's, and at least half of its other words. "Closed on Sunday" and "open Monday to Saturday"
+    say the same and do not pass; "closed on Saturday" and "open on Saturday" do."""
+    days, figures_ = _day_words(source_sentence, lenient=True), figures(source_sentence)
+    if any(d not in _day_words(output_sentence, lenient=True) for d in days) or any(f not in figures(output_sentence) for f in figures_):
+        return False
+    apart = {_stem(w) for w in pair}
+    words = set(_content(source_sentence)) - apart
+    return not words or len(words & set(_content(output_sentence))) / len(words) >= 0.5
+
+
+def _reversal_findings(source: str, output: str) -> List[Dict]:
+    """The opposite in one word: "unable" became "able", "closed" became "open", "exceeds" became "below". Only when the
+    source's word is gone from the result, the opposite is new there, its sentence denies nothing, and it is said of the
+    same thing."""
+    before, after = set(_tokens(source)), set(_tokens(output))
+    for token in sorted(before - after):
+        positive = _NEGATED_FORMS.get(token) or (token[2:] if token.startswith("un") and len(token) >= 6 and not token.startswith(_NOT_UN) else None)
+        if positive and positive in after and positive not in before:
+            origin, where = _plainly_said(source, {token}), _plainly_said(output, {positive}, as_a_fact=True)
+            if origin and where and _same_thing(origin, where, {token, positive}):
+                return [_finding("negation", HIGH, POSSIBLE, f"Your text says \"{token}\". The result says \"{positive}\" and nothing there says \"not\".",
+                                 _quote(where), _quote(origin))]
+    for one, other in _OPPOSITES:
+        for said, opposite in ((one, other), (other, one)):
+            lost, new = said & before, opposite & after
+            if lost and new and not said & after and not opposite & before:
+                origin, where = _plainly_said(source, lost), _plainly_said(output, new)
+                if origin and where and not _ASKS.search(where) and _same_thing(origin, where, lost | new):
+                    return [_finding("negation", HIGH, POSSIBLE, f"Your text says \"{sorted(lost)[0]}\". The result says \"{sorted(new)[0]}\" instead: "
+                                     "the statement may have been reversed.", _quote(where), _quote(origin))]
+    return []
+
+
 # "I don't think we should wait" denies the waiting, not the thinking.
 _NOT_REVERSED = frozenset(_stem(w) for w in "think believe mind hesitate forget worry know want need mean wish feel see".split())
 
 
 # ---------- conditions ----------
 
-_CONDITION = re.compile(r"\b(?:only if|unless|provided(?: that)?|providing(?: that)?|as long as|so long as|on (?:the )?condition(?: that)?|"
-                        r"subject to|assuming|in case|if)\b", re.IGNORECASE)
+_CONDITION = re.compile(r"\b(?:only if|only (?:after|when|once|upon)|unless|provided(?: that)?|providing(?: that)?|as long as|so long as|"
+                        r"on (?:the )?condition(?: that)?|subject to|assuming|in case|if)\b", re.IGNORECASE)
 _CLAUSE_END = re.compile(r"[,.;:!?\n]| and | but | so | then ")
 _NOT_A_CONDITION = re.compile(r"^(?:if (?:you(?: would|['’]d)? (?:like|want|wish|prefer|care|are interested|have (?:any )?(?:questions|time))|possible|needed|necessary|so|not|any)\b|in case you (?:missed|were wondering))", re.IGNORECASE)
 
@@ -549,9 +664,32 @@ def _promised(text: str) -> List[tuple]:
             for clause in promises(piece) if not _only_courtesy(clause) and not _only_a_state(clause)]
 
 
+# A word that makes a statement a pledge. "We cannot guarantee" and "no promises" pledge nothing.
+_PLEDGE = re.compile(r"\b(?:guarantee[sd]?|promise|without fail|you have my word)\b", re.IGNORECASE)
+_PLEDGE_KNOWN = re.compile(r"\b(?:guarantee[sd]?|guaranteeing|promis(?:e[sd]?|ing)|without fail|you have my word)\b", re.IGNORECASE)
+
+
+_PLEDGE_ALREADY = re.compile(r"\b(?:warrant(?:y|ies|s|ed)?|assur(?:e|es|ed|ance)|pledge[sd]?|vow(?:s|ed)?|sworn|swear)\b", re.IGNORECASE)
+
+
+def _pledged(text: str) -> Optional[tuple]:
+    """(the pledging word, its sentence) for the first pledge of a text that nothing denies."""
+    for sentence in sentences(text):
+        match = _PLEDGE.search(_plain(sentence))
+        if match:
+            before = _tokens(_plain(sentence)[:match.start()])[-4:]
+            if not any(_is_negation(t) or t in ("unable", "without", "hardly") for t in before):
+                return match[0], _quote(sentence)
+    return None
+
+
 def _commitment_findings(source: str, output: str, mode: str) -> List[Dict]:
     """A promise in the result that the source does not make. A reworded promise uses other words, so a promise is a
-    finding only when the result makes more of them than the source and this one shares at most half its words with it."""
+    finding only when the result makes more of them than the source and this one shares at most half its words with it.
+    A pledge in so many words ("we guarantee") that the source does not have is one whatever the count."""
+    pledge = _pledged(output)
+    if pledge and not _PLEDGE_KNOWN.search(_plain(source)) and not _PLEDGE_ALREADY.search(_plain(source)):
+        return [_finding("commitment", HIGH, ADDED, f"The result says \"{pledge[0]}\", which your text does not.", pledge[1])]
     made, given = _promised(output), _promised(source)
     if len(made) <= len(given):
         return []
@@ -570,18 +708,135 @@ _DUTY = re.compile(r"\b(?:must|have to|has to|are required to|is required to|man
 _PERMISSION = re.compile(r"\b(?:may|can|could|allowed to|permitted to|free to|welcome to|optional)\b", re.IGNORECASE)
 
 
+# The other direction. "Return books through the side door" tells the reader to do it; "books can be returned through the
+# side door" only says that it is possible. Read by the verb: the result allows an act ("can be returned", "may lock",
+# "are welcome to sign in") that the source demands, with a word of duty in front of the same verb or as an instruction
+# that begins with it, and the result nowhere demands it any more.
+_LETS = frozenset({"may", "can", "could"})
+_LETS_TO = frozenset({"welcome", "free", "allowed", "permitted"})
+_FILLER = frozenset({"be", "also", "now", "simply", "just", "always", "still", "then", "easily", "of", "course"})
+# "...so that you can collect your badge", "the desk where you can sign in", "if you can": said of something else.
+_SUBORDINATE = frozenset({"so", "that", "where", "which", "who", "when", "before", "until", "if", "whether", "how", "once"})
+_LEAD_IN = frozenset({"please", "pls", "kindly", "always", "also", "then", "now", "just", "do", "and", "first", "next", "finally"})
+_TELLS = frozenset({"must", "shall", "should", "ensure"})
+_TELLS_IN_TWO = frozenset({("have", "to"), ("has", "to"), ("need", "to"), ("needs", "to"), ("required", "to"), ("make", "sure")})
+# What may stand between the word of duty and the verb it governs: "must always lock", "make sure that you switch off".
+# Anything else means the duty is about something else: in "must be 18 to enter" it is about the age.
+_BETWEEN = frozenset({"to", "be", "also", "always", "all", "first", "then", "now", "please", "you", "they", "we", "that", "everyone", "everybody", "each"})
+# A clause with one of these has a subject and a verb of its own, so its first word is no instruction:
+# "Access to the lab is restricted", "Returns are accepted".
+_FINITE = frozenset("is are was were am will would has have had can could may might must shall should does did".split())
+# The result still asks for it: a request is not a permission.
+_STILL_ASKED = re.compile(r"\?|\b(?:please|pls|kindly|must|shall|should|have to|has to|needs? to|required|mandatory|make sure|ensure|remember|appreciate|grateful)\b", re.IGNORECASE)
+# Getting in touch with the writer: "Email me at the office address", "Drop by my desk". Written as an instruction and
+# meant as an offer, so "you can email me" changes nothing. With anybody else as the object it is still read as an
+# instruction ("Call the site manager before you start").
+_CONTACT = frozenset({"email", "mail", "call", "phone", "ring", "contact", "message", "text", "ping", "reach", "write", "drop", "visit", "see", "ask", "tell", "let"})
+_WRITER = frozenset({"me", "us", "my", "our"})
+# An instruction that is an invitation: "Call us if you have questions", "Visit any time".
+_INVITES = re.compile(r"\bif you\b|\bany ?time\b|\bwhenever\b|\bfeel free\b|\bquestions?\b|\bfor (?:more|further|details|help|support)\b", re.IGNORECASE)
+
+
+def _allowed_acts(text: str):
+    """(sentence, verb) for each act that a text merely allows: the verb after "can", "may", "are welcome to"."""
+    for sentence in sentences(text):
+        if _STILL_ASKED.search(_plain(sentence)):
+            continue
+        tokens = _tokens(sentence)
+        for i, token in enumerate(tokens):
+            if token in _LETS and not _SUBORDINATE & set(tokens[max(0, i - 3):i]):
+                start = i + 1
+            elif token in _LETS_TO and tokens[i + 1:i + 2] == ["to"]:
+                start = i + 2
+            else:
+                continue
+            verb = next((t for t in tokens[start:start + 4] if t not in _FILLER), None)
+            if verb and verb not in _STOP and len(verb) > 2 and not _is_negation(verb):
+                yield sentence, _stem(verb)
+
+
+def _told_to(text: str, verb: str, instructions: bool) -> Optional[str]:
+    """The sentence of a text that demands this act: a word of duty in front of the verb ("staff must lock"), or, where
+    `instructions` count, a clause that begins with it ("Return books..."). None if the text only allows or mentions it."""
+    for sentence, _, _ in _occurrences(text, verb):
+        if _INVITES.search(_plain(sentence)):
+            continue
+        for clause in _CLAUSE_END.split(_plain(sentence)):
+            tokens = _tokens(clause)
+            stems = [_stem(t) for t in tokens]
+            if verb not in stems:
+                continue
+            at = stems.index(verb)
+            before = tokens[:at]
+            if _LETS & set(before) or _LETS_TO & set(before):
+                continue
+            duty = max([i + 1 for i, t in enumerate(before) if t in _TELLS] + [i + 2 for i in range(len(before) - 1) if (before[i], before[i + 1]) in _TELLS_IN_TWO] + [-1])
+            if duty >= 0 and all(t in _BETWEEN for t in before[duty:]):
+                return _quote(sentence)
+            # "Return books through the side door": the bare verb opens the clause, and the clause has no other verb form.
+            bare = not tokens[at].endswith(("ing", "ed")) and (not tokens[at].endswith("s") or tokens[at].endswith("ss"))
+            if instructions and bare and len(tokens) >= 3 and all(t in _LEAD_IN for t in before) and not _FINITE & set(tokens) \
+                    and not (tokens[at] in _CONTACT and _WRITER & set(tokens[at + 1:at + 5])):
+                return _quote(sentence)
+    return None
+
+
 def _duty_findings(source: str, output: str, mode: str) -> List[Dict]:
     duty = _DUTY.search(_plain(output))
     if duty and not _DUTY.search(_plain(source)) and _PERMISSION.search(_plain(source)) and not _PERMISSION.search(_plain(output)):
         return [_finding("obligation", MEDIUM, POSSIBLE, f"The result says \"{duty[0]}\", where your text only allows something.",
                          _sentence_with(output, re.compile(re.escape(duty[0]), re.IGNORECASE)), _sentence_with(source, _PERMISSION))]
+    # In notes for an email or a prompt the opening verb speaks to the assistant ("ask Farah...", "write a message..."),
+    # so there only a word of duty counts.
+    for sentence, verb in _allowed_acts(output):
+        told = _told_to(source, verb, instructions=mode not in COMPOSING)
+        if told and not _told_to(output, verb, instructions=True):
+            return [_finding("obligation", MEDIUM, POSSIBLE, "Your text tells the reader to do this. The result only says that it can be done.",
+                             _quote(sentence), told)]
     return []
 
 
 _DOUBT = re.compile(r"\b(?:i think|i believe|i guess|i suppose|maybe|perhaps|possibly|probably|might|not sure|unsure|approximately|"
-                    r"roughly|it seems|apparently|as far as i know)\b", re.IGNORECASE)
-_DOUBT_KEPT = re.compile(_DOUBT.pattern[:-3] + r"|may|could|seems?|appears?|likely|about|around|estimate[ds]?|expect|suggest|recommend|"
-                         r"propose|should|uncertain|unclear|not certain|believe|think|suspect|assume|check|confirm|verify|whether)\b", re.IGNORECASE)
+                    r"roughly|it seems|apparently|as far as i know|it looks like|it seems like|seems to|appears to|it appears|"
+                    r"(?:is|are|was|were) (?:likely|believed|thought|estimated) to|presumably|supposedly|reportedly|"
+                    r"(?:i|we) assume)\b", re.IGNORECASE)
+# What keeps a doubt in other words. Each word here says doubt by itself, so that its presence never hides a lost one.
+_DOUBT_KEPT = re.compile(_DOUBT.pattern[:-3] + r"|may|could|seems?|appears?|looks?|likely|about|around|estimate[ds]?|expect(?:s|ed|ing)?|suggest|recommend|"
+                         r"propose|should|uncertain|unclear|not certain|believe|think|suspect|assum(?:e[sd]?|ing|ption)|check|confirm|verify|whether|"
+                         r"possibl[ey]|potential(?:ly)?)\b", re.IGNORECASE)
+_MAYBE = frozenset({"may", "might", "could"})
+_EXPECTS = frozenset({"expect", "expects", "expected"})
+_HEDGES = _MAYBE | frozenset({"should", "likely", "probably", "possibly", "perhaps", "maybe", "expected"})
+_SURE = frozenset({"will", "shall", "definitely", "certainly"})
+
+
+def _settled(source: str, output: str) -> Optional[tuple]:
+    """("may change", "will change"): something that may happen in the source will happen in the result. The same verb
+    after "may", "might" or "could" there, or after "expect ... to", and after "will" here; nowhere in the result with a
+    word of doubt, and nowhere in the source with a "will" of its own."""
+    said, written = _tokens(source), _tokens(output)
+    for i, token in enumerate(said[:-1]):
+        if token in _EXPECTS and "to" in said[i + 1:i + 7] and "you" not in said[i + 1:i + 3]:   # "we expect you to arrive" is a demand
+            follows = said[i + 1 + said[i + 1:i + 7].index("to") + 1:][:2]
+        elif token in _MAYBE and said[i + 1] not in ("you", "i", "we") and not any(_is_negation(t) for t in said[i + 1:i + 3]):
+            follows = said[i + 1:i + 3]   # "could you send" is a request and "could not attend" a fact: neither is a doubt
+        else:
+            continue
+        verb = next((t for t in follows if t not in _AUXILIARY), None)
+        if not verb or len(verb) < 3:
+            continue
+        stem, sure, hedged = _stem(verb), None, False
+        if any(_stem(w) == stem and set(said[max(0, k - 2):k]) & _SURE for k, w in enumerate(said)):
+            continue
+        for j, word in enumerate(written):
+            if _stem(word) == stem:
+                before = written[max(0, j - 2):j]
+                hedged = hedged or any(b in _HEDGES for b in before)
+                if any(b in _SURE or b.endswith("'ll") for b in before):
+                    sure = " ".join(written[max(0, j - 2):j + 1])
+        if sure and not hedged:
+            return " ".join(said[i:i + 1 + said[i:].index(verb)][:7]) if token in _EXPECTS else f"{token} {verb}", sure
+    return None
 
 
 def _doubt_findings(source: str, output: str, mode: str, request: Dict) -> List[Dict]:
@@ -592,6 +847,10 @@ def _doubt_findings(source: str, output: str, mode: str, request: Dict) -> List[
     if doubt and not _DOUBT_KEPT.search(_plain(output)):
         return [_finding("uncertainty", MEDIUM, POSSIBLE, f"Your text says \"{doubt[0]}\". The result states it without that doubt.",
                          None, _sentence_with(source, re.compile(re.escape(doubt[0]), re.IGNORECASE)))]
+    settled = _settled(source, output)
+    if settled:
+        return [_finding("uncertainty", MEDIUM, POSSIBLE, f"Your text says \"{settled[0]}\". The result says \"{settled[1]}\": what may happen is stated as what will.",
+                         _sentence_with(output, re.compile(re.escape(settled[1].split()[-1]), re.IGNORECASE)), None)]
     return []
 
 
@@ -670,7 +929,7 @@ def findings(request: Dict, output: str) -> List[Dict]:
     if " ".join(output.split()) == " ".join(text.split()):
         return []  # returned as written: nothing can have changed
     try:
-        found = (_figure_findings(source, output, mode) + _clock_findings(source, output) + _date_findings(source, output, mode) + _negation_findings(text, output, mode)
+        found = (_figure_findings(source, output, mode) + _clock_findings(source, output) + _date_findings(source, output, mode) + _negation_findings(text, output, mode) + _reversal_findings(text, output)
                  + _condition_findings(text, output, mode) + _commitment_findings(source, output, mode) + _duty_findings(text, output, mode)
                  + _doubt_findings(text, output, mode, request) + _profile_findings(request, output) + _other_findings(source, output))
     finally:

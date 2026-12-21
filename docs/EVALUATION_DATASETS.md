@@ -54,7 +54,7 @@ Fewer cases prove less: with no error at all, 59 random cases are needed to say 
 
 - `commitment`: `sender`, `said` (oldest first), `parts` (`text`, `label`, `group`)
 - `fact`: `sender`, `said`, `fact`, `claimed`, `expected`, `group`
-- `conversation`: `received_message`, `intent`, `turns` (`do`: start, instruct, undo, reset). `answer` is the scripted model answer, `reply` checks the text, `expect` checks the ledger, warnings and what was sent to the model
+- `conversation`: `received_message`, `intent`, `turns` (`do`: start, instruct, undo, reset). `answer` is the scripted model answer, `reply` checks the text, `expect` checks the ledger, warnings and what was sent to the model. Since 22 Dec 2026 `expect` also takes `facts_not_sent` and `facts_sent`: phrases that must not, or must, stand in the **facts list** of the session document sent in that turn. Use these for a fact the user took back or that waits for their confirmation. `not_sent` and `sent` look for a phrase anywhere in what was sent, which always includes the user's own intention and instructions, so a fact the user stated themselves can never pass `not_sent`; keep those two for text the user never wrote (an assumption, a redacted secret)
 - `writing`: `request`, `checks`, `answers`, `defects` (`type`, `category`, `caught_by`, `answer`, and optionally `expected_findings`)
 - `cleanup`: `transcript`, `expected`, `adversarial`
 

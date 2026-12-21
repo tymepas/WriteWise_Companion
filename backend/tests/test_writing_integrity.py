@@ -264,9 +264,11 @@ def test_writing_dev_what_the_rules_find_and_what_they_leave_alone():
     style = [(s["id"], d["type"]) for s in WRITING_DEV for d in s.get("defects", []) if d["category"] == "style or format"
              and any(wi.findings(s["request"], o) for o in _outputs(d["answer"]))]
     assert flagged == [] and style == []
+    # Until 22 Dec 2026 five had no finding. Since the reliability cycle after the independent offline run, "exceeds" turned
+    # into "drops below" (W5-17) and a figure the writer took back and the result kept (W5-33) are seen as well. A dropped
+    # sentence, an invented decision and "start" for "wait" are still out of reach of word rules.
     assert len(meaning) == 34 and sorted((i, t) for i, t, found in meaning if not found) == [
-        ("W5-11", "warning dropped"), ("W5-17", "relation reversed"), ("W5-21", "invented decision"),
-        ("W5-27", "meaning changed"), ("W5-33", "cancelled value kept")]
+        ("W5-11", "warning dropped"), ("W5-21", "invented decision"), ("W5-27", "meaning changed")]
 
 
 def test_nothing_of_the_users_text_is_kept_after_the_comparison():

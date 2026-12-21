@@ -50,4 +50,5 @@ def test_the_advisory_list_is_exactly_the_cases_that_carry_the_plan_note(client,
         assert not s0.commitment_notes(body), case["id"]      # the original assertion holds for every one of them
         if s0.notes_with(body, PLAN_NOTE):
             noted.add(case["id"])
-    assert noted == set(ADVISORY) and len(ADVISORY) == 11 and len(CASES) == 29
+    # Stage 7 (22 Dec 2026): 5, was 11. S0-07-22, 34, 35, 37, 43 and 61 are quiet now and left the advisory list.
+    assert noted == set(ADVISORY) and len(ADVISORY) == 5 and len(CASES) == 29

@@ -290,7 +290,7 @@ Recorded and tested here; **none of it is implemented.** Each decision names the
 | 5 | A lost spoken Hindi number in the final-text checks: add a class, or a known limit? | one known failure, outside the scope of stage 2 as decided |
 | 6 | Who writes and reviews the private set | open since 18 Dec |
 
-**Release blockers are unchanged:** P5-01, P5-02, P5-04, P5-05, P5-07, P5-15, P5-16, P5-18, P5-21, P5-22; P5-03 settled or accepted in writing; privacy and P5-12; secrets in every Writing Studio mode; sign-in, limits and monitoring; human review; independent validation; speech; the owner's final acceptance. Nothing in Stage 0 settles any of them. The precautionary rotation of the API key before the next paid evaluation remains the owner's task.
+**Release blockers are unchanged:** P5-01, P5-02, P5-04, P5-05, P5-07, P5-15, P5-16, P5-18, P5-21, P5-22; P5-03 settled or accepted in writing; privacy and P5-12; secrets in every Writing Studio mode; sign-in, limits and monitoring; human review; independent validation; speech; the owner's final acceptance. Nothing in Stage 0 settles any of them. The precautionary rotation of the API key before the next paid evaluation remains the owner's task. (Recorded 22 Dec 2026: the owner has since rotated the key, by the owner's statement on 21 Dec 2026 before the Stage 6B live batches.)
 
 ## Security of the verification
 

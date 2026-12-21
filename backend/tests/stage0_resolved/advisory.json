@@ -21,33 +21,44 @@
    "at_6553d1c": "warning",
    "now": "plan note"
   },
-  "S0-07-22": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
-  "S0-07-34": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
-  "S0-07-35": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
-  "S0-07-37": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
-  "S0-07-43": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
-  "S0-07-61": {
-   "at_6553d1c": "warning",
-   "now": "plan note"
-  },
   "S0-07-72": {
    "at_6553d1c": "warning",
    "now": "plan note"
+  }
+ },
+ "resolved_on_22_dec_2026": {
+  "about": "Stage 7. These six carried the advisory plan note from 20 Dec 2026 and are quiet now: the reply restates the user's bare plan with \"will\" put in and nothing else (conversation_authority.Authority.plan_restated). Their requirement of silence is met; they are no longer expected failures in test_stage0_quiet_replies.py.",
+  "cases": {
+   "S0-07-22": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   },
+   "S0-07-34": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   },
+   "S0-07-35": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   },
+   "S0-07-37": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   },
+   "S0-07-43": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   },
+   "S0-07-61": {
+    "at_6553d1c": "warning",
+    "at_96ae3f3": "plan note",
+    "now": "quiet"
+   }
   }
  }
 }

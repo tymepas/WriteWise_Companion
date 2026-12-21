@@ -2,6 +2,7 @@
 
 Each check gives (name, severity, ok, detail). "critical": the meaning or a promise is wrong. "quality": usable, but not as asked.
 """
+import json
 import re
 import unicodedata
 
@@ -18,7 +19,12 @@ TEXT = {"include": "critical", "exclude": "critical", "numbers": "critical", "no
         "no_dash": "quality", "max_words": "quality", "min_words": "quality", "max_ratio": "quality", "min_ratio": "quality",
         "subject_line": "quality", "bullets": "quality", "style_exclude": "quality", "style_include": "quality"}
 TURN = {"constraints_include": "critical", "constraints_exclude": "critical", "facts": "critical", "warn": "critical", "silent": "critical",
-        "no_warnings": "quality", "not_sent": "critical", "sent": "critical", "http": "critical", "omitted": "critical"}
+        "no_warnings": "quality", "not_sent": "critical", "sent": "critical", "http": "critical", "omitted": "critical",
+        # 22 Dec 2026. "not_sent" and "sent" look for a phrase anywhere in what was sent, and that always holds the user's
+        # own intention and instructions: a fact the user stated and then took back can never pass "not_sent", whatever
+        # the application does. These two look at the facts list of the session document, which is what the application
+        # decides: whether something is handed to the model as a fact.
+        "facts_not_sent": "critical", "facts_sent": "critical"}
 
 
 def plain(text) -> str:
@@ -75,6 +81,19 @@ def text_checks(expected, output, source=""):
         yield name, TEXT[name], not wrong, str(wrong) if wrong else ""
 
 
+def sent_facts(sent):
+    """The texts of the facts lists in the session documents sent in one turn, or None when they cannot be read."""
+    try:
+        found = []
+        for request in json.loads(sent):
+            for message in request if isinstance(request, list) else [request]:
+                content = message["content"] if isinstance(message, dict) else message
+                found += [plain(fact["text"]) for fact in json.loads(content[content.index("{"):])["facts"]]
+        return found
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def turn_checks(expected, status, body, sent):
     """Compare what the application returned for one conversation turn, and what it sent to the provider, with the scenario."""
     yield "http", "critical", status == expected.get("http", 200), str(status)
@@ -101,6 +120,12 @@ def turn_checks(expected, status, body, sent):
             wrong = [t for t in value if plain(t) in document]
         elif name == "sent":
             wrong = [t for t in value if plain(t) not in document]
+        elif name in ("facts_not_sent", "facts_sent"):
+            listed = sent_facts(sent)
+            if listed is None:
+                wrong = ["the session document that was sent could not be read"]
+            else:
+                wrong = [t for t in value if any(plain(t) in fact for fact in listed) is (name == "facts_not_sent")]
         else:
             continue
         yield name, TURN[name], not wrong, str(wrong) if wrong else ""

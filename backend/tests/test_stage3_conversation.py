@@ -349,14 +349,23 @@ def test_the_narrower_plan_rule_still_lets_the_users_plan_through(client, monkey
 
 @pytest.mark.parametrize("said, reply", [
     (["Do not commit to a date. The order will ship on Monday."], "We will ship the order on Monday."),
+    (["We will pay the invoice on the 28th."], "We will pay the corrected invoice on the 28th."),
+    (["I will send the floor plan tonight."], "I will send the signed floor plan tonight."),
+])
+def test_known_limit_a_promise_in_so_many_words_is_matched_as_at_the_baseline(client, monkeypatch, said, reply):
+    """Not repaired, and the same at the baseline: after the user's own "will", a wider wording of the same act passes
+    (a word beside the thing the user named), and so does a promise that follows the user's general "do not commit"
+    (P5-03 stays open). Stage 7 repaired two of the three pairs that stood here: see the next test."""
+    assert not _warned(client, monkeypatch, said, reply)
+
+
+@pytest.mark.parametrize("said, reply", [
     (["We will pay on the 28th."], "We will pay the full amount on the 28th."),
     (["We will pay on the 28th."], "We guarantee that we will pay on the 28th."),
 ])
-def test_known_limit_a_promise_in_so_many_words_is_matched_as_at_the_baseline(client, monkeypatch, said, reply):
-    """Not repaired, and the same at the baseline: after the user's own "will", a wider or stronger wording of the same
-    act passes, and so does a promise that follows the user's general "do not commit". The stricter matching above is
-    for the present tense only (P5-03 stays open)."""
-    assert not _warned(client, monkeypatch, said, reply)
+def test_stage_7_a_pledge_or_a_whole_on_top_of_the_users_own_will_is_warned(client, monkeypatch, said, reply):
+    """Until 22 Dec 2026 these two were pinned as known limits in the test above."""
+    assert _warned(client, monkeypatch, said, reply)
 
 
 @pytest.mark.parametrize("reply, kept", [

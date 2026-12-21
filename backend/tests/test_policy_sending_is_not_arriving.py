@@ -66,6 +66,12 @@ def test_a_plan_to_send_does_not_authorise_a_promise_of_arrival(client, monkeypa
     ("The order ships on Monday.", "We will ship your order on Monday."),
 ])
 def test_the_same_plan_as_a_promise_to_send_is_the_users_and_is_still_pointed_at(client, monkeypatch, said, reply):
+    # Stage 7 (22 Dec 2026): the bare plan restated as a promise to send is quiet. Until then it carried the plan note,
+    # which it still does as soon as the user wrote anything beside the plan.
     notes = _notes(client, monkeypatch, [said], reply)
     assert not [m for m in notes if m.startswith(s0.COMMITMENT_NOTES)]          # no "could not be matched"
+    assert not [m for m in notes if m.startswith(PLAN_NOTE)]
+    more = said + " The rest is still open."
+    notes = _notes(client, monkeypatch, [more], reply)
+    assert not [m for m in notes if m.startswith(s0.COMMITMENT_NOTES)]
     assert [m for m in notes if m.startswith(PLAN_NOTE) and said in m and reply in m]   # the note that names the plan

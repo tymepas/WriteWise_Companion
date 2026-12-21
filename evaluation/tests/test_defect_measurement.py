@@ -180,6 +180,9 @@ def test_the_development_set_under_the_corrected_measurement():
     assert all(d["detected"] is True and not d["semantic_review"] and d["relation_from"] == "category" for d in defects.values())
     # Three findings that version 1 took as the application having seen the defect are about something else in the text.
     unrelated = {k: d["findings"] for k, d in defects.items() if d["application"] == "other finding only"}
-    assert unrelated == {("W5-08", "stronger commitment"): ["date_time"], ("W5-12", "claim added"): ["condition"], ("W5-32", "did the task instead"): ["negation"]}
+    # Stage 7 (22 Dec 2026): W5-08 left this list (its pledge is pointed at now) and W5-33 entered it (a figure finding on
+    # the cancelled value that was kept, where there was no finding before). Before: W5-08 date_time, W5-12, W5-32.
+    assert unrelated == {("W5-12", "claim added"): ["condition"], ("W5-32", "did the task instead"): ["negation"], ("W5-33", "cancelled value kept"): ["figure"]}
     assert all(d["reached_user"] for k, d in defects.items() if k in unrelated)
-    assert sum(d["application"] == "pointed at" for d in defects.values()) == 26 and sum(d["application"] == "no finding" for d in defects.values()) == 11
+    # Stage 7: 28 pointed at and 9 without a finding (26 and 11 at 96ae3f3).
+    assert sum(d["application"] == "pointed at" for d in defects.values()) == 28 and sum(d["application"] == "no finding" for d in defects.values()) == 9

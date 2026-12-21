@@ -2,6 +2,8 @@
 
 **Preparation only. Nothing here is authorised, no approval form was written, no provider request was sent ($0), no audio was recorded or transcribed, and no private case was created or seen by the implementation agent.** The application's runtime, prompts and models are unchanged since the published checkpoint. Phase 5 is not complete and the candidate is not ready for production.
 
+**Update, later on 21 Dec 2026.** After the owner's key rotation the text batches were run, each on the owner's separate approval: [stage-6b-live-results.md](stage-6b-live-results.md). The owner kept 6-C and 6-K as proposed here, chose the sequential form for Writing Studio with no potential critical failure allowed, and did not authorise the allowance of six; the plan for all 23 in one batch below was never approved. This page is kept as it was written before the runs.
+
 It continues [stage-6b-validation-plan.md](stage-6b-validation-plan.md) (20 Dec, kept as written with two dated corrections) for the candidate of [stages-1-6a-implementation.md](stages-1-6a-implementation.md).
 
 | | |

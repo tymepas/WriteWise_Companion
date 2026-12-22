@@ -2,6 +2,16 @@
 
 How to bring Conversation Studio, built in this repository on 15 December 2026, into the original WriteWise product after the hackathon. Nothing here has been applied to the original repository (`tymepas/WriteWise_Project`) or its production deployment.
 
+**Update, 22 Dec 2026: the integration candidate is `feature/post-hackathon-improvements` at `418fb601a58482f7a02c8427bfa9e004f028589c`**, accepted by the owner as a development candidate, not for production. The original (`tymepas/WriteWise_Project`, `main` at `0a1f35e2ecb526b1174fa7ecc5b1140cfcf544d2`) has not changed since the Companion was started from its content, and the two repositories share no history. This document describes the state of Phases 3 and 4 with later notes; where it differs from the list below, the list holds. Nothing has been applied to the original repository.
+
+- **Files, compared by Git's content identifiers:** of the original's 104 files outside `docs`, 79 are identical in the Companion, 20 differ and 5 exist only in the original (`vercel.json`, `design_guidelines.json`, the two health-check plugin files, `tests/__init__.py`). The Companion adds 99 files outside `docs`, `evaluation` and `memory`: 12 backend modules, 37 backend test files, 20 frontend source files, 15 frontend unit-test files, 11 browser-test files, 2 Playwright configurations and 2 documents.
+- **Backend modules to copy (12):** the list below plus `writing_integrity.py`; the conversation and dictation modules changed in the reliability stages 1 to 7.
+- **Writing Studio is touched:** `server.py` differs by 160 added and 24 removed lines, of which one part is wiring and the other changes Writing Studio (grounded prompts, text that may come back unchanged, an optional suggestion, `integrity_findings` and `unchanged` in the response, new error texts, and **a provider refusal and an over-long text answer 422 instead of 502**).
+- **Contracts:** a fact may carry `status: "unconfirmed"` with `reason: "unclear_withdrawal"`; a dictation correction may carry `high_impact`; warnings have new wordings and a plan advisory exists.
+- **Dependencies:** none added at run time (`api/requirements.txt`, `backend/requirements.txt`, `api/index.py` and `api/.python-version` are identical in both). The frontend gains three development packages and four scripts.
+- **Expected tests after a complete transfer:** backend 3,860 passed, 78 skipped, 9 strict expected failures; Jest 316; Playwright 111; integrated workflows 9.
+- **Open in the candidate:** the release blockers of the [evaluation report](PHASE_5_EVALUATION_REPORT.md#stage-7-consolidated-reliability-cycle-22-dec-2026-offline-only); real microphone testing and the sealed private cases, deferred to the integrated application; and one inconsistency found in the browser: Conversation Studio answers 502 with a generic text when the provider declines a message.
+
 ## Start here: do not merge this branch
 
 This repository's history was rewritten before the first push (one credential removed, see [PROVENANCE.md](../PROVENANCE.md)). 28 of its 33 inherited commits have different hashes from the original repository, so `git merge` or a pull request between the two repositories would treat the whole history as new.

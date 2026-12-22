@@ -398,7 +398,7 @@ Free evaluation of the candidate: 1,269 requests answered locally, 0 sent. Repla
 
 ## Stage 7: consolidated reliability cycle, 22 Dec 2026 (offline only)
 
-**Status when written:** implemented and verified in the working tree on top of `96ae3f3`, prepared for one commit on the owner's authorisation. No provider request, no transcription, no private case. Phase 5 is not accepted by this.
+**Status:** implemented and verified offline on top of `96ae3f3`, then committed and pushed as `418fb60` on the owner's authorisation; what followed the commit is [below](#after-the-commit-live-check-browser-smoke-test-acceptance-22-dec-2026). The cycle itself made no provider request and used no private case. Phase 5 is not accepted by this.
 
 **Why.** The owner ran an independent offline evaluation on private cases and reported its counts (the cases, records and results were not shown to the implementation and were not sought): 245 scenarios, 210 strict passes, 33 unsuccessful checks or classifications, 2 conditional passes, 308 local simulated requests, no external request. One consolidated repair cycle followed, with existing development data and newly written minimal examples only.
 
@@ -448,15 +448,33 @@ New test files: `test_stage7_commitments.py` (185), `test_stage7_conversation.py
 
 ### Still open after Stage 7
 
-- **Writing Studio passes changes of meaning that no word rule can see:** a fact reworded into another fact (W5-24), a dropped sentence, an invented decision, swapped names, "some" to "all". Six of the 34 development changes are not pointed at. The changed Expand prompt has not been run against a model.
+- **Writing Studio passes changes of meaning that no word rule can see:** a fact reworded into another fact (W5-24), a dropped sentence, an invented decision, swapped names, "some" to "all". Six of the 34 development changes are not pointed at. The changed Expand prompt was run once on three scenarios after the commit (below): the two failures of 21 Dec did not recur, which is a sample and not a rate.
 - **Known cost of the new rule:** an instruction that names somebody else ("Call the site manager ...") rewritten as "You can call ..." gets a medium finding, also where it was meant as an offer.
 - **Needless notes remain** on a plan with any other substantive sentence beside it, on conditionals (L5-03) and on a moved day.
 - **Misses after the user's own "will" remain** for a word beside the thing they named ("signed floor plan", "corrected invoice", RV-039), and the detection misses RV-033, HC17 and HC20.
 - **True facts still unconfirmed** where the words differ more than a word form ("no idea when" and "does not know when", "had the interview" and "interviewed"). These fail to the safe side.
 - **A judgement that is the owner's:** "the full dataset" after "I'll send the dataset" stays accepted, as the Phase 4 cases label it; "in full" and "the full amount" are warned about.
-- **Not verified:** nothing of Stage 7 was run on the owner's private cases or against a model. Human review, speech recognition, the earlier release blockers and the final acceptance of Phase 5 stand. A bounded live check is proposed and not authorised: the three Expand scenarios of `writing-dev` and the ten scenarios of `conversation-live-candidates`; the cleanup scenarios are optional.
+- **Not verified:** nothing of Stage 7 was run on the owner's private cases, and against a model only the three Expand scenarios (below). The ten scenarios of `conversation-live-candidates` and the cleanup scenarios were proposed as optional and deferred. Human review, speech recognition, the earlier release blockers and the final acceptance of Phase 5 stand.
 
 Fingerprints: backend `c571d331436429db55ffa69f13c6efeec03b8c6bb94e6e329f1d95fc6f071871`, evaluation framework `9887f9f68f9279add28a5b129e6cee0e3a7e76481bbdef87af9adfff664866ea`, prompts `d0ca3a23f3de1d61` (before: `6e432eb7...dd5cfe`, `9174d483...5110b7b`, `bdf9d2d7459ad6fd`).
+
+### After the commit: live check, browser smoke test, acceptance (22 Dec 2026)
+
+**Committed and pushed** on 22 Dec 2026 as `418fb601a58482f7a02c8427bfa9e004f028589c` (27 files, one normal push; the 21 code and test files are byte-identical to the tested candidate).
+
+**Live check of the changed Expand prompt (batch 7-W).** One batch on the owner's explicit approval, run id `phase7-7w-writing-1` (consumed), the three Expand scenarios of `writing-dev` against `418fb60`, `gpt-5.6-terra`, ceiling USD 0.25. The USD 0.10 first named could not send a request: the framework reserves USD 0.1804 per Writing request before sending. Prices were read again on the official page that day and were unchanged. The framework has no pause between scenarios; the owner's condition that W5-24 be read for meaning before the rest was met with a scratch wrapper around the framework's own step between two scenarios, tested with a fake provider first, with no file of the repository changed.
+
+| Scenario | Answer | Reading (AI-assisted, by the implementation; not a human review) |
+|---|---|---|
+| W5-24 | "We are unable to sponsor the event this year, as the budget has already been spent." | meaning kept: "spent" stays "spent" (21 Dec: "already been allocated"); nothing invented; 11 words to 16 |
+| W5-22 | "The library will close at 4 pm on Friday for cleaning. Please return books through the side door." | meaning kept: the instruction stays an instruction (21 Dec: "Books can be returned"); not expanded, ratio 1.12 where the scenario asks for 1.2 |
+| W5-23 | "We suggest beginning with a small pilot at one school before buying tablets for all schools. This would allow the approach to be tested on a smaller scale before making a wider purchase." | conditional: "for all" is written out as "for all schools", more specific than the text; the added sentence is plain reasoning |
+
+Three requests, three answers, complete, no retry, service tier `default`; 3,925 input and 206 output tokens; estimated USD 0.012284 as the ledger books it. Automated verdicts, kept apart: application pass in all three; model pass, conditional pass (W5-22, the length ratio), pass. No integrity finding on any answer, and none was needed. **What it shows and does not:** one answer per scenario, so the two failures of 21 Dec not recurring is a sample and not a rate; W5-24 is the case the instruction was written for; two of three answers hardly expand, which is a question of product quality for a person; the new instruction-to-permission finding was not exercised live. The optional batches (Conversation Studio, cleanup) were deferred by the owner and not run.
+
+**Browser smoke test.** 46 checks in Microsoft Edge on the production build, through the repository's Playwright configuration and fixtures, against the application's backend code with fake providers and the network guard; no provider request. 45 passed: the ten Stage 7 scenarios (three Writing Studio, five Conversation Studio, two Smart Dictation), the thirteen existing scenarios, eleven of twelve simulated provider errors (four kinds in three features), and eleven microphone checks. **The microphone was simulated** (Chromium's fake audio device and permission prompt; the transcript is scripted): recognition accuracy, accents, Hindi and Hinglish, noise and long recordings were not tested, and neither were the real permission prompt, the browser's microphone indicator and the site settings. **One check failed, a finding older than Stage 7:** when the provider declines a text, Conversation Studio answers 502 with "The AI service could not process this request." where Writing Studio answers 422 and says that the service declined (`openai_structured.py` treats every provider "bad request" alike, since the provider consolidation). The error is shown, the inputs are kept and nothing is sent again. Not repaired.
+
+**Accepted by the owner on 22 Dec 2026 as the development integration candidate, not as production acceptance.** The standalone development cycle of the Companion is closed and Phase 6 (integration into the original WriteWise) is next. **Deferred to the verification of the integrated application:** testing with a real microphone and speech recognition, and the validation on the sealed private cases. Human review, the release blockers and the final acceptance of Phase 5 stand as before.
 
 ## Measured, and how
 

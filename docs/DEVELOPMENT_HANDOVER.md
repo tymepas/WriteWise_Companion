@@ -58,7 +58,8 @@ What a new session needs to know about the candidate:
 - **Fact support is more than shared words** (`conversation_facts.py`: units, a part for the whole, restrictions, attached details, names). Each allowance for a short answer stands next to its twin in `test_stage7_conversation.py`.
 - **`facts_not_sent` and `facts_sent`** are the checks for a fact the user took back; `not_sent` searches the whole request, which always holds the user's own words.
 - **Two-word dictation markers** ("make that", "scratch that", "I meant") count only between two versions of one thing, with the second version right behind the marker.
-- **One prompt changed:** Writing Studio, Expand. It has not been run against a model; a bounded live check is proposed and needs the owner's approval.
+- **One prompt changed:** Writing Studio, Expand. It was run once on its three development scenarios on 22 Dec (batch 7-W, run id consumed): no meaning error by AI-assisted reading, two answers hardly expanded.
+- **Committed and accepted:** Stage 7 is commit `418fb60`, accepted by the owner on 22 Dec 2026 as the development integration candidate, not for production. A browser smoke test passed 45 of 46 checks with a simulated microphone; the one failure is older than Stage 7 (Conversation Studio answers 502 with a generic text when the provider declines a message). Real microphone testing and the sealed private cases are deferred to the integrated application. Phase 6 is next and needs its own approval: [integration handover](INTEGRATION_HANDOVER.md).
 - **Delegated work is checked end to end before it is called safe.** A change made by a parallel agent passed its own tests and still offered a harmful dictation suggestion that `96ae3f3` withheld; one scripted scenario through the real endpoint, compared with the published code, found it.
 
 ## A. Product overview

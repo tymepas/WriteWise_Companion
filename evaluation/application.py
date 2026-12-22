@@ -21,12 +21,19 @@ from evaluation.provider import EvaluationTransport
 CLIENTS = {"server": ("openai_client", "writing"), "openai_structured": ("_client", "structured"), "transcription_provider": ("_client", "transcription")}
 # What the backend imports today, besides its own modules. Anything else has to be looked at before it is evaluated.
 IMPORTS = {"re", "dataclasses", "typing", "json", "logging", "os", "time", "collections", "pathlib", "difflib", "ipaddress", "urllib.parse",
-           "fastapi", "fastapi.responses", "fastapi.exceptions", "starlette.middleware.cors", "pydantic", "dotenv"}
+           "fastapi", "fastapi.responses", "fastapi.exceptions", "starlette.middleware.cors", "pydantic", "dotenv",
+           # Security hardening (Phase 7): scheduling and hashing. Both can do more than that, so only the names in USES are accepted.
+           "asyncio", "hashlib"}
 # Modules of which only these names may be taken.
-ONLY = {"dotenv": {"load_dotenv"}, "urllib.parse": {"urlsplit"}, "os": set(), "logging": set()}
+ONLY = {"dotenv": {"load_dotenv"}, "urllib.parse": {"urlsplit"}, "os": set(), "logging": set(), "asyncio": set(), "hashlib": set()}
 MODULES = {"os", "sys", "subprocess", "socket", "importlib", "builtins", "ctypes", "shutil"}  # not to be reached through the names of other modules
 ERRORS = {"APIConnectionError", "APIStatusError", "APITimeoutError", "AuthenticationError", "BadRequestError", "NotFoundError", "PermissionDeniedError", "RateLimitError",
           "UnprocessableEntityError"}
+# Of these modules only these names may be used. asyncio can open connections and start processes; none of that is among them.
+USES = {"openai": ERRORS, "os": {"environ"}, "asyncio": {"wait_for", "to_thread", "TimeoutError"}, "hashlib": {"sha256"}}
+# The shared usage store (Phase 7) is the one backend module, besides the provider clients, that holds a network client. Its two
+# imports are accepted in that file only. The evaluation never lets the client be built (_start), and the network seal is unchanged.
+STORE_MODULE, STORE_IMPORTS, STORE_CLIENT = "usage_store", {"urllib.request", "urllib.error"}, "RedisRestStore"
 PLACEHOLDER_KEY = "evaluation-placeholder-not-a-key"
 NOWHERE = "https://provider.invalid/v1"  # .invalid never resolves (RFC 2606)
 
@@ -57,7 +64,8 @@ def scan(backend: Path) -> list:
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 found += [f"{at(node)} imports {a.name}" for a in node.names
-                          if not (a.name in own or not a.asname and (a.name in IMPORTS - {"dotenv", "urllib.parse"} or a.name == "openai" and client))]
+                          if not (a.name in own or not a.asname and (a.name in IMPORTS - {"dotenv", "urllib.parse"} or a.name == "openai" and client
+                                                                     or a.name in STORE_IMPORTS and relative.as_posix() == f"{STORE_MODULE}.py"))]
             elif isinstance(node, ast.ImportFrom):
                 if node.module == "openai" and client and not node.level:
                     found += [f"{at(node)} imports {a.name} from openai" for a in node.names if a.name not in ERRORS | {"AsyncOpenAI"} or a.asname]
@@ -69,7 +77,7 @@ def scan(backend: Path) -> list:
                     found += [f"{at(node)} imports {a.name} from {node.module}" for a in node.names if a.name in MODULES]
             elif isinstance(node, ast.Attribute) and node.attr in MODULES:
                 found.append(f"{at(node)} reaches {node.attr} through another module")
-            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.attr not in {"openai": ERRORS, "os": {"environ"}}.get(node.value.id, {node.attr}):
+            elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.attr not in USES.get(node.value.id, {node.attr}):
                 found.append(f"{at(node)} uses {node.value.id}.{node.attr}")
             elif isinstance(node, ast.Call):
                 called = node.func.attr if isinstance(node.func, ast.Attribute) else node.func.id if isinstance(node.func, ast.Name) else ""
@@ -127,7 +135,9 @@ def environment(live_key=None, live=False) -> dict:
 
 # Removed, not emptied: the SDK turns an empty organisation into a header, and reads more settings than the application does,
 # among them one for extra headers that could carry another key.
-FOREIGN = ("OPENAI_", "ANTHROPIC_", "AZURE_OPENAI_", "DICTATION_", "CONVERSATION_", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSLKEYLOGFILE", "SSL_CERT_", "VERCEL")
+FOREIGN = ("OPENAI_", "ANTHROPIC_", "AZURE_OPENAI_", "DICTATION_", "CONVERSATION_", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSLKEYLOGFILE", "SSL_CERT_", "VERCEL",
+           # The usage limits and their store (Phase 7): an evaluation runs without them, so none of a caller's settings may reach them.
+           "GUARD_", "UPSTASH_", "KV_", "WRITEWISE_")
 
 
 class Application:
@@ -195,6 +205,18 @@ class Application:
         self._set(logging.getLogger("httpx2"), "disabled", True)
         for module in (openai_structured, conversation_studio, transcript_cleanup, dictation, transcription_provider):
             self._set(module.logger, "disabled", True)
+        store = sys.modules.get(STORE_MODULE)
+        if store is not None and Path(store.__file__).resolve().parent == self.backend:
+            guard = sys.modules["usage_guard"]
+            if guard.store_settings() is not None or guard.deployed():
+                raise UnguardedProviderPath("The shared usage store is configured, or the server counts as deployed: an evaluation runs without either.")
+
+            def never_built(*_, **__):
+                raise UnguardedProviderPath("The shared usage store is never built during an evaluation.")
+            self._set(store, STORE_CLIENT, never_built)
+            self._set(store, "_cached", None)
+            for name in (STORE_MODULE, "usage_guard", "request_security"):
+                self._set(logging.getLogger(name), "disabled", True)
         strangers = [f"{n}.{a}" for n, m in list(sys.modules.items()) if getattr(m, "__file__", None) and Path(m.__file__).resolve().parent == self.backend
                      for a, v in vars(m).items() if isinstance(v, (openai.OpenAI, openai.AsyncOpenAI)) and (n not in CLIENTS or CLIENTS[n][0] != a)]
         if strangers:
